@@ -112,8 +112,6 @@ onMounted(() => {
   loadDashboard()
   list.refresh()
 })
-
-import { onMounted } from 'vue'
 </script>
 
 <template>
