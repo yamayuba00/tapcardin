@@ -45,7 +45,7 @@ class NotificationEmailTest extends TestCase
 
         $this->assertSame(['invoice_paid'], $this->mailed('rina@example.com'));
         $mail = Mail::queued(NotificationMail::class)->first();
-        $this->assertSame('notify', $mail->queue);
+        $this->assertSame('critical', $mail->queue); // email pembayaran = antrean prioritas critical (lihat Queues::CRITICAL)
         $mail->assertHasSubject(Mail::queued(NotificationMail::class)->first()->body()['subject']);
         $this->assertStringStartsWith('Pembayaran INV/', $mail->body()['subject']);
         $mail->assertSeeInHtml('Pembayaran berhasil');
