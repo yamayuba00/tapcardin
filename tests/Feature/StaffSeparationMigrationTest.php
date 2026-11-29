@@ -18,9 +18,16 @@ class StaffSeparationMigrationTest extends TestCase
 
     private const PATH = 'database/migrations/2026_12_06_000100_separate_staff_accounts.php';
 
+    /**
+     * Migrasi sesudahnya yang punya foreign key ke staff_accounts (mis. email_blasts.created_by) harus ikut
+     * di-rollback dulu, kalau tidak DROP TABLE staff_accounts ditolak Postgres. Urutan rollback = kebalikan urutan migrasi.
+     */
+    private const DEPENDENTS = ['database/migrations/2026_12_23_000100_create_email_blasts.php'];
+
     public function test_legacy_staff_rows_move_to_staff_accounts_and_references_are_remapped(): void
     {
-        Artisan::call('migrate:rollback', ['--path' => self::PATH, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--path' => [self::PATH, ...self::DEPENDENTS], '--force' => true]);
+        $this->assertFalse(DB::getSchemaBuilder()->hasTable('email_blasts'));
         $this->assertFalse(DB::getSchemaBuilder()->hasTable('staff_accounts'));
 
         $staffUser = $this->makeUser('lama@tapcard.test', 'Staf Lama');
@@ -33,7 +40,8 @@ class StaffSeparationMigrationTest extends TestCase
         $platformLog = $log('platform', $staffUser->id);
         $tenantLog = $log('tenant', $customer->id);
 
-        Artisan::call('migrate', ['--path' => self::PATH, '--force' => true]);
+        Artisan::call('migrate', ['--path' => [self::PATH, ...self::DEPENDENTS], '--force' => true]);
+        $this->assertTrue(DB::getSchemaBuilder()->hasTable('email_blasts'), 'migrasi yang bergantung dipasang lagi');
 
         $staff = StaffAccount::where('email', 'lama@tapcard.test')->sole();
         $this->assertSame('Staf Lama', $staff->name);
