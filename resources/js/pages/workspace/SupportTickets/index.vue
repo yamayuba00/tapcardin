@@ -11,7 +11,7 @@ import Pagination from '@/components/common/Pagination/index.vue'
 import { ticketsApi } from '@/api/workspace'
 import { usePagedList } from '@/composables/usePagedList'
 import { relative } from '@/lib/format'
-import { PRIORITY, STATUS, STATUS_FILTERS } from '@/lib/tickets'
+import { CATEGORY, PRIORITY, STATUS, STATUS_FILTERS } from '@/lib/tickets'
 
 const list = usePagedList(ticketsApi.list, { status: '' }, { sort: '-updated_at', perPage: 10 })
 </script>
@@ -40,7 +40,10 @@ const list = usePagedList(ticketsApi.list, { status: '' }, { sort: '-updated_at'
         class="grid gap-2 rounded-md border border-line bg-surface p-4 text-fg no-underline hover:border-line-strong hover:bg-surface-2 sm:p-5"
       >
         <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2 class="min-w-0 break-words text-base font-semibold">{{ t.subject }}</h2>
+          <div class="grid min-w-0 gap-0.5">
+            <span class="font-mono text-xs text-muted">{{ t.number }} · {{ CATEGORY[t.category] }}</span>
+            <h2 class="break-words text-base font-semibold">{{ t.subject }}</h2>
+          </div>
           <div class="flex flex-wrap items-center gap-2">
             <AppBadge v-if="t.priority === 'high' && t.status !== 'closed'" :tone="PRIORITY.high.tone">{{ PRIORITY.high.label }}</AppBadge>
             <AppBadge :tone="STATUS[t.status]?.tone">{{ STATUS[t.status]?.label }}</AppBadge>

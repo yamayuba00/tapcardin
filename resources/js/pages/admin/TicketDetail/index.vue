@@ -10,6 +10,7 @@ import AppSegmented from '@/components/ui/AppSegmented/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
 import AppTextarea from '@/components/ui/AppTextarea/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
+import TicketInfo from '@/components/tickets/TicketInfo/index.vue'
 import TicketThread from '@/components/tickets/TicketThread/index.vue'
 import { adminApi } from '@/api/admin'
 import { useToastStore } from '@/stores/toast'
@@ -56,7 +57,7 @@ const patch = (field, value) => value !== ticket.value[field] && run(() => admin
 </script>
 
 <template>
-  <PageHeader :title="ticket?.subject ?? 'Tiket'" eyebrow="Tiket dukungan" back="/tickets" back-label="Semua tiket">
+  <PageHeader :title="ticket?.subject ?? 'Tiket'" :eyebrow="ticket ? `Tiket ${ticket.number}` : 'Tiket dukungan'" back="/tickets" back-label="Semua tiket">
     <template v-if="ticket" #meta>
       <p class="pt-1 text-sm text-muted">{{ ticket.user.name }} · {{ ticket.user.email }} · dibuat {{ dateTime(ticket.created_at) }}</p>
     </template>
@@ -82,7 +83,8 @@ const patch = (field, value) => value !== ticket.value[field] && run(() => admin
       </form>
     </div>
 
-    <AppPanel title="Penanganan" class="lg:sticky lg:top-4">
+    <div class="grid gap-5 lg:sticky lg:top-4">
+      <AppPanel title="Penanganan">
       <div class="grid gap-5">
         <div class="grid gap-2">
           <span class="text-sm font-medium text-muted">Status</span>
@@ -93,6 +95,8 @@ const patch = (field, value) => value !== ticket.value[field] && run(() => admin
           <AppSegmented :model-value="ticket.priority" :options="PRIORITY_OPTIONS" label="Prioritas" @update:model-value="patch('priority', $event)" />
         </div>
       </div>
-    </AppPanel>
+      </AppPanel>
+      <TicketInfo :ticket="ticket" staff />
+    </div>
   </div>
 </template>

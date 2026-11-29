@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Ticket extends Model
 {
+    public const CATEGORIES = ['card', 'order', 'billing', 'account', 'bio', 'other'];
+
     protected $guarded = ['id'];
 
     public function user(): BelongsTo

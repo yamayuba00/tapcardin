@@ -11,6 +11,16 @@ export const PRIORITY = {
   high: { label: 'Mendesak', tone: 'danger' },
 }
 
+export const CATEGORY = {
+  card: 'Kartu & NFC',
+  order: 'Pesanan & pengiriman',
+  billing: 'Paket & tagihan',
+  account: 'Akun & login',
+  bio: 'Bio link & domain',
+  other: 'Lainnya',
+}
+export const CATEGORY_OPTIONS = Object.entries(CATEGORY).map(([value, label]) => ({ value, label }))
+
 export const STATUS_FILTERS = [
   { value: '', label: 'Semua' },
   { value: 'open', label: 'Menunggu' },

@@ -22,7 +22,8 @@ class TicketController extends PlatformController
             ->with(['user', 'latestMessage'])
             ->withCount('messages')
             ->when($request->query('status'), fn ($w, $s) => $w->where('status', $s))
-            ->when($request->query('priority'), fn ($w, $p) => $w->where('priority', $p));
+            ->when($request->query('priority'), fn ($w, $p) => $w->where('priority', $p))
+            ->when($request->query('category'), fn ($w, $c) => $w->where('category', $c));
 
         $sorts = ['created_at' => 'created_at', 'updated_at' => 'updated_at', 'subject' => 'subject', 'priority' => 'priority'];
 

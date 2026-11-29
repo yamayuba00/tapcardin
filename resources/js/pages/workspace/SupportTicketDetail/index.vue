@@ -1,19 +1,17 @@
 <script setup>
-// Percakapan satu tiket: balas, tutup bila sudah beres, atau buka kembali.
+// Percakapan satu tiket: balas, tutup bila sudah beres, atau buka kembali. Kolom samping: rincian & progres.
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { CircleCheck, RotateCcw, Send } from 'lucide-vue-next'
-import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppPanel from '@/components/ui/AppPanel/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
 import AppTextarea from '@/components/ui/AppTextarea/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
+import TicketInfo from '@/components/tickets/TicketInfo/index.vue'
 import TicketThread from '@/components/tickets/TicketThread/index.vue'
 import { ticketsApi } from '@/api/workspace'
 import { useToastStore } from '@/stores/toast'
-import { dateTime } from '@/lib/format'
-import { PRIORITY, STATUS } from '@/lib/tickets'
 
 const route = useRoute()
 const toast = useToastStore()
@@ -24,15 +22,14 @@ const busy = ref(false)
 const bottom = ref(null)
 const closed = computed(() => ticket.value?.status === 'closed')
 
-async function load() {
+onMounted(async () => {
   try {
     ticket.value = (await ticketsApi.get(route.params.id)).data
   } catch (e) {
     failed.value = true
     toast.error(e.message || 'Tiket tidak ditemukan.')
   }
-}
-onMounted(load)
+})
 
 async function run(fn, okMsg) {
   busy.value = true
@@ -52,14 +49,7 @@ const setStatus = (s, msg) => run(() => ticketsApi.setStatus(ticket.value.id, s)
 </script>
 
 <template>
-  <PageHeader :title="ticket?.subject ?? 'Tiket'" eyebrow="Tiket bantuan" back="/tickets" back-label="Semua tiket">
-    <template v-if="ticket" #meta>
-      <div class="flex flex-wrap items-center gap-2 pt-1 text-sm text-muted">
-        <AppBadge :tone="STATUS[ticket.status]?.tone">{{ STATUS[ticket.status]?.label }}</AppBadge>
-        <AppBadge tone="outline">Prioritas {{ PRIORITY[ticket.priority]?.label.toLowerCase() }}</AppBadge>
-        <span>Dibuat {{ dateTime(ticket.created_at) }}</span>
-      </div>
-    </template>
+  <PageHeader :title="ticket?.subject ?? 'Tiket'" :eyebrow="ticket ? `Tiket ${ticket.number}` : 'Tiket bantuan'" back="/tickets" back-label="Semua tiket">
     <AppButton v-if="ticket && !closed" variant="secondary" :loading="busy" @click="setStatus('closed', 'Tiket ditutup. Terima kasih!')">
       <CircleCheck class="size-5" aria-hidden="true" /> Tandai selesai
     </AppButton>
@@ -68,26 +58,30 @@ const setStatus = (s, msg) => run(() => ticketsApi.setStatus(ticket.value.id, s)
   <div v-if="failed" class="rounded-md border border-line bg-surface p-6 text-muted">Tiket tidak ditemukan atau bukan milik Anda.</div>
   <div v-else-if="!ticket" class="grid gap-3"><AppSkeleton class="!h-20" /><AppSkeleton class="!h-20" /><AppSkeleton class="!h-32" /></div>
 
-  <div v-else class="grid gap-5">
-    <AppPanel>
-      <TicketThread :ticket="ticket" viewer="user" />
-      <div ref="bottom"></div>
-    </AppPanel>
+  <div v-else class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div class="grid gap-5">
+      <AppPanel title="Percakapan">
+        <TicketThread :ticket="ticket" viewer="user" />
+        <div ref="bottom"></div>
+      </AppPanel>
 
-    <AppPanel v-if="closed">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-muted">Tiket ini sudah selesai. Masih ada kendala? Buka kembali dan lanjutkan percakapan.</p>
-        <AppButton variant="secondary" :loading="busy" @click="setStatus('open', 'Tiket dibuka kembali.')"><RotateCcw class="size-5" aria-hidden="true" /> Buka kembali</AppButton>
-      </div>
-    </AppPanel>
+      <AppPanel v-if="closed">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-muted">Tiket ini sudah selesai. Masih ada kendala? Buka kembali dan lanjutkan percakapan.</p>
+          <AppButton variant="secondary" :loading="busy" @click="setStatus('open', 'Tiket dibuka kembali.')"><RotateCcw class="size-5" aria-hidden="true" /> Buka kembali</AppButton>
+        </div>
+      </AppPanel>
 
-    <form v-else class="grid gap-3" @submit.prevent="send">
-      <label class="text-sm font-medium text-muted" for="ticket-reply">Balas</label>
-      <AppTextarea id="ticket-reply" v-model="body" rows="4" maxlength="5000" placeholder="Tulis balasan Anda…" @keydown.ctrl.enter="send" @keydown.meta.enter="send" />
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm text-muted">Tim kami membalas lewat halaman ini dan email.</span>
-        <AppButton type="submit" :loading="busy" :disabled="!body.trim()"><Send class="size-5" aria-hidden="true" /> Kirim balasan</AppButton>
-      </div>
-    </form>
+      <form v-else class="grid gap-3" @submit.prevent="send">
+        <label class="text-sm font-medium text-muted" for="ticket-reply">Balas</label>
+        <AppTextarea id="ticket-reply" v-model="body" rows="4" maxlength="5000" placeholder="Tulis balasan Anda…" @keydown.ctrl.enter="send" @keydown.meta.enter="send" />
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="text-sm text-muted">Ctrl + Enter untuk kirim. Balasan tim juga dikirim ke email Anda.</span>
+          <AppButton type="submit" :loading="busy" :disabled="!body.trim()"><Send class="size-5" aria-hidden="true" /> Kirim balasan</AppButton>
+        </div>
+      </form>
+    </div>
+
+    <TicketInfo :ticket="ticket" class="lg:sticky lg:top-4" />
   </div>
 </template>

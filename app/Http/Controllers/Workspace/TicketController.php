@@ -18,6 +18,8 @@ class TicketController extends WorkspaceController
     {
         $data = $request->validate([
             'subject' => ['required', 'string', 'min:5', 'max:150'],
+            'category' => ['required', Rule::in(Ticket::CATEGORIES)],
+            'reference' => ['nullable', 'string', 'max:60'],
             'description' => ['required', 'string', 'min:10', 'max:5000'],
             'priority' => ['required', Rule::in(['low', 'medium', 'high'])],
         ]);

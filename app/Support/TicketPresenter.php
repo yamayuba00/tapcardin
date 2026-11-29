@@ -14,7 +14,10 @@ final class TicketPresenter
 
         return [
             'id' => $t->id,
+            'number' => 'TC-'.str_pad((string) $t->id, 5, '0', STR_PAD_LEFT),
             'subject' => $t->subject,
+            'category' => $t->category,
+            'reference' => $t->reference,
             'status' => $t->status,
             'priority' => $t->priority,
             'user' => ['name' => $t->user?->name, 'email' => $t->user?->email],
@@ -33,6 +36,7 @@ final class TicketPresenter
         return [
             ...self::summary($t),
             'description' => $t->description,
+            'first_reply_at' => $t->messages->firstWhere('staff_id', '!=', null)?->created_at,
             'messages' => $t->messages->map(fn (TicketMessage $m) => [
                 'id' => $m->id,
                 'body' => $m->body,

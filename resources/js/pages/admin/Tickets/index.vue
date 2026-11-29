@@ -9,7 +9,7 @@ import PageHeader from '@/components/common/PageHeader/index.vue'
 import { adminApi } from '@/api/admin'
 import { usePagedList } from '@/composables/usePagedList'
 import { relative } from '@/lib/format'
-import { PRIORITY, PRIORITY_OPTIONS, STATUS } from '@/lib/tickets'
+import { CATEGORY, PRIORITY, PRIORITY_OPTIONS, STATUS } from '@/lib/tickets'
 
 const router = useRouter()
 const counts = ref(null)
@@ -27,6 +27,7 @@ const priorityOptions = [{ value: '', label: 'Semua prioritas' }, ...PRIORITY_OP
 
 const COLUMNS = [
   { key: 'subject', label: 'Topik', sortable: true },
+  { key: 'category', label: 'Kategori' },
   { key: 'user', label: 'Pengguna' },
   { key: 'status', label: 'Status' },
   { key: 'priority', label: 'Prioritas', sortable: true },
@@ -50,8 +51,10 @@ const COLUMNS = [
   >
     <template #cell-subject="{ row }">
       <RouterLink :to="`/tickets/${row.id}`" class="font-medium">{{ row.subject }}</RouterLink>
+      <span class="block font-mono text-xs text-muted">{{ row.number }}</span>
       <span class="block max-w-md truncate text-xs text-muted">{{ row.preview }}</span>
     </template>
+    <template #cell-category="{ row }">{{ CATEGORY[row.category] ?? '—' }}</template>
     <template #cell-user="{ row }">{{ row.user.name }}<span class="block text-xs text-muted">{{ row.user.email }}</span></template>
     <template #cell-status="{ row }"><AppBadge :tone="STATUS[row.status]?.tone">{{ STATUS[row.status]?.label }}</AppBadge></template>
     <template #cell-priority="{ row }"><AppBadge :tone="PRIORITY[row.priority]?.tone">{{ PRIORITY[row.priority]?.label }}</AppBadge></template>

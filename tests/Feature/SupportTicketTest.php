@@ -28,9 +28,9 @@ class SupportTicketTest extends TestCase
         $rina = $this->makeUser();
         $this->actingAs($rina);
 
-        $this->app('POST', '/tickets', ['subject' => 'Hi', 'description' => 'terlalu pendek', 'priority' => 'medium'])->assertStatus(422);
-        $id = $this->app('POST', '/tickets', ['subject' => 'Kartu tidak terbaca', 'description' => 'Kartu NFC saya tidak terbaca di iPhone.', 'priority' => 'high'])
-            ->assertCreated()->assertJsonPath('data.status', 'open')->json('data.id');
+        $this->app('POST', '/tickets', ['subject' => 'Hi', 'category' => 'card', 'description' => 'terlalu pendek', 'priority' => 'medium'])->assertStatus(422);
+        $id = $this->app('POST', '/tickets', ['subject' => 'Kartu tidak terbaca', 'category' => 'card', 'reference' => 'ORD-1', 'description' => 'Kartu NFC saya tidak terbaca di iPhone.', 'priority' => 'high'])
+            ->assertCreated()->assertJsonPath('data.status', 'open')->assertJsonPath('data.number', 'TC-00001')->assertJsonPath('data.category', 'card')->json('data.id');
 
         $this->app('GET', '/tickets')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.staff_replied', false);
 
@@ -54,7 +54,7 @@ class SupportTicketTest extends TestCase
     {
         $rina = $this->makeUser();
         $budi = $this->makeUser('budi@example.com', 'Budi');
-        $ticket = Ticket::create(['user_id' => $rina->id, 'subject' => 'Rahasia', 'description' => 'Isi tiket Rina.', 'priority' => 'low', 'status' => 'open']);
+        $ticket = Ticket::create(['category' => 'other', 'user_id' => $rina->id, 'subject' => 'Rahasia', 'description' => 'Isi tiket Rina.', 'priority' => 'low', 'status' => 'open']);
 
         $this->actingAs($budi);
         $this->app('GET', "/tickets/{$ticket->id}")->assertForbidden();
