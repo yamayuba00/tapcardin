@@ -5,7 +5,7 @@ import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import DataTable from '@/components/ui/DataTable/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
-import { http } from '@/api/client'
+import { ticketsApi } from '@/api/workspace'
 import { usePagedList } from '@/composables/usePagedList'
 import { dateTime } from '@/lib/format'
 
@@ -35,13 +35,13 @@ const PRIORITY_BADGE = {
   high: { tone: 'error' },
 }
 
-const list = usePagedList(() => http.get('/api/tickets'), { status: '' }, { sort: '-created_at', perPage: 10 })
+const list = usePagedList(ticketsApi.list, { status: '' }, { sort: '-created_at', perPage: 10 })
 
 async function createTicket() {
   loading.value = true
   error.value = null
   try {
-    await http.post('/api/tickets', {
+    await ticketsApi.create({
       subject: formData.value.subject,
       description: formData.value.description,
       priority: formData.value.priority,
@@ -57,7 +57,7 @@ async function createTicket() {
 }
 
 async function viewTicket(ticket) {
-  selectedTicket.value = await http.get(`/api/tickets/${ticket.id}`)
+  selectedTicket.value = (await ticketsApi.get(ticket.id)).data
   view.value = 'detail'
 }
 
@@ -65,10 +65,10 @@ async function sendReply() {
   if (!replyText.value.trim()) return
   loading.value = true
   try {
-    await http.post(`/api/tickets/${selectedTicket.value.id}/messages`, {
+    await ticketsApi.addMessage(selectedTicket.value.id, {
       body: replyText.value,
     })
-    selectedTicket.value = await http.get(`/api/tickets/${selectedTicket.value.id}`)
+    selectedTicket.value = (await ticketsApi.get(selectedTicket.value.id)).data
     replyText.value = ''
   } catch (e) {
     error.value = e.message

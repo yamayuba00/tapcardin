@@ -1,11 +1,11 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { AlertCircle, MessageSquare, ChevronRight } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import DataTable from '@/components/ui/DataTable/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
-import { http } from '@/api/client'
+import { ticketsApi, adminTicketsApi } from '@/api/workspace'
 import { usePagedList } from '@/composables/usePagedList'
 import { dateTime } from '@/lib/format'
 
@@ -47,7 +47,7 @@ const listParams = computed(() => ({
 }))
 
 const list = usePagedList(
-  () => http.get('/api/admin/tickets', Object.fromEntries(Object.entries(listParams.value).filter(([, v]) => v))),
+  (params) => adminTicketsApi.list(Object.fromEntries(Object.entries(params).filter(([, v]) => v))),
   listParams.value,
   { sort: '-created_at', perPage: 20 }
 )
@@ -56,7 +56,7 @@ watch(listParams.value, () => list.refresh(), { deep: true })
 
 async function loadDashboard() {
   try {
-    const res = await http.get('/api/admin/tickets/dashboard')
+    const res = await adminTicketsApi.dashboard()
     dashboard.value = res.data
   } catch (e) {
     console.error(e)
@@ -64,7 +64,7 @@ async function loadDashboard() {
 }
 
 async function viewTicket(ticket) {
-  selectedTicket.value = await http.get(`/api/tickets/${ticket.id}`)
+  selectedTicket.value = (await ticketsApi.get(ticket.id)).data
   updateData.value = {
     status: selectedTicket.value.status,
     priority: selectedTicket.value.priority,
@@ -82,7 +82,7 @@ async function updateTicket() {
     if (updateData.value.assignee_user_id !== (selectedTicket.value.assignee?.id || null)) updates.assignee_user_id = updateData.value.assignee_user_id
 
     if (Object.keys(updates).length > 0) {
-      selectedTicket.value = (await http.patch(`/api/tickets/${selectedTicket.value.id}`, updates)).data
+      selectedTicket.value = (await ticketsApi.update(selectedTicket.value.id, updates)).data
     }
     list.refresh()
   } catch (e) {
@@ -96,10 +96,10 @@ async function sendReply() {
   if (!replyText.value.trim()) return
   loading.value = true
   try {
-    await http.post(`/api/tickets/${selectedTicket.value.id}/messages`, {
+    await ticketsApi.addMessage(selectedTicket.value.id, {
       body: replyText.value,
     })
-    selectedTicket.value = await http.get(`/api/tickets/${selectedTicket.value.id}`)
+    selectedTicket.value = (await ticketsApi.get(selectedTicket.value.id)).data
     replyText.value = ''
   } catch (e) {
     error.value = e.message
