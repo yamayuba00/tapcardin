@@ -1,8 +1,11 @@
 <script setup>
 // Pengaturan halaman di builder bio (bukan per blok): identitas (dipakai bersama semua bio link kartu), tampilan halaman
 // ini, kontak & tautan, serta privasi & bahasa. Mengubah objek `form`, `page`, dan `fields` milik editor secara langsung.
-import { ref } from 'vue'
-import { Lock, Pencil, RotateCcw } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { Activity, Lock, Pencil, RotateCcw, Share2 } from 'lucide-vue-next'
+import ImageInput from '@/components/bio/ImageInput/index.vue'
+import { config } from '@/config'
+import { useAuthStore } from '@/stores/auth'
 import AppField from '@/components/ui/AppField/index.vue'
 import AppInput from '@/components/ui/AppInput/index.vue'
 import AppSegmented from '@/components/ui/AppSegmented/index.vue'
@@ -41,6 +44,9 @@ const custom = () => props.plan?.theme_custom !== false
 const presetLocked = (key) => props.plan?.theme_presets === false && key !== 'onyx' && key !== savedPreset
 const savedPreset = props.page.theme?.preset
 const presetOf = (key) => props.catalog.presets.find((p) => p.key === key)
+const auth = useAuthStore()
+const seoLock = computed(() => (auth.workspace?.locked && 'pixel_seo' in auth.workspace.locked ? (auth.workspace.locked.pixel_seo ?? { name: 'Pro+' }) : null))
+const shareHost = computed(() => { try { return new URL(config.resolverUrl).host } catch { return 'tap' } })
 </script>
 
 <template>
@@ -139,6 +145,50 @@ const presetOf = (key) => props.catalog.presets.find((p) => p.key === key)
       <AppField label="Bahasa bio"><AppSelect v-model="form.locale" :options="[{ value: 'id', label: 'Indonesia' }, { value: 'en', label: 'English' }]" /></AppField>
       <AppToggle v-model="form.show_exchange_form">Tampilkan tombol Tukar Kontak</AppToggle>
       <AppToggle v-model="form.is_indexable">Izinkan mesin pencari mengindeks bio ini</AppToggle>
+
+      <!-- Pixel & SEO (Pro+): teks biasa & ID saja; snippet resmi dipasang TapCard -->
+      <section class="grid gap-4 border-t border-line pt-4" aria-labelledby="seo-h">
+        <div class="grid gap-1">
+          <span id="seo-h" class="flex items-center gap-2 font-semibold"><Share2 class="size-4 text-accent-text" aria-hidden="true" /> SEO & pratinjau tautan</span>
+          <span class="text-sm text-muted">Tampil saat tautan dibagikan di WhatsApp, media sosial, dan di hasil mesin pencari.</span>
+        </div>
+        <PlanLock v-if="seoLock" inline text="Judul, deskripsi & gambar pratinjau sendiri" :unlock="seoLock" />
+        <AppField label="Judul" :hint="`${form.seo_title.length}/70 · kosongkan = nama & jabatan`" :error="errors.seo_title?.[0]">
+          <AppInput v-model="form.seo_title" maxlength="70" :disabled="!!seoLock" :placeholder="form.display_name" :invalid="!!errors.seo_title" />
+        </AppField>
+        <AppField label="Deskripsi" :hint="`${form.seo_description.length}/200 · kosongkan = bio`" :error="errors.seo_description?.[0]">
+          <AppTextarea v-model="form.seo_description" maxlength="200" rows="3" :disabled="!!seoLock" :invalid="!!errors.seo_description" />
+        </AppField>
+        <div class="grid gap-2">
+          <span class="label">Gambar pratinjau</span>
+          <ImageInput v-if="!seoLock" v-model="form.seo_image" :profile-id="profileId" label="Unggah gambar (1200 × 630)" :error="errors.seo_image?.[0]" />
+          <span v-else class="text-sm text-muted">Bawaan: foto profil.</span>
+        </div>
+        <!-- pratinjau kartu tautan -->
+        <div class="grid overflow-hidden rounded-md border border-line bg-surface-2" aria-label="Pratinjau tautan saat dibagikan">
+          <img v-if="form.seo_image?.url || profile.avatar_url" :src="form.seo_image?.url || profile.avatar_url" alt="" class="aspect-[1200/630] w-full object-cover" />
+          <div class="grid gap-0.5 p-3">
+            <span class="truncate text-xs text-muted">{{ shareHost }}</span>
+            <span class="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{{ form.seo_title || form.display_name }}</span>
+            <span class="line-clamp-2 text-sm text-muted [overflow-wrap:anywhere]">{{ form.seo_description || form.bio || `Simpan kontak ${form.display_name} dengan satu ketukan.` }}</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid gap-4 border-t border-line pt-4" aria-labelledby="px-h">
+        <div class="grid gap-1">
+          <span id="px-h" class="flex items-center gap-2 font-semibold"><Activity class="size-4 text-accent-text" aria-hidden="true" /> Pixel & analitik</span>
+          <span class="text-sm text-muted">Isi ID saja — kode resmi Meta & Google dipasang otomatis oleh TapCard di halaman kartu ini.</span>
+        </div>
+        <PlanLock v-if="seoLock" inline text="Meta Pixel & Google Analytics 4" :unlock="seoLock" />
+        <AppField label="Meta Pixel ID" hint="15–16 angka, dari Meta Events Manager." :error="errors.meta_pixel_id?.[0]">
+          <AppInput v-model.trim="form.meta_pixel_id" inputmode="numeric" maxlength="16" placeholder="123456789012345" :disabled="!!seoLock" :invalid="!!errors.meta_pixel_id || (!!form.meta_pixel_id && !/^\d{15,16}$/.test(form.meta_pixel_id))" autocomplete="off" spellcheck="false" />
+        </AppField>
+        <AppField label="Google Analytics 4 — Measurement ID" hint="Bentuk G-XXXXXXXXXX, dari Admin › Aliran data." :error="errors.ga4_id?.[0]">
+          <AppInput v-model.trim="form.ga4_id" maxlength="14" placeholder="G-ABC123XYZ9" :disabled="!!seoLock" :invalid="!!errors.ga4_id || (!!form.ga4_id && !/^G-[A-Z0-9]{6,12}$/i.test(form.ga4_id))" autocomplete="off" spellcheck="false" />
+        </AppField>
+        <p v-if="!form.is_indexable" class="text-sm text-muted">Bio ini tidak diindeks mesin pencari (pengaturan di atas); pixel & pratinjau tautan tetap berjalan.</p>
+      </section>
     </div>
   </div>
 </template>

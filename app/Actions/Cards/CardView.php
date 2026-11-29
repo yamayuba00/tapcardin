@@ -10,6 +10,8 @@ use App\Models\Card;
 use App\Models\Profile;
 use App\Models\ProfileField;
 use App\Models\Tenant;
+use App\Support\Billing\DigitalTiers;
+use App\Support\Billing\PlanGate;
 use App\Support\Bio\BioTheme;
 use App\Support\Bio\BlockSchedule;
 use App\Support\CardPeriod;
@@ -45,7 +47,14 @@ final class CardView
         public readonly bool $digital = false,
         /** Akhir masa pakai (ISO 8601); null = tanpa batas. */
         public readonly ?string $validUntil = null,
+        /** Fitur Pro+ yang aktif untuk workspace kartu ini (DigitalTiers::PRO_PLUS lewat PlanGate). */
+        public readonly array $features = [],
     ) {}
+
+    public function allows(string $feature): bool
+    {
+        return in_array($feature, $this->features, true);
+    }
 
     public function expired(): bool
     {
@@ -131,11 +140,17 @@ final class CardView
                 'locale' => $profile->locale,
                 'is_indexable' => $profile->is_indexable,
                 'show_exchange_form' => $profile->show_exchange_form,
+                'seo_title' => $profile->seo_title,
+                'seo_description' => $profile->seo_description,
+                'seo_image_path' => $profile->seo_image_path,
+                'meta_pixel_id' => $profile->meta_pixel_id,
+                'ga4_id' => $profile->ga4_id,
             ] : null,
             fields: $fields,
             blocks: $blocks,
             digital: $card->isDigital(),
             validUntil: $card->valid_until?->toIso8601String(),
+            features: $tenant ? array_values(array_filter(DigitalTiers::PRO_PLUS, fn ($f) => PlanGate::allows($tenant, $f))) : [],
         );
     }
 

@@ -99,6 +99,9 @@ function apply(p) {
   Object.assign(form, {
     display_name: p.display_name, title: p.title || '', company: p.company || '', bio: p.bio || '',
     locale: p.locale, show_exchange_form: p.show_exchange_form, is_indexable: p.is_indexable,
+    // Pixel & SEO (Pro+)
+    seo_title: p.seo_title || '', seo_description: p.seo_description || '', seo_image: p.seo_image ?? null,
+    meta_pixel_id: p.meta_pixel_id || '', ga4_id: p.ga4_id || '',
   })
   fields.value = p.fields.map((f) => ({ ...f, meta: { ...(f.meta || {}) } }))
   savedProfile.value = profileSnap()
@@ -275,6 +278,8 @@ async function save() {
         await profilesApi.update(profileId.value, {
           display_name: form.display_name, title: form.title || null, company: form.company || null, bio: form.bio || null,
           locale: form.locale, show_exchange_form: form.show_exchange_form, is_indexable: form.is_indexable,
+          seo_title: form.seo_title.trim() || null, seo_description: form.seo_description.trim() || null, seo_image: form.seo_image?.path ?? null,
+          meta_pixel_id: form.meta_pixel_id.trim() || null, ga4_id: form.ga4_id.trim().toUpperCase() || null,
         })
         const res = await profilesApi.saveFields(profileId.value, fields.value
           .filter((f) => String(f.value ?? '').trim() !== '' || f.id)

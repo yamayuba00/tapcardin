@@ -11,7 +11,10 @@ use App\Models\BioPage;
 use App\Models\Card;
 use App\Models\Profile;
 use App\Models\ProfileField;
+use App\Support\Billing\PlanGate;
+use App\Support\Bio\BioBlocks;
 use App\Support\Bio\BioTheme;
+use App\Support\Bio\Pixels;
 use App\Support\Contacts\ContactCatalog;
 use App\Support\Contacts\ContactTypes;
 use App\Support\Contacts\ContactValue;
@@ -23,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** U-04/U-05 — multi-profil per pengguna (PF-03), field kontak (BSD §9), foto. */
 class ProfileController extends WorkspaceController
@@ -94,7 +98,16 @@ class ProfileController extends WorkspaceController
             'locale' => ['sometimes', Rule::in(['id', 'en'])],
             'is_indexable' => ['sometimes', 'boolean'],
             'show_exchange_form' => ['sometimes', 'boolean'],
+            // Pixel & SEO (Pro+): teks biasa + path gambar hasil unggah bio-images + ID saja (tanpa skrip/HTML)
+            'seo_title' => ['sometimes', 'nullable', 'string', 'max:70'],
+            'seo_description' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'seo_image' => ['sometimes', 'nullable', 'string', 'regex:'.BioBlocks::IMAGE_PATH],
+            'meta_pixel_id' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'ga4_id' => ['sometimes', 'nullable', 'string', 'max:40'],
+        ], [
+            'seo_image.regex' => 'Gambar pratinjau tidak valid. Unggah ulang.',
         ]);
+        $data = $this->seo($profile, $data);
         if (isset($data['theme'])) {
             // DBD §3.7 — hanya pilihan (preset/opsi/nama token) yang disimpan; warna di-resolve saat render.
             $data['theme'] = BioTheme::normalize(array_merge(BioTheme::normalize($profile->theme), $data['theme']));
@@ -106,6 +119,41 @@ class ProfileController extends WorkspaceController
         $this->forgetCards($profile);
 
         return response()->json(['data' => Present::profile($profile->fresh('fields'), true)]);
+    }
+
+    /** Rapikan & validasi isian Pixel & SEO; mengisi/mengubah = Pro+ (403 plan_feature), mengosongkan selalu boleh. */
+    private function seo(Profile $profile, array $data): array
+    {
+        $clean = fn (?string $v) => ($v = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $v))) === '' ? null : $v;
+        $map = ['seo_title' => 'seo_title', 'seo_description' => 'seo_description', 'seo_image' => 'seo_image_path', 'meta_pixel_id' => 'meta_pixel_id', 'ga4_id' => 'ga4_id'];
+        $errors = [];
+        foreach ($map as $in => $col) {
+            if (! array_key_exists($in, $data)) {
+                continue;
+            }
+            $v = match ($in) {
+                'meta_pixel_id' => Pixels::normalizeMeta($data[$in]),
+                'ga4_id' => Pixels::normalizeGa4($data[$in]),
+                default => $clean($data[$in]),
+            };
+            if ($in === 'meta_pixel_id' && $v !== null && ! preg_match(Pixels::META, $v)) {
+                $errors[$in] = 'ID Meta Pixel berupa 15–16 angka, mis. 123456789012345.';
+            }
+            if ($in === 'ga4_id' && $v !== null && ! preg_match(Pixels::GA4, $v)) {
+                $errors[$in] = 'Measurement ID GA4 berbentuk G-XXXXXXX (huruf besar & angka).';
+            }
+            unset($data[$in]);
+            $data[$col] = $v;
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+        $changed = collect($map)->contains(fn ($col) => array_key_exists($col, $data) && $data[$col] !== null && $data[$col] !== $profile->{$col});
+        if ($changed) {
+            PlanGate::require($this->tenant(), 'pixel_seo');
+        }
+
+        return $data;
     }
 
     public function destroy(Profile $profile): JsonResponse

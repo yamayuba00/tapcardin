@@ -35,6 +35,8 @@ final class PublicProfile
             'locale' => $p['locale'],
             'indexable' => (bool) $p['is_indexable'],
             'event' => $event,
+            // judul tab dari SEO Pro+ (teks biasa; dirender sebagai teks)
+            'page_title' => $view->allows('pixel_seo') ? ($p['seo_title'] ?? null) : null,
             'brand' => $view->brand ? [
                 'name' => $view->tenantName,
                 'logo_url' => ($view->brand['logo_path'] ?? null) ? Storage::disk('public')->url($view->brand['logo_path']) : null,

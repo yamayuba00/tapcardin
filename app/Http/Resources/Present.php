@@ -12,6 +12,7 @@ use App\Models\LeadStage;
 use App\Models\Profile;
 use App\Models\ProfileField;
 use App\Models\User;
+use App\Support\Bio\BioBlocks;
 use App\Support\Bio\BioTheme;
 use Illuminate\Support\Facades\Storage;
 
@@ -56,6 +57,11 @@ final class Present
             'locale' => $p->locale,
             'is_indexable' => $p->is_indexable,
             'show_exchange_form' => $p->show_exchange_form,
+            'seo_title' => $p->seo_title,
+            'seo_description' => $p->seo_description,
+            'seo_image' => $p->seo_image_path ? ['path' => $p->seo_image_path, 'url' => BioBlocks::imageUrl($p->seo_image_path)] : null,
+            'meta_pixel_id' => $p->meta_pixel_id,
+            'ga4_id' => $p->ga4_id,
             'cards_count' => $p->cards_count ?? null,
             'updated_at' => $p->updated_at?->toIso8601String(),
         ];

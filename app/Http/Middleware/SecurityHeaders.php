@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\Bio\BioBlocks;
+use App\Support\Bio\Pixels;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
@@ -17,6 +18,7 @@ class SecurityHeaders
         $nonce = Str::random(24);
         Vite::useCspNonce($nonce);
         app()->instance('csp-nonce', $nonce);
+        app()->forgetInstance(Pixels::CSP_KEY); // izin pixel berlaku per dokumen, tidak terbawa ke request berikutnya
 
         $response = $next($request);
 
@@ -41,13 +43,18 @@ class SecurityHeaders
             : '';
         // Stasiun encode mode Reader USB: konektor lokal tools/nfc-bridge di ws://127.0.0.1:<port> (hanya host panel)
         $nfcBridge = $host === config('tapcard.panel_subdomain').'.'.$base ? ' ws://127.0.0.1:*' : '';
+        // Meta Pixel / GA4 (Pro+): hanya di dokumen halaman kartu yang memasangnya, hanya host resminya (Pixels::HOSTS)
+        $px = Pixels::cspSources(app()->bound(Pixels::CSP_KEY) ? (array) app(Pixels::CSP_KEY) : []);
+        $pxScript = $px['script'] ? ' '.implode(' ', $px['script']) : '';
+        $pxConnect = $px['connect'] ? ' '.implode(' ', $px['connect']) : '';
+        $pxImg = $px['img'] ? ' '.implode(' ', $px['img']) : '';
         $csp = implode('; ', [
             "default-src 'self'",
-            "img-src 'self' data: blob: ".$this->formTargets().$media,
-            "script-src 'self' 'nonce-$nonce'$dev",
+            "img-src 'self' data: blob: ".$this->formTargets().$media.$pxImg,
+            "script-src 'self' 'nonce-$nonce'$dev$pxScript",
             "style-src 'self' 'nonce-$nonce'$dev",
             "font-src 'self'",
-            "connect-src 'self'$dev$media$rt$nfcBridge",
+            "connect-src 'self'$dev$media$rt$nfcBridge$pxConnect",
             "frame-src 'self' ".implode(' ', BioBlocks::EMBED_ORIGINS), // embed video bio link
             "frame-ancestors 'self'",
             "base-uri 'none'",

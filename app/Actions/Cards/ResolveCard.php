@@ -7,14 +7,17 @@ use App\Http\Resources\PublicProfile;
 use App\Jobs\RecordTap;
 use App\Jobs\TapContext;
 use App\Models\Event;
+use App\Support\Bio\BioBlocks;
+use App\Support\Bio\Pixels;
 use App\Support\Hasher;
+use App\Support\PublicUrl;
 use App\Support\UserAgent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * PRD Â§8 / TRD Â§6.2 â€” apa yang dilihat pengunjung saat kartu di-tap, sekaligus mencatat tap.
+ * PRD §8 / TRD §6.2 — apa yang dilihat pengunjung saat kartu di-tap, sekaligus mencatat tap.
  * Dipakai oleh shell `/c/{token}` (data disisipkan ke HTML pertama) dan API `/api/c/{token}`.
  */
 final class ResolveCard
@@ -50,16 +53,21 @@ final class ResolveCard
         };
 
         $p = $data['state'] === 'profile' ? $data['profile'] : null;
+        // Pixel & SEO (Pro+): judul/deskripsi/gambar pratinjau sendiri + ID pixel (hanya selama paket mencakupnya)
+        $seo = $p && $view->allows('pixel_seo') ? $view->profile : [];
+        $indexable = (bool) ($view->profile['is_indexable'] ?? false);
 
         return [
             'status' => 200,
             'data' => $data,
-            'indexable' => (bool) ($view->profile['is_indexable'] ?? false),
+            'indexable' => $indexable,
             // judul & pratinjau tautan (WhatsApp/iMessage) tanpa menunggu JS
             'meta' => $p ? [
-                'title' => trim($p['display_name'].' â€” '.implode(' Â· ', array_filter([$p['title'], $p['company']])), ' â€”'),
-                'description' => $p['bio'] ? mb_strimwidth($p['bio'], 0, 160, 'â€¦') : 'Simpan kontak '.$p['display_name'].' dengan satu ketukan.',
-                'image' => $p['avatar_url'],
+                'title' => ($seo['seo_title'] ?? null) ?: trim($p['display_name'].' — '.implode(' · ', array_filter([$p['title'], $p['company']])), ' —'),
+                'description' => ($seo['seo_description'] ?? null) ?: ($p['bio'] ? mb_strimwidth($p['bio'], 0, 160, '…') : 'Simpan kontak '.$p['display_name'].' dengan satu ketukan.'),
+                'image' => ($seo['seo_image_path'] ?? null) ? BioBlocks::imageUrl($seo['seo_image_path']) : $p['avatar_url'],
+                'canonical' => $indexable ? PublicUrl::card($view->token) : null,
+                'pixels' => $seo ? Pixels::safe($seo['meta_pixel_id'] ?? null, $seo['ga4_id'] ?? null) : null,
                 'theme' => $p['theme']['mode'] ?? 'dark',
                 'lang' => $p['locale'] ?? 'id',
                 'font' => $p['theme']['font'] ?? 'Syne', // judul profil: font di-preload agar nama tidak berkedip
@@ -85,7 +93,7 @@ final class ResolveCard
 
     /**
      * Satu tap per pengunjung (IP + browser) per kartu dalam `tap_dedupe_minutes`: refresh, buka ulang, atau spam
-     * tidak menambah statistik & notifikasi. Bukan per IP saja â€” satu IP dipakai banyak orang (Wi-Fi kantor/event,
+     * tidak menambah statistik & notifikasi. Bukan per IP saja — satu IP dipakai banyak orang (Wi-Fi kantor/event,
      * CGNAT operator seluler), jadi pengunjung berbeda di jaringan yang sama tetap terhitung. Bot & pratinjau link diabaikan.
      */
     private static function countable(Request $request, int $cardId): bool

@@ -7,6 +7,7 @@ use App\Actions\Cards\ResolveCard;
 use App\Actions\Cards\ShareQr;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\SpaController;
+use App\Support\Bio\Pixels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +29,8 @@ class CardResolverController extends Controller
     public function shell(Request $request, string $token, ResolveCard $resolve, SpaController $spa): Response
     {
         $r = $resolve->handle($request, $token);
+        // pixel hanya di dokumen halaman kartu ini: CSP dibuka untuk host Meta/Google yang dipakai saja
+        Pixels::allowInCsp($r['meta']['pixels'] ?? []);
 
         return $this->headers($spa->render(['initial' => ['card' => ['token' => $token] + $r['data']]], $r['meta'], $r['status']), $r['indexable']);
     }

@@ -25,6 +25,17 @@
     @if ($meta['image'])<meta name="twitter:image" content="{{ $meta['image'] }}">@endif
     @isset($meta['theme_color'])<meta name="theme-color" content="{{ $meta['theme_color'] }}">@endisset
     @isset($meta['json_ld'])<script type="application/ld+json" nonce="{{ Vite::cspNonce() }}">{!! json_encode($meta['json_ld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>@endisset
+    {{-- Meta Pixel / GA4 (Pro+, halaman kartu): hanya ID tervalidasi (App\Support\Bio\Pixels), snippet resmi ditulis di sini dengan nonce;
+         CSP membuka host Meta/Google hanya untuk dokumen ini (SecurityHeaders) --}}
+    @php($px = \App\Support\Bio\Pixels::safe($meta['pixels']['meta'] ?? null, $meta['pixels']['ga4'] ?? null))
+    @if ($px['ga4'])
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ $px['ga4'] }}" nonce="{{ Vite::cspNonce() }}"></script>
+    <script nonce="{{ Vite::cspNonce() }}">window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',@json($px['ga4']));</script>
+    @endif
+    @if ($px['meta'])
+    <script nonce="{{ Vite::cspNonce() }}">!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',@json($px['meta']));fbq('track','PageView');</script>
+    <noscript><img height="1" width="1" alt="" src="https://www.facebook.com/tr?id={{ $px['meta'] }}&amp;ev=PageView&amp;noscript=1"></noscript>
+    @endif
   @endif
   <link rel="icon" href="{{ $favicon ?? '/favicon.svg' }}" type="image/svg+xml">
   @if ($pwa ?? null)

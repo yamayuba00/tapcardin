@@ -68,7 +68,7 @@ onMounted(async () => {
   if (state.value?.state === 'profile') {
     const p = state.value.profile
     setTemporaryTheme(p.theme?.mode ?? 'dark')
-    document.title = [p.display_name, [p.title, p.company].filter(Boolean).join(' · ')].filter(Boolean).join(' — ')
+    document.title = p.page_title || [p.display_name, [p.title, p.company].filter(Boolean).join(' · ')].filter(Boolean).join(' — ')
     document.documentElement.lang = p.locale || 'id'
   }
 })
