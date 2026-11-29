@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Workspace;
 use App\Mail\NotificationMail;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
+use App\Models\User;
 use App\Support\Http\Table;
-use App\Support\Notify;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -31,7 +31,7 @@ class TicketController extends WorkspaceController
         ]);
 
         // Notify admin/support team of new ticket
-        $admins = \App\Models\User::whereHas('memberships', function ($q) {
+        $admins = User::whereHas('memberships', function ($q) {
             $q->where('role', 'admin')->orWhere('role', 'staff');
         })->get();
 
