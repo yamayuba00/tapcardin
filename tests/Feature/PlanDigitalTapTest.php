@@ -5,11 +5,10 @@ namespace Tests\Feature;
 use App\Authz\PlanFeatures;
 use App\Models\Card;
 use App\Models\Plan;
-use App\Support\TapQuota;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Paket perorangan: Gratis 1 kartu aktif; tap kartu digital tanpa kuota di semua paket (kuota hanya kartu perusahaan). */
+/** Paket perorangan: Gratis 1 kartu aktif; tap semua kartu tanpa kuota. */
 class PlanDigitalTapTest extends TestCase
 {
     use RefreshDatabase;
@@ -30,8 +29,6 @@ class PlanDigitalTapTest extends TestCase
             PlanFeatures::forget($tenant);
             $card = Card::acrossTenants()->where(['holder_user_id' => $user->id, 'form' => 'digital'])->firstOrFail();
             $this->assertNull($card->tap_quota, "kartu digital baru tanpa kuota ($key)");
-            $this->assertNull(TapQuota::of($card)['quota']);
-            $this->assertFalse(TapQuota::of($card)['exhausted']);
         }
     }
 }

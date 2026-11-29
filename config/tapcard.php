@@ -71,9 +71,8 @@ return [
         'grace_days' => 7,
         'renewal_price' => (int) env('CARD_RENEWAL_PRICE', 150000), // PLACEHOLDER: bisa diubah di panel → Katalog
     ],
-    // kartu fisik perusahaan: masa pakai 6 bulan per periode, kuota tap 6.000 per periode (reset tiap periode baru)
+    // kartu fisik perusahaan: masa pakai 6 bulan per periode (card_period); tap tanpa batas
     'company_card' => [
-        'tap_quota' => (int) env('COMPANY_CARD_TAP_QUOTA', 6000),
         // potongan per kartu fisik untuk pesanan dari workspace perusahaan (Rp)
         'order_discount' => (int) env('COMPANY_CARD_ORDER_DISCOUNT', 20000),
     ],

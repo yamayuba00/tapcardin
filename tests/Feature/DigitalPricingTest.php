@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Authz\PlanFeatures;
 use App\Enums\TenantType;
+use App\Models\Card;
 use App\Models\Invoice;
 use App\Models\Plan;
 use App\Models\Profile;
@@ -13,6 +14,7 @@ use App\Models\Tenant;
 use App\Models\TenantMember;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
+use App\Support\Billing\DigitalTiers;
 use App\Support\Bio\BioPlan;
 use App\Support\Webhooks\Webhooks;
 use App\Tenancy\CurrentTenant;
@@ -62,7 +64,7 @@ class DigitalPricingTest extends TestCase
         $show = $this->getJson('http://localhost/api/showcase')->assertOk()->json('data');
         $this->assertSame(array_keys($expect), array_column($show['plans'], 'key'));
         $this->assertSame('digital_pro', collect($show['plans'])->firstWhere('recommended', true)['key']);
-        $this->assertSame(['Tampil profesional', 'Jualan & promosi', 'Kejar prospek', 'Beberapa peran dalam 1 kartu'], array_slice(array_column($show['plans'], 'tagline'), 1));
+        $this->assertSame(['Tampil profesional', 'Jualan & promosi', 'Kejar prospek', 'Dilayani lebih dulu'], array_slice(array_column($show['plans'], 'tagline'), 1));
         $this->assertArrayNotHasKey('tap_quota', $show['digital_card']);
         $row = collect($show['comparison'])->firstWhere('label', 'Label "Dibuat dengan TapCard"');
         $this->assertSame(array_fill_keys(array_keys($expect), 'Selalu tampil'), $row['values']);
@@ -149,15 +151,38 @@ class DigitalPricingTest extends TestCase
         $this->api('PATCH', '/me', ['handle' => null])->assertOk();
     }
 
-    public function test_pro_plus_allows_three_profiles_pro_one(): void
+    public function test_every_digital_tier_allows_one_profile_and_keeps_existing_extra_profiles(): void
     {
-        $rina = $this->onPlan($this->makeUser(), 'digital_pro');
+        foreach ([...array_keys(DigitalTiers::definitions()), 'personal_pro'] as $key) {
+            $this->assertSame(1, Plan::where('key', $key)->value('limits')['profiles_per_user'], "1 profil ($key)");
+        }
+        $this->assertStringNotContainsString('profil', strtolower(implode(' ', DigitalTiers::definitions()['digital_proplus'][5])));
+
+        $rina = $this->onPlan($this->makeUser(), 'digital_proplus');
         $this->actingAs($rina);
         $this->api('POST', '/profiles', ['label' => 'Pribadi'])->assertStatus(402)->assertJsonPath('error.code', 'plan_limit_reached');
-        $this->onPlan($rina, 'digital_proplus');
-        $this->api('POST', '/profiles', ['label' => 'Pribadi'])->assertCreated();
-        $this->api('POST', '/profiles', ['label' => 'Komunitas'])->assertCreated();
+
+        // pengguna lama yang sudah punya lebih dari 1 profil (aturan lama): tidak dihapus, hanya tidak bisa menambah
+        $main = Profile::acrossTenants()->where('user_id', $rina->id)->firstOrFail();
+        foreach (['Pribadi', 'Komunitas'] as $label) {
+            Profile::acrossTenants()->create(['user_id' => $rina->id, 'label' => $label, 'display_name' => $label, 'theme' => [], 'locale' => 'id']);
+        }
+        $this->assertCount(3, $this->api('GET', '/profiles')->assertOk()->json('data'));
         $this->api('POST', '/profiles', ['label' => 'Lagi'])->assertStatus(402);
+
+        $card = Card::acrossTenants()->where(['holder_user_id' => $rina->id, 'form' => 'digital'])->firstOrFail();
+        $this->assertSame($main->id, $card->profile_id);
+        $this->getJson($this->host('tap', "/api/c/{$card->card_token}"))->assertOk()
+            ->assertJsonPath('data.state', 'profile')->assertJsonPath('data.profile.display_name', $main->display_name);
+    }
+
+    public function test_comparison_lists_secure_qr_for_pro_tiers_only(): void
+    {
+        $rows = collect(DigitalTiers::comparison(DigitalTiers::forSale()));
+        $qr = $rows->firstWhere('label', 'QR aman (dinamis) sekali pakai');
+        $this->assertNotNull($qr);
+        $this->assertSame(['personal_free' => false, 'digital_basic' => false, 'digital_bisnis' => false, 'digital_pro' => true, 'digital_proplus' => true], $qr['values']);
+        $this->assertNull($rows->first(fn ($r) => str_contains(strtolower($r['label']), 'profil')), 'baris profil dihapus (semua paket 1 profil)');
     }
 
     public function test_company_workspaces_keep_follow_ups_and_lead_summary(): void

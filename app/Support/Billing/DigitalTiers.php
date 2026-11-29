@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
  * isi di sini adalah nilai awal + teks pemasaran.
  *
  * Untuk semua paket digital: 1 bio link (tapcard.digital_card.bio_pages), label "Dibuat dengan TapCard" selalu tampil,
- * tanpa kuota tap. Webhook & integrasi bukan bagian paket digital (webhook hanya di workspace perusahaan).
+ * tanpa kuota tap, dan 1 profil per akun (`profiles_per_user` = 1; setiap kartu tetap punya bio sendiri, lihat
+ * ProvisionCardProfile). Webhook & integrasi bukan bagian paket digital (webhook hanya di workspace perusahaan).
  */
 final class DigitalTiers
 {
@@ -77,11 +78,11 @@ final class DigitalTiers
                 [...$none, ...$pro], 'Kejar prospek',
                 ['Semua blok & formulir tanpa batas', 'Follow-up, pengingat & Ringkasan lead', 'Warna & font bebas, @nama sendiri', 'Analitik 365 hari']],
             'digital_proplus' => ['Pro+', 199000,
-                [...$base, 'profiles_per_user' => 3, 'connections' => null, 'analytics_days' => 365,
+                $base + ['connections' => null, 'analytics_days' => 365,
                     'bio_blocks' => null, 'bio_forms' => null, 'bio_form_export' => true, 'bio_theme_custom' => true,
                     'bio_theme_presets' => true, 'bio_upgrade_label' => 'Pro+'],
-                [...$none, ...$pro, 'priority_support' => true], 'Beberapa peran dalam 1 kartu',
-                ['Semua fitur Pro', '3 profil (mis. Kerja & Pribadi)', 'Dukungan prioritas']],
+                [...$none, ...$pro, 'priority_support' => true], 'Dilayani lebih dulu',
+                ['Semua fitur Pro', 'Dukungan prioritas: pertanyaan Anda dijawab lebih dulu']],
         ];
     }
 
@@ -141,8 +142,8 @@ final class DigitalTiers
             ['Koneksi & lead', 'Follow-up & pengingat', fn (Plan $p) => (bool) ($p->features['reminders'] ?? false)],
             ['Koneksi & lead', 'Ringkasan lead', fn (Plan $p) => (bool) ($p->features['lead_summary'] ?? false)],
             ['Koneksi & lead', 'Riwayat analitik', fn (Plan $p) => ($p->limits['analytics_days'] ?? null) === null ? 'Tanpa batas' : $num($p->limits['analytics_days']).' hari'],
+            ['Akun', 'QR aman (dinamis) sekali pakai', fn (Plan $p) => (bool) ($p->features['dynamic_qr'] ?? false)],
             ['Akun', 'Tautan @nama sendiri', fn (Plan $p) => (bool) ($p->features['custom_handle'] ?? false)],
-            ['Akun', 'Profil', fn (Plan $p) => ($p->limits['profiles_per_user'] ?? null) === null ? 'Tanpa batas' : $num($p->limits['profiles_per_user'])],
             ['Akun', 'Dukungan prioritas', fn (Plan $p) => (bool) ($p->features['priority_support'] ?? false)],
             ['Akun', 'Tap kartu digital', fn () => 'Tanpa batas'],
         ];

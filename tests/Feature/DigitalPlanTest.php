@@ -86,7 +86,7 @@ class DigitalPlanTest extends TestCase
         $this->assertNull($card->fresh()->tap_quota);
         $this->visit($card)->assertJsonPath('data.state', 'profile');
         $this->visit($card)->assertJsonPath('data.state', 'profile');
-        $this->assertSame(0, $card->fresh()->tap_used, 'kuota hanya untuk kartu digital');
+        $this->assertSame(0, $card->fresh()->tap_used, 'tap tidak memakai kuota');
     }
 
     public function test_tap_topup_is_no_longer_sold(): void

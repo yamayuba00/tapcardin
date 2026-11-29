@@ -63,7 +63,7 @@ class TapLoadSafetyTest extends TestCase
         };
         $d = $count($digital->card_token, 'pengunjung-baru-1');
         $p = $count($physical->card_token, 'pengunjung-baru-2');
-        // kartu digital hanya menambah 1 UPDATE kuota tap
+        // kartu digital tidak jauh lebih berat dari kartu fisik
         $this->assertLessThanOrEqual($p + 2, $d, "digital $d query vs fisik $p");
         $this->assertLessThan(25, $d);
     }

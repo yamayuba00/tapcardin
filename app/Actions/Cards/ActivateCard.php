@@ -63,12 +63,8 @@ final class ActivateCard
                 ? $old->profile_id
                 : $this->current->run($tenant, fn () => $this->provision->handle($user, $card))->id;
 
-            // kartu perusahaan: masa pakai 6 bulan & kuota tap per periode (mulai saat aktivasi)
-            $period = $isCompanyCard ? [
-                'valid_until' => now()->addMonths(CardPeriod::months()),
-                'tap_quota' => (int) config('tapcard.company_card.tap_quota'),
-                'tap_used' => 0,
-            ] : [];
+            // kartu perusahaan: masa pakai 6 bulan (mulai saat aktivasi); tap tanpa batas
+            $period = $isCompanyCard ? ['valid_until' => now()->addMonths(CardPeriod::months())] : [];
             $this->status->handle($card, CardStatus::Active, 'Aktivasi', extra: [
                 'tenant_id' => $tenant->id,
                 'holder_user_id' => $user->id,

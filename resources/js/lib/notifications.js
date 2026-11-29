@@ -13,8 +13,8 @@ export const messages = {
   saved_back: (d) => `${d.name} menyimpan Anda sebagai koneksi. Buka Scan untuk simpan balik.`,
   reminder_due: (d) => `Waktunya follow-up ${d.name}${d.note ? ' · ' + d.note : ''}`,
   invoice_paid: (d) => (d.label ? `Pembayaran ${d.number} berhasil — ${d.label} aktif` : `Pembayaran ${d.number} berhasil — paket ${d.plan}${d.period ? ` (${d.period})` : ''} aktif`),
-  // notifikasi lama (kuota tap kartu digital sudah dihapus — kini tanpa batas)
-  tap_quota: () => 'Kartu digital kini tanpa batas tap — profil Anda selalu bisa dibuka.',
+  // notifikasi lama (kuota tap kartu digital & perusahaan sudah dihapus — kini tanpa batas)
+  tap_quota: () => 'Semua kartu kini tanpa batas tap — profil Anda selalu bisa dibuka.',
   invoice_due: (d) => `Tagihan perpanjangan ${d.number}${d.plan && d.period ? ` (${d.plan} · ${d.period})` : ''} sudah terbit`,
   plan_changed: (d) => `Paket workspace kini ${d.plan}${d.period ? ` (per ${d.period})` : ''}`,
   subscription_past_due: (d) => `Paket ${d.plan} masuk masa tenggang — bayar tagihan agar fitur tidak terkunci`,

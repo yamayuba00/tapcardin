@@ -12,12 +12,12 @@ use App\Models\Tenant;
 use App\Models\TenantMember;
 use App\Models\User;
 use App\Support\CardPeriod;
-use App\Support\TapQuota;
 use App\Tenancy\CurrentTenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Kartu fisik perusahaan: masa pakai 6 bulan dari aktivasi, kuota tap 6.000 per periode, aman saat perpanjang. */
+/** Kartu fisik perusahaan: masa pakai 6 bulan dari aktivasi, tap tanpa batas, aman saat perpanjang. */
 class CompanyCardPeriodTest extends TestCase
 {
     use RefreshDatabase;
@@ -55,7 +55,7 @@ class CompanyCardPeriodTest extends TestCase
         return $card->fresh();
     }
 
-    public function test_activation_starts_six_month_period_and_company_quota(): void
+    public function test_activation_starts_six_month_period_without_tap_quota(): void
     {
         $card = $this->companyCard(CardStatus::Unclaimed);
 
@@ -64,43 +64,54 @@ class CompanyCardPeriodTest extends TestCase
         $card->refresh();
         $this->assertSame(CardStatus::Active, $card->status);
         $this->assertEqualsWithDelta(now()->addMonths(CardPeriod::months())->timestamp, $card->valid_until->timestamp, 120);
-        $this->assertSame((int) config('tapcard.company_card.tap_quota'), (int) $card->tap_quota);
-        $this->assertSame(0, (int) $card->tap_used);
+        $this->assertNull($card->tap_quota, 'kartu perusahaan tanpa kuota tap');
     }
 
-    public function test_early_renewal_adds_quota_and_keeps_usage(): void
+    public function test_early_renewal_extends_from_end_of_period(): void
     {
-        $card = $this->companyCard(CardStatus::Active, 60, ['tap_quota' => 6000, 'tap_used' => 4000]);
+        $card = $this->companyCard(CardStatus::Active, 60);
+        $end = $card->valid_until;
 
-        $this->actingAs($this->budi);
-        $invoiceId = $this->json('POST', $this->host('majujaya', "/api/cards/{$card->card_token}/renew"))->assertCreated()->json('data.invoice.id');
-        $this->actingAs($this->owner);
-        $this->postJson($this->host('majujaya', "/api/billing/invoices/{$invoiceId}/simulate"), ['result' => 'paid', 'method' => 'QRIS'])->assertOk();
+        $this->renew($card);
 
         $card->refresh();
-        $this->assertSame(12000, (int) $card->tap_quota, 'kuota periode berjalan ditambah, tidak di-reset');
-        $this->assertSame(4000, (int) $card->tap_used, 'pemakaian periode berjalan tetap');
+        $this->assertEqualsWithDelta($end->addMonths(CardPeriod::months())->timestamp, $card->valid_until->timestamp, 120);
+        $this->assertNull($card->tap_quota, 'perpanjangan tidak mengisi kuota tap');
     }
 
     public function test_renewal_after_expiry_starts_fresh_period(): void
     {
-        $card = $this->companyCard(CardStatus::Active, -20, ['tap_quota' => 6000, 'tap_used' => 6000]);
+        $card = $this->companyCard(CardStatus::Active, -20);
 
+        $this->renew($card);
+
+        $card->refresh();
+        $this->assertEqualsWithDelta(now()->addMonths(CardPeriod::months())->timestamp, $card->valid_until->timestamp, 120);
+        $this->assertNull($card->tap_quota);
+    }
+
+    public function test_company_card_taps_are_never_blocked(): void
+    {
+        // data lama: kuota "habis" sebelum kuota dihapus
+        $card = $this->companyCard(CardStatus::Active, 60, ['tap_quota' => 6000, 'tap_used' => 6000, 'tap_quota_alert' => 100]);
+        $m = require base_path('database/migrations/2026_12_26_000100_unlimited_taps_and_one_profile.php');
+        $m->up();
+        $card->refresh();
+        $this->assertSame([null, 0, 0], [$card->tap_quota, (int) $card->tap_used, (int) $card->tap_quota_alert]);
+        $this->assertNotNull($card->valid_until, 'masa pakai tidak disentuh migrasi');
+
+        foreach (range(1, 30) as $i) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.2.0.'.$i])->getJson($this->host('tap', "/api/c/{$card->card_token}"))
+                ->assertOk()->assertJsonPath('data.state', 'profile');
+        }
+        $this->assertSame(30, DB::table('taps')->where('card_id', $card->id)->count(), 'semua tap tercatat');
+    }
+
+    private function renew(Card $card): void
+    {
         $this->actingAs($this->budi);
         $invoiceId = $this->json('POST', $this->host('majujaya', "/api/cards/{$card->card_token}/renew"))->assertCreated()->json('data.invoice.id');
         $this->actingAs($this->owner);
         $this->postJson($this->host('majujaya', "/api/billing/invoices/{$invoiceId}/simulate"), ['result' => 'paid', 'method' => 'QRIS'])->assertOk();
-
-        $card->refresh();
-        $this->assertSame((int) config('tapcard.company_card.tap_quota'), (int) $card->tap_quota);
-        $this->assertSame(0, (int) $card->tap_used, 'periode baru: pemakaian di-reset');
-        $this->assertEqualsWithDelta(now()->addMonths(CardPeriod::months())->timestamp, $card->valid_until->timestamp, 120);
-    }
-
-    public function test_exhausted_company_card_stops_counting_taps(): void
-    {
-        $card = $this->companyCard(CardStatus::Active, 60, ['tap_quota' => 6000, 'tap_used' => 6000]);
-
-        $this->assertFalse(TapQuota::available($card->id, $this->org->id), 'kuota habis: profil tidak tampil');
     }
 }
