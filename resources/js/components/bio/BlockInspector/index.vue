@@ -1,8 +1,8 @@
 <script setup>
 // Pengaturan SATU blok bio yang sedang dipilih di builder. Mengubah `block.data` langsung (reaktif); simpan lewat
 // tombol Simpan editor. Pesan galat server per kolom: errors[`blocks.{index}.data.{field}`].
-import { computed } from 'vue'
-import { ArrowDown, ArrowUp, Clock, Inbox, MailCheck, Plus, X } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { ArrowDown, ArrowUp, Clock, GripVertical, Inbox, MailCheck, Plus, X } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppCheckbox from '@/components/ui/AppCheckbox/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
@@ -39,6 +39,8 @@ const NETWORK_HINT = Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n.key, n.pla
 const FIELD_OPTIONS = FIELD_TYPES.map((t) => ({ value: t.type, label: t.label }))
 
 // ── pertanyaan formulir ──
+const dragFromField = ref(null)
+const overField = ref(null)
 function addField() {
   if (b.value.data.fields.length < MAX_FIELDS) b.value.data.fields = [...b.value.data.fields, newField()]
 }
@@ -48,6 +50,16 @@ function moveField(k, d) {
   if (j < 0 || j >= list.length) return
   ;[list[k], list[j]] = [list[j], list[k]]
   b.value.data.fields = list
+}
+function dropField(i) {
+  if (dragFromField.value !== null && dragFromField.value !== i) {
+    const list = [...b.value.data.fields]
+    const [field] = list.splice(dragFromField.value, 1)
+    list.splice(i, 0, field)
+    b.value.data.fields = list
+  }
+  dragFromField.value = null
+  overField.value = null
 }
 function setFieldType(f, type) {
   f.type = type
@@ -236,9 +248,18 @@ const linkHint = (url) => (url && !safeLink(url) ? 'Pakai alamat web (https://�
       <div class="grid gap-2">
         <span class="label">Pertanyaan ({{ b.data.fields.length }}/{{ MAX_FIELDS }})</span>
         <p v-if="err('fields')" class="text-sm text-danger" role="alert">{{ err('fields') }}</p>
-        <ol class="grid grid-cols-1 gap-2">
-          <li v-for="(f, k) in b.data.fields" :key="f.id || f.key" class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface-2 p-3">
+        <ol class="grid grid-cols-1 gap-2" aria-label="Urutan pertanyaan">
+          <li v-for="(f, k) in b.data.fields" :key="f.id || f.key"
+            :class="['grid grid-cols-1 gap-3 rounded-md border bg-surface-2 p-3',
+              overField === k ? 'border-t-accent border-t-2' : 'border-line']"
+            draggable="true"
+            @dragstart="(e) => { dragFromField = k; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(k)) }"
+            @dragover.prevent="overField = k"
+            @dragleave="overField = overField === k ? null : overField"
+            @drop.prevent="dropField(k)"
+            @dragend="dragFromField = null; overField = null">
             <div class="flex items-center gap-1">
+              <span class="grid h-9 w-5 flex-none cursor-grab place-items-center text-muted" aria-hidden="true" title="Seret untuk mengurutkan"><GripVertical class="size-4" /></span>
               <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ k + 1 }}. {{ f.label || 'Pertanyaan baru' }}</span>
               <AppButton variant="ghost" icon class="!min-h-9 !w-9" :disabled="k === 0" aria-label="Naikkan pertanyaan" @click="moveField(k, -1)"><ArrowUp class="size-4" /></AppButton>
               <AppButton variant="ghost" icon class="!min-h-9 !w-9" :disabled="k === b.data.fields.length - 1" aria-label="Turunkan pertanyaan" @click="moveField(k, 1)"><ArrowDown class="size-4" /></AppButton>
