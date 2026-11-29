@@ -88,7 +88,8 @@ final class ContactValue
         return $type['action'] === 'copy' ? ($type['input'] === 'wallet' ? Phone::local($value) : $value) : null;
     }
 
-    private static function handle(array $type, string $value): ?string
+    /** Username dari isian/tautan profil (juga dipakai blok sosial bio). */
+    public static function handle(array $type, string $value): ?string
     {
         // tempel tautan profil → ambil username-nya (mis. https://instagram.com/rina?igsh=… → rina)
         if (preg_match('#^https?://#i', $value)) {

@@ -75,7 +75,7 @@ class BioPagesTest extends TestCase
         $this->rejects($this->save($id, $page, [['type' => 'text', 'data' => ['title' => ' ', 'body' => '']]]), 'blocks.0.data.body');
         $this->rejects($this->save($id, $page, [['type' => 'contacts'], ['type' => 'contacts']]), 'blocks.1.type');
         $this->rejects($this->save($id, $page, [['type' => 'save_contact'], ['type' => 'save_contact']]), 'blocks.1.type');
-        $this->rejects($this->save($id, $page, [['type' => 'gallery', 'data' => ['images' => [['path' => 'x.webp']]]]]), 'blocks.0.type'); // galeri tidak tersedia
+        $this->rejects($this->save($id, $page, [['type' => 'html', 'data' => ['html' => '<script>alert(1)</script>']]]), 'blocks.0.type'); // jenis tak dikenal (tanpa HTML bebas)
         $this->save($id, $page, [['type' => 'html', 'data' => []]])->assertStatus(422);
 
         $saved = $this->save($id, $page, [

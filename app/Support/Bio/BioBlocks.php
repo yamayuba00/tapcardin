@@ -2,6 +2,9 @@
 
 namespace App\Support\Bio;
 
+use App\Support\Contacts\ContactValue;
+use App\Support\Phone;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -9,10 +12,17 @@ use Illuminate\Validation\ValidationException;
  * Jenis blok bio link + validasi isi per jenis + bentuk publiknya. Yang disimpan hanya data mentah yang sudah
  * dirapikan; URL embed video dibangun di sini dari daftar penyedia yang diizinkan (tanpa HTML/iframe bebas).
  * Pengurai video harus sama dengan resources/js/lib/bioBlocks.js (preview editor).
+ *
+ * Keamanan: semua teks disimpan apa adanya dan selalu dirender sebagai teks (Vue {{ }}, tanpa v-html). Setiap URL dari
+ * pengguna lewat link() (http/https/mailto/tel saja), tautan sosial dibangun dari template tetap + handle tervalidasi,
+ * tautan WhatsApp & embed peta dibangun di server (rawurlencode), dan gambar hanya path di disk `bio` (bukan URL bebas).
  */
 final class BioBlocks
 {
-    public const TYPES = ['save_contact', 'contacts', 'button', 'text', 'video', 'divider', 'form'];
+    public const TYPES = [
+        'save_contact', 'contacts', 'button', 'text', 'video', 'divider', 'form',
+        'heading', 'grid', 'image', 'gallery', 'social', 'product', 'map', 'faq', 'testimonial', 'countdown',
+    ];
 
     /** Jenis isian formulir (tanpa unggah file/gambar). */
     public const FIELD_TYPES = ['text', 'textarea', 'email', 'phone', 'number', 'select', 'multi', 'date'];
@@ -32,8 +42,41 @@ final class BioBlocks
 
     public const MAX_BLOCKS = 30;
 
-    /** Asal iframe yang boleh dimuat (dipakai juga oleh CSP frame-src). */
-    public const EMBED_ORIGINS = ['https://www.youtube-nocookie.com', 'https://player.vimeo.com', 'https://www.tiktok.com', 'https://open.spotify.com'];
+    /** Ikon petak grid (nama lucide; peta ke komponen ada di resources/js/lib/bioBlocks.js). */
+    public const GRID_ICONS = [
+        'link', 'globe', 'shopping-bag', 'calendar', 'phone', 'mail', 'map-pin', 'message-circle', 'star',
+        'gift', 'book-open', 'briefcase', 'camera', 'music', 'play', 'file-text', 'heart', 'store',
+    ];
+
+    /** Jaringan sosial → template URL ({h} = handle tervalidasi). whatsapp/email/website dibangun khusus. */
+    public const SOCIAL = [
+        'instagram' => 'https://www.instagram.com/{h}', 'tiktok' => 'https://www.tiktok.com/@{h}', 'youtube' => 'https://www.youtube.com/@{h}',
+        'facebook' => 'https://www.facebook.com/{h}', 'linkedin' => 'https://www.linkedin.com/in/{h}', 'x' => 'https://x.com/{h}',
+        'threads' => 'https://www.threads.net/@{h}', 'github' => 'https://github.com/{h}', 'telegram' => 'https://t.me/{h}',
+        'whatsapp' => null, 'email' => null, 'website' => null,
+    ];
+
+    /** Path gambar di disk `bio` (root = folder bio/): {Y}/{m}/{32 acak}.{jpg|png|webp} — nama & ekstensi dipilih server. */
+    public const IMAGE_PATH = '#^\d{4}/\d{2}/[a-z0-9]{32}\.(jpg|png|webp)$#';
+
+    public const MAX_GALLERY = 10;
+
+    public const MAX_ITEMS = 12;
+
+    public const MAX_FAQ = 20;
+
+    public const PRODUCT_MESSAGE = 'Halo, saya mau pesan {produk}.';
+
+    public const PRODUCT_BUTTON = 'Pesan via WA';
+
+    public const COUNTDOWN_ENDED = 'Acara sudah dimulai';
+
+    public const TIMEZONE = 'Asia/Jakarta';
+
+    /** Asal iframe yang boleh dimuat (dipakai juga oleh CSP frame-src). Google = embed peta. */
+    public const EMBED_ORIGINS = ['https://www.youtube-nocookie.com', 'https://player.vimeo.com', 'https://www.tiktok.com', 'https://open.spotify.com', 'https://www.google.com'];
+
+    private const BAD_LINK = 'Tautan tidak valid. Pakai alamat web (https://…), mailto:, atau tel:.';
 
     /**
      * Rapikan & validasi isi satu blok.
@@ -43,7 +86,7 @@ final class BioBlocks
     public static function normalize(string $type, array $data, string $key): array
     {
         $fail = fn (string $field, string $msg) => throw ValidationException::withMessages(["$key.$field" => $msg]);
-        $str = fn (string $field, int $max) => mb_substr(trim((string) ($data[$field] ?? '')), 0, $max);
+        $str = fn (string $field, int $max) => self::clip($data[$field] ?? '', $max);
         $pick = fn (string $field, array $allowed) => in_array($data[$field] ?? null, $allowed, true) ? $data[$field] : $allowed[0];
 
         return match ($type) {
@@ -54,7 +97,7 @@ final class BioBlocks
                 if ($label === '') {
                     $fail('label', 'Isi teks tombol.');
                 }
-                $url = self::link((string) ($data['url'] ?? '')) ?? $fail('url', 'Tautan tidak valid. Pakai alamat web (https://…), mailto:, atau tel:.');
+                $url = self::link((string) ($data['url'] ?? '')) ?? $fail('url', self::BAD_LINK);
 
                 return ['label' => $label, 'url' => $url, 'style' => $pick('style', ['primary', 'secondary'])];
             })(),
@@ -75,6 +118,100 @@ final class BioBlocks
             })(),
             'divider' => ['style' => $pick('style', ['line', 'space'])],
             'form' => self::form($data, $key),
+            'heading' => (function () use ($str, $pick, $fail) {
+                $text = $str('text', 80);
+                if ($text === '') {
+                    $fail('text', 'Isi judul bagian.');
+                }
+
+                return ['text' => $text, 'size' => $pick('size', ['lg', 'md']), 'align' => $pick('align', ['left', 'center'])];
+            })(),
+            'grid' => [
+                'columns' => in_array((int) ($data['columns'] ?? 2), [2, 3], true) ? (int) ($data['columns'] ?? 2) : 2,
+                'items' => self::items($data, $key, 2, self::MAX_ITEMS, 'petak', function (array $it, string $k, callable $f) {
+                    $label = self::clip($it['label'] ?? '', 30);
+                    if ($label === '') {
+                        $f('label', 'Isi teks petak.');
+                    }
+                    $url = self::link((string) ($it['url'] ?? '')) ?? $f('url', self::BAD_LINK);
+
+                    return ['label' => $label, 'url' => $url, 'icon' => in_array($it['icon'] ?? null, self::GRID_ICONS, true) ? $it['icon'] : 'link'];
+                }),
+            ],
+            'image' => (function () use ($data, $key, $str, $fail) {
+                $raw = trim((string) ($data['url'] ?? ''));
+                $url = $raw === '' ? null : (self::link($raw) ?? $fail('url', self::BAD_LINK));
+
+                return ['image' => self::image($data['image'] ?? null, "$key.image", true), 'alt' => $str('alt', 120), 'url' => $url];
+            })(),
+            'gallery' => ['items' => self::items($data, $key, 1, self::MAX_GALLERY, 'gambar',
+                fn (array $it, string $k) => self::image($it, $k, true) + ['alt' => self::clip($it['alt'] ?? '', 120)])],
+            'social' => ['items' => self::items($data, $key, 1, self::MAX_ITEMS, 'tautan', fn (array $it, string $k, callable $f) => self::social($it, $f))],
+            'product' => (function () use ($data, $key, $str, $fail) {
+                $wa = Phone::toE164((string) ($data['whatsapp'] ?? '')) ?? $fail('whatsapp', 'Isi nomor WhatsApp untuk menerima pesanan.');
+                $items = self::items($data, $key, 1, self::MAX_ITEMS, 'produk', function (array $it, string $k, callable $f) {
+                    $name = self::clip($it['name'] ?? '', 60);
+                    if ($name === '') {
+                        $f('name', 'Isi nama produk.');
+                    }
+                    $price = $it['price'] ?? null;
+                    $price = is_string($price) ? trim($price) : $price;
+                    if ($price !== null && $price !== '' && (! preg_match('/^\d{1,11}$/', (string) $price) || (int) $price > 10_000_000_000)) {
+                        $f('price', 'Harga berupa angka rupiah tanpa titik, mis. 150000.');
+                    }
+
+                    return [
+                        'name' => $name,
+                        'price' => $price === null || $price === '' ? null : (int) $price,
+                        'note' => self::clip($it['note'] ?? '', 120),
+                        'image' => empty($it['image']) ? null : self::image($it['image'], "$k.image"),
+                    ];
+                });
+
+                return ['whatsapp' => $wa, 'message' => $str('message', 200) ?: self::PRODUCT_MESSAGE, 'button' => $str('button', 30) ?: self::PRODUCT_BUTTON, 'items' => $items];
+            })(),
+            'map' => (function () use ($str, $fail) {
+                $address = (string) preg_replace('/\s+/u', ' ', $str('address', 200));
+                if (mb_strlen($address) < 5) {
+                    $fail('address', 'Isi alamat lengkap (min. 5 karakter).');
+                }
+
+                return ['address' => $address, 'label' => $str('label', 60)];
+            })(),
+            'faq' => ['items' => self::items($data, $key, 1, self::MAX_FAQ, 'pertanyaan', function (array $it, string $k, callable $f) {
+                $q = self::clip($it['q'] ?? '', 120);
+                $a = self::clip($it['a'] ?? '', 600);
+                if ($q === '') {
+                    $f('q', 'Isi pertanyaannya.');
+                }
+                if ($a === '') {
+                    $f('a', 'Isi jawabannya.');
+                }
+
+                return ['q' => $q, 'a' => $a];
+            })],
+            'testimonial' => ['items' => self::items($data, $key, 1, self::MAX_ITEMS, 'testimoni', function (array $it, string $k, callable $f) {
+                $name = self::clip($it['name'] ?? '', 60);
+                $quote = self::clip($it['quote'] ?? '', 300);
+                if ($name === '') {
+                    $f('name', 'Isi nama pemberi testimoni.');
+                }
+                if ($quote === '') {
+                    $f('quote', 'Isi testimoninya.');
+                }
+
+                return ['name' => $name, 'role' => self::clip($it['role'] ?? '', 60), 'quote' => $quote];
+            })],
+            'countdown' => (function () use ($data, $str, $fail) {
+                $raw = is_string($data['target'] ?? null) ? trim($data['target']) : '';
+                $at = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $raw)
+                    ? \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $raw, new \DateTimeZone(self::TIMEZONE)) : false;
+                if (! $at || $at->format('Y-m-d\TH:i') !== $raw || (int) $at->format('Y') < 2000 || (int) $at->format('Y') > 2100) {
+                    $fail('target', 'Isi tanggal & jam yang valid.');
+                }
+
+                return ['label' => $str('label', 60), 'target' => $raw, 'ended' => $str('ended', 80) ?: self::COUNTDOWN_ENDED];
+            })(),
         };
     }
 
@@ -85,7 +222,7 @@ final class BioBlocks
     private static function form(array $data, string $key): array
     {
         $fail = fn (string $field, string $msg) => throw ValidationException::withMessages(["$key.$field" => $msg]);
-        $str = fn (mixed $v, int $max) => mb_substr(trim((string) $v), 0, $max);
+        $str = fn (mixed $v, int $max) => self::clip($v, $max);
         $label = $str($data['label'] ?? '', 40);
         if ($label === '') {
             $fail('label', 'Isi teks tombol formulir.');
@@ -131,6 +268,110 @@ final class BioBlocks
             'contact' => in_array($data['contact'] ?? null, ['both', 'whatsapp', 'email'], true) ? $data['contact'] : 'both',
             'fields' => $out,
         ];
+    }
+
+    private static function clip(mixed $v, int $max): string
+    {
+        return is_scalar($v) ? mb_substr(trim((string) $v), 0, $max) : '';
+    }
+
+    /**
+     * Daftar isi blok (`data.items`): jumlah min/maks, tiap butir divalidasi $each(butir, kunciGalat, gagal(field, pesan)).
+     *
+     * @param  callable(array, string, callable): array  $each
+     */
+    private static function items(array $data, string $key, int $min, int $max, string $noun, callable $each): array
+    {
+        $items = array_values(array_filter((array) ($data['items'] ?? []), 'is_array'));
+        if (count($items) < $min) {
+            throw ValidationException::withMessages(["$key.items" => "Tambahkan minimal $min $noun."]);
+        }
+        if (count($items) > $max) {
+            throw ValidationException::withMessages(["$key.items" => "Maksimal $max $noun."]);
+        }
+
+        return array_map(fn (array $it, int $i) => $each($it, "$key.items.$i", function (string $field, string $msg) use ($key, $i) {
+            throw ValidationException::withMessages(["$key.items.$i.$field" => $msg]);
+        }), $items, array_keys($items));
+    }
+
+    /** Gambar = path hasil unggah ke disk `bio` + ukuran asli (width/height mencegah lompatan tata letak). URL tidak diterima. */
+    private static function image(mixed $v, string $key, bool $required = false): ?array
+    {
+        $path = is_array($v) && is_string($v['path'] ?? null) ? $v['path'] : '';
+        if (! preg_match(self::IMAGE_PATH, $path)) {
+            if (! $required && $path === '') {
+                return null;
+            }
+            throw ValidationException::withMessages([$key => $path === '' ? 'Unggah gambarnya dulu.' : 'Gambar tidak valid. Unggah ulang.']);
+        }
+        $w = (int) ($v['w'] ?? 0);
+        $h = (int) ($v['h'] ?? 0);
+
+        return ['path' => $path, 'w' => $w >= 1 && $w <= 4000 ? $w : 1200, 'h' => $h >= 1 && $h <= 4000 ? $h : 800];
+    }
+
+    private static function social(array $it, callable $f): array
+    {
+        $network = is_string($it['network'] ?? null) && array_key_exists($it['network'], self::SOCIAL) ? $it['network'] : $f('network', 'Jaringan tidak dikenal.');
+        $value = is_scalar($it['value'] ?? null) ? trim((string) $it['value']) : '';
+        $bad = fn () => $f('value', match ($network) {
+            'whatsapp' => 'Nomor WhatsApp belum valid.',
+            'email' => 'Email belum valid.',
+            'website' => 'Alamat web tidak valid (https://…).',
+            default => 'Isi username (huruf, angka, titik, garis bawah).',
+        });
+        [$value, $url] = match ($network) {
+            'whatsapp' => ($e = Phone::toE164($value)) ? [$e, 'https://wa.me/'.Phone::waDigits($e)] : $bad(),
+            'email' => filter_var($value, FILTER_VALIDATE_EMAIL) && mb_strlen($value) <= 190 ? [$value, 'mailto:'.$value] : $bad(),
+            'website' => ($u = self::link($value)) && preg_match('#^https?://#i', $u) ? [$u, $u] : $bad(),
+            default => ($h = ContactValue::handle(['key' => $network], $value)) ? [$h, str_replace('{h}', rawurlencode($h), self::SOCIAL[$network])] : $bad(),
+        };
+
+        return ['network' => $network, 'value' => $value, 'url' => $url];
+    }
+
+    /** URL publik satu gambar di disk `bio` (absolut, juga untuk disk lokal). */
+    public static function imageUrl(string $path): string
+    {
+        $url = Storage::disk('bio')->url($path);
+
+        return preg_match('~^https?://~', $url) ? $url : rtrim((string) config('app.url'), '/').'/'.ltrim($url, '/');
+    }
+
+    private static function withUrl(?array $img): ?array
+    {
+        return $img && is_string($img['path'] ?? null) ? $img + ['url' => self::imageUrl($img['path'])] : null;
+    }
+
+    /** Data blok untuk editor: gambar diberi URL agar preview langsung menampilkannya (URL diabaikan saat simpan). */
+    public static function editor(string $type, array $data): array
+    {
+        return match ($type) {
+            'image' => ['image' => self::withUrl($data['image'] ?? null)] + $data,
+            'gallery' => ['items' => array_map(fn ($i) => self::withUrl($i), $data['items'] ?? [])] + $data,
+            'product' => ['items' => array_map(fn ($i) => ['image' => self::withUrl($i['image'] ?? null)] + $i, $data['items'] ?? [])] + $data,
+            default => $data,
+        };
+    }
+
+    /** Tautan pesan WhatsApp satu produk — dibangun server dari nomor E.164 + teks yang di-encode. */
+    public static function orderUrl(string $e164, string $template, string $name, ?int $price): string
+    {
+        $text = str_contains($template, '{produk}') ? str_replace('{produk}', $name, $template) : trim($template.' '.$name);
+        if ($price !== null) {
+            $text .= ' (Rp'.number_format($price, 0, ',', '.').')';
+        }
+
+        return 'https://wa.me/'.Phone::waDigits($e164).'?text='.rawurlencode($text);
+    }
+
+    /** Embed & tautan Google Maps dari alamat (tanpa kunci API, tidak pernah dari URL/HTML pengguna). */
+    public static function mapUrls(string $address): array
+    {
+        $q = rawurlencode($address);
+
+        return ['embed_url' => "https://www.google.com/maps?q=$q&output=embed", 'open_url' => "https://www.google.com/maps/search/?api=1&query=$q"];
     }
 
     /** Isi halaman bio baru: tombol simpan kontak di atas, lalu daftar kontak. */
@@ -211,7 +452,27 @@ final class BioBlocks
     {
         return ['id' => $id, 'type' => $type] + match ($type) {
             'video' => ['provider' => $data['provider']] + self::embed($data['provider'], $data['id'], $data['kind']),
+            'image' => ['image' => self::publicImage($data['image'] ?? null), 'alt' => $data['alt'] ?? '', 'url' => $data['url'] ?? null],
+            'gallery' => ['items' => array_values(array_filter(array_map(fn ($i) => self::publicImage($i, $i['alt'] ?? ''), $data['items'] ?? [])))],
+            'product' => ['button' => $data['button'] ?? self::PRODUCT_BUTTON, 'items' => array_map(fn ($i) => [
+                'name' => $i['name'], 'price' => $i['price'], 'note' => $i['note'] ?? '', 'image' => self::publicImage($i['image'] ?? null),
+                'order_url' => self::orderUrl($data['whatsapp'], $data['message'] ?? self::PRODUCT_MESSAGE, $i['name'], $i['price']),
+            ], $data['items'] ?? [])],
+            'map' => ['address' => $data['address'], 'label' => $data['label'] ?? ''] + self::mapUrls($data['address']),
+            'social' => ['items' => array_map(fn ($i) => ['network' => $i['network'], 'url' => $i['url']], $data['items'] ?? [])],
+            'countdown' => ['label' => $data['label'] ?? '', 'ended' => $data['ended'] ?? self::COUNTDOWN_ENDED,
+                'target' => (new \DateTimeImmutable($data['target'], new \DateTimeZone(self::TIMEZONE)))->format(DATE_ATOM)],
             default => $data,
         };
+    }
+
+    /** Gambar versi publik: URL disk `bio` + ukuran; path tidak valid → tidak ditampilkan. */
+    private static function publicImage(?array $img, ?string $alt = null): ?array
+    {
+        if (! $img || ! is_string($img['path'] ?? null) || ! preg_match(self::IMAGE_PATH, $img['path'])) {
+            return null;
+        }
+
+        return ['url' => self::imageUrl($img['path']), 'w' => (int) $img['w'], 'h' => (int) $img['h']] + ($alt === null ? [] : ['alt' => $alt]);
     }
 }

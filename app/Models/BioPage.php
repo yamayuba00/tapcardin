@@ -96,7 +96,7 @@ class BioPage extends Model
                 'id' => $b->public_id,
                 'type' => $b->type,
                 'is_visible' => $b->is_visible,
-                'data' => $b->data,
+                'data' => BioBlocks::editor($b->type, $b->data ?? []),
             ])->values()->all(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

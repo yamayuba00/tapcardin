@@ -9,6 +9,7 @@ use App\Models\BioPage;
 use App\Models\Card;
 use App\Models\Profile;
 use App\Support\Bio\BioBlocks;
+use App\Support\Bio\BioPlan;
 use App\Support\Bio\BioTheme;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class BioPageController extends WorkspaceController
             $this->forgetCards($profile); // resolver beralih dari tampilan lama ke blok
         }
 
-        return response()->json(['data' => $this->pages($profile), 'meta' => ['limit' => self::limit($profile)]]);
+        return response()->json(['data' => $this->pages($profile), 'meta' => ['limit' => self::limit($profile), 'plan' => BioPlan::rules($profile)]]);
     }
 
     /** POST /api/profiles/{id}/pages — halaman baru (tombol simpan kontak + daftar kontak) atau salinan halaman lain (`from`). */
@@ -87,10 +88,33 @@ class BioPageController extends WorkspaceController
         ], ['blocks.max' => 'Maksimal '.BioBlocks::MAX_BLOCKS.' blok per bio link.']);
 
         $rows = [];
+        $plan = BioPlan::rules($profile);
+        // blok yang sudah tersimpan tetap boleh (paket turun tidak merusak halaman); yang baru mengikuti paket
+        $existing = $page->blocks()->get(['public_id', 'type'])->pluck('type', 'public_id');
+        $forms = 0;
+        $themeIn = $data['theme'];
+        $themeOld = BioTheme::normalize($page->theme);
+        if (! $plan['theme_custom']) {
+            foreach (['accent', 'font'] as $k) {
+                $default = $k === 'accent' ? null : BioTheme::OPTIONS['font'][0];
+                if (array_key_exists($k, $themeIn) && $themeIn[$k] !== $default && $themeIn[$k] !== ($themeOld[$k] ?? $default)) {
+                    throw ValidationException::withMessages(["theme.$k" => 'Warna aksen & font bebas tersedia di paket '.$plan['upgrade'].'.']);
+                }
+            }
+        }
         ksort($data['blocks']); // validated() bisa mengacak urutan kunci array bersarang; urutan = urutan kiriman
         foreach ($data['blocks'] as $i => $b) {
             if (isset(BioBlocks::SINGLE[$b['type']]) && in_array($b['type'], array_column($rows, 'type'), true)) {
                 throw ValidationException::withMessages(["blocks.$i.type" => 'Blok '.BioBlocks::SINGLE[$b['type']].' cukup satu per bio link.']);
+            }
+            $kept = ($b['id'] ?? null) && ($existing[$b['id']] ?? null) === $b['type'];
+            if (! $kept && ! BioPlan::allows($plan, $b['type'])) {
+                throw ValidationException::withMessages(["blocks.$i.type" => 'Blok ini tersedia di paket '.$plan['upgrade'].'.']);
+            }
+            if ($b['type'] === 'form' && $plan['forms'] !== null && ++$forms > max($plan['forms'], $existing->filter(fn ($t) => $t === 'form')->count())) {
+                throw ValidationException::withMessages(["blocks.$i.type" => $plan['forms'] === 0
+                    ? 'Blok formulir tersedia di paket '.$plan['upgrade'].'.'
+                    : 'Paket Anda bisa memakai maksimal '.$plan['forms'].' formulir per bio link.']);
             }
             $rows[] = [
                 'id' => $b['id'] ?? null,

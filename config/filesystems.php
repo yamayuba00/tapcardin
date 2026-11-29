@@ -86,6 +86,28 @@ return [
             'throw' => true,
         ],
 
+        // Gambar blok bio link (gambar, galeri, produk). BIO_DISK_DRIVER=s3 → bucket AWS_BUCKET, folder bio/ (bucket policy
+        // harus mengizinkan baca publik untuk bio/*); selain itu storage/app/public/bio. Path: {Y}/{m}/{acak}.{jpg|png|webp}.
+        'bio' => env('BIO_DISK_DRIVER', 'local') === 's3' ? [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('AWS_BUCKET'),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'root' => 'bio',
+            'url' => rtrim((string) env('AWS_URL'), '/'), // Laravel menambahkan root (bio/) sendiri ke URL
+            'retain_visibility' => false, // tanpa ACL per objek: baca publik lewat bucket policy bio/*
+            'throw' => true,
+        ] : [
+            'driver' => 'local',
+            'root' => storage_path('app/public/bio'),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage/bio',
+            'visibility' => 'public',
+            'throw' => true,
+        ],
+
         // backup database (tapcard:backup) — bucket yang sama, folder backups/ tidak terbaca publik
         'backups' => [
             'driver' => 's3',

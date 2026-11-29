@@ -30,6 +30,11 @@ class SecurityHeaders
         // unggahan di S3: gambar dimuat dari host bucket, dan diambil (fetch) saat ekspor PNG desain
         $media = config('filesystems.disks.public.driver') === 's3' && ($u = parse_url((string) config('filesystems.disks.public.url'))) && isset($u['host'])
             ? ' '.$u['scheme'].'://'.$u['host'] : '';
+        // gambar blok bio link (disk `bio`, BIO_DISK_DRIVER=s3) bisa di host bucket berbeda
+        if (config('filesystems.disks.bio.driver') === 's3' && ($b = parse_url((string) config('filesystems.disks.bio.url'))) && isset($b['host'])
+            && ! str_contains($media, '://'.$b['host'])) {
+            $media .= ' '.$b['scheme'].'://'.$b['host'];
+        }
         // WebSocket Reverb (ws:// lokal, wss:// produksi) untuk notifikasi realtime
         $rt = config('broadcasting.default') === 'reverb' && ($h = config('broadcasting.connections.reverb.options.host'))
             ? ' '.(config('broadcasting.connections.reverb.options.scheme') === 'https' ? 'wss' : 'ws').'://'.$h.':'.config('broadcasting.connections.reverb.options.port')

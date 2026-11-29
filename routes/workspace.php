@@ -7,6 +7,7 @@ use App\Http\Controllers\Workspace\ActivationController;
 use App\Http\Controllers\Workspace\AddonController;
 use App\Http\Controllers\Workspace\AnalyticsController;
 use App\Http\Controllers\Workspace\BillingController;
+use App\Http\Controllers\Workspace\BioImageController;
 use App\Http\Controllers\Workspace\BioPageController;
 use App\Http\Controllers\Workspace\BrandKitController;
 use App\Http\Controllers\Workspace\CardController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Workspace\DashboardController;
 use App\Http\Controllers\Workspace\DesignController;
 use App\Http\Controllers\Workspace\EventCheckinController;
 use App\Http\Controllers\Workspace\EventController;
+use App\Http\Controllers\Workspace\FormResponseController;
 use App\Http\Controllers\Workspace\ImportController;
 use App\Http\Controllers\Workspace\LeadDashboardController;
 use App\Http\Controllers\Workspace\MeController;
@@ -100,6 +102,11 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::put('/profiles/{profile}/pages/{page}', [BioPageController::class, 'update'])->name('bio-pages.update');
     Route::post('/profiles/{profile}/pages/{page}/activate', [BioPageController::class, 'activate'])->name('bio-pages.activate');
     Route::delete('/profiles/{profile}/pages/{page}', [BioPageController::class, 'destroy'])->name('bio-pages.destroy');
+    Route::post('/profiles/{profile}/bio-images', [BioImageController::class, 'store'])->middleware('throttle:30,1')->name('bio-images.store');
+    Route::get('/cards/{token}/forms', [FormResponseController::class, 'forms'])->name('bio-forms.index');
+    Route::get('/forms/{form}', [FormResponseController::class, 'show'])->name('bio-forms.show');
+    Route::get('/forms/{form}/responses', [FormResponseController::class, 'index'])->name('bio-forms.responses');
+    Route::get('/forms/{form}/responses.csv', [FormResponseController::class, 'export'])->middleware('throttle:10,1')->name('bio-forms.export');
     Route::get('/contact-types', [ProfileController::class, 'contactTypes'])->name('contact-types');
 
     Route::get('/leads', [ConnectionController::class, 'list'])->name('leads.list');

@@ -6,7 +6,10 @@ use App\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Jawaban formulir bio link. `answers` = salinan [{label, type, value}] saat dikirim (tetap utuh bila formulir diubah). */
+/**
+ * Jawaban formulir bio link. `answers` = salinan [{id, label, type, value}] saat dikirim (tetap utuh bila formulir diubah);
+ * `answers_by_id` = {idPertanyaan: nilai} untuk tabel Jawaban (filter JSONB, kolom dinamis); `form_key` = ID publik blok.
+ */
 class FormSubmission extends Model
 {
     use BelongsToTenant, HasPublicId;
@@ -17,7 +20,7 @@ class FormSubmission extends Model
 
     protected function casts(): array
     {
-        return ['answers' => 'array'];
+        return ['answers' => 'array', 'answers_by_id' => 'array'];
     }
 
     public function connection(): BelongsTo

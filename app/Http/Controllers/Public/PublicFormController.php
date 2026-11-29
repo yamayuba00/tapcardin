@@ -11,18 +11,21 @@ use App\Models\BioBlock;
 use App\Models\FormSubmission;
 use App\Models\ProductEvent;
 use App\Models\Tenant;
+use App\Support\Bio\FormStats;
 use App\Support\Phone;
 use App\Tenancy\CurrentTenant;
 use App\Tenancy\TenantScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
  * POST /api/c/{token}/forms/{block} — kirim formulir bio link. Nama + WhatsApp/email selalu diminta (agar bisa
  * dihubungi balik), lalu jawaban pertanyaan buatan pemilik. Hasilnya koneksi bersumber `bio_form` (dedup sama
- * dengan Tukar Kontak) + catatan jawaban di form_submissions, tercatat ke kartu & event yang sedang berlangsung.
+ * dengan Tukar Kontak) + catatan jawaban di form_submissions (berkunci ID pertanyaan) + ringkasan per formulir
+ * (FormStats, transaksi yang sama), tercatat ke kartu & event yang sedang berlangsung.
  */
 class PublicFormController extends Controller
 {
@@ -80,19 +83,26 @@ class PublicFormController extends Controller
                 // batas paket pemilik tidak boleh membuat pengunjung gagal; jawaban tetap disimpan
                 Log::warning('Formulir bio: koneksi tidak dibuat: '.$e->getMessage(), ['tenant_id' => $tenant->id, 'code' => $e->errorCode]);
             }
-            FormSubmission::create([
-                'bio_block_id' => BioBlock::withoutGlobalScope(TenantScope::class)->where('public_id', $form['id'])->value('id'),
-                'connection_id' => $connectionId,
-                'card_id' => $view->cardId,
-                'event_id' => $event?->id,
-                'form_title' => mb_substr($f['title'], 0, 80),
-                'answers' => [
-                    ['label' => 'Nama', 'type' => 'text', 'value' => $data['name']],
-                    ...(($data['whatsapp'] ?? null) ? [['label' => 'WhatsApp', 'type' => 'phone', 'value' => $data['whatsapp']]] : []),
-                    ...(($data['email'] ?? null) ? [['label' => 'Email', 'type' => 'email', 'value' => $data['email']]] : []),
-                    ...$answers,
-                ],
-            ]);
+            DB::transaction(function () use ($tenant, $form, $f, $answers, $data, $connectionId, $view, $event) {
+                $s = FormSubmission::create([
+                    'bio_block_id' => BioBlock::withoutGlobalScope(TenantScope::class)->where('public_id', $form['id'])->value('id'),
+                    'form_key' => $form['id'],
+                    'respondent_name' => mb_substr($data['name'], 0, 120),
+                    'respondent_contact' => ($data['whatsapp'] ?? null) ? Phone::toE164($data['whatsapp']) : ($data['email'] ?? null),
+                    'answers_by_id' => (object) collect($answers)->mapWithKeys(fn ($a) => [$a['id'] => $a['value']])->all(),
+                    'connection_id' => $connectionId,
+                    'card_id' => $view->cardId,
+                    'event_id' => $event?->id,
+                    'form_title' => mb_substr($f['title'], 0, 80),
+                    'answers' => [
+                        ['label' => 'Nama', 'type' => 'text', 'value' => $data['name']],
+                        ...(($data['whatsapp'] ?? null) ? [['label' => 'WhatsApp', 'type' => 'phone', 'value' => $data['whatsapp']]] : []),
+                        ...(($data['email'] ?? null) ? [['label' => 'Email', 'type' => 'email', 'value' => $data['email']]] : []),
+                        ...$answers,
+                    ],
+                ]);
+                FormStats::record($tenant->id, $form['id'], $s->created_at ?? now(), $f['fields'], collect($answers)->mapWithKeys(fn ($a) => [$a['id'] => $a['value']])->all());
+            });
             ProductEvent::record('bio_form_submitted', $tenant->id, null, ['card' => $view->token]);
         });
 
@@ -102,7 +112,7 @@ class PublicFormController extends Controller
     /**
      * Validasi jawaban per pertanyaan; kunci = ID pertanyaan. Pertanyaan yang tidak dijawab dan tidak wajib dilewati.
      *
-     * @return list<array{label:string, type:string, value:string|list<string>}>
+     * @return list<array{id:string, label:string, type:string, value:string|list<string>}>
      */
     private function answers(array $fields, array $input): array
     {
@@ -143,7 +153,7 @@ class PublicFormController extends Controller
 
                 continue;
             }
-            $out[] = ['label' => $q['label'], 'type' => $q['type'], 'value' => $value];
+            $out[] = ['id' => $q['id'], 'label' => $q['label'], 'type' => $q['type'], 'value' => $value];
         }
         if ($errors) {
             throw ValidationException::withMessages($errors);

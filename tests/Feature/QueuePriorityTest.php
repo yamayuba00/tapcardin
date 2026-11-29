@@ -7,6 +7,7 @@ use App\Jobs\DeliverWebhook;
 use App\Jobs\FinalizeBatchBundle;
 use App\Jobs\GenerateBatchChunk;
 use App\Jobs\ImportLeadsCsv;
+use App\Jobs\RebuildFormStats;
 use App\Jobs\RecordTap;
 use App\Jobs\SendAnnouncement;
 use App\Jobs\SendBlastBatch;
@@ -38,6 +39,7 @@ class QueuePriorityTest extends TestCase
             [new GenerateBatchChunk(1, 1, 50), 'low', 'long'],
             [new FinalizeBatchBundle(1), 'low', 'long'],
             [new SendAnnouncement(1), 'low', 'long'],
+            [new RebuildFormStats('01J00000000000000000000001'), 'low', 'long'],
         ];
         foreach ($expect as [$job, $queue, $connection]) {
             $this->assertSame($queue, $job->queue, $job::class);
