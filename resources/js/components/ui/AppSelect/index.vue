@@ -190,8 +190,8 @@ const VISIBLE_CHIPS = 3
     :disabled="disabled"
     v-bind="$attrs"
     :class="[
-      'relative flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-md border bg-surface py-2 pr-10 pl-4 text-left text-base text-fg transition disabled:cursor-not-allowed disabled:opacity-60',
-      invalid ? 'border-danger' : open ? 'border-accent' : 'border-line-strong hover:border-fg',
+      'relative flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-md border bg-surface py-2 pr-10 pl-4 text-left text-base text-fg transition disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-accent',
+      invalid ? 'border-danger' : open ? 'border-accent' : 'border-line-strong hover:border-fg focus-visible:border-accent',
     ]"
     @click="open ? hide() : show()"
     @keydown="onKey"
@@ -237,7 +237,7 @@ const VISIBLE_CHIPS = 3
         <Search class="pointer-events-none absolute top-1/2 left-4.5 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
         <input
           ref="searchEl" v-model="query" type="search" placeholder="Cari…" autocomplete="off"
-          class="h-10 w-full rounded-sm border border-line bg-bg pr-3 pl-9 text-sm text-fg outline-none focus:border-accent"
+          class="h-10 w-full rounded-sm border border-line bg-bg pr-3 pl-9 text-sm text-fg outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-accent"
           role="searchbox" :aria-controls="`${id}-list`"
           :aria-activedescendant="active >= 0 ? `${id}-o${active}` : undefined"
         />

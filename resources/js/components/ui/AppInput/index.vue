@@ -11,8 +11,8 @@ defineProps({ invalid: Boolean, code: Boolean })
     v-bind="$attrs"
     :aria-invalid="invalid || undefined"
     :class="[
-      'min-h-12 w-full rounded-md border bg-surface px-4 py-3 text-base text-fg placeholder:text-muted disabled:opacity-60',
-      invalid ? 'border-danger' : 'border-line-strong',
+      'min-h-12 w-full rounded-md border bg-surface px-4 py-3 text-base text-fg placeholder:text-muted disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-accent',
+      invalid ? 'border-danger' : 'border-line-strong focus-visible:border-accent',
       code ? 'text-center font-mono text-[22px] font-medium tracking-[.3em] uppercase' : '',
     ]"
   />
