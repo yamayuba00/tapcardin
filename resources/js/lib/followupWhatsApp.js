@@ -3,10 +3,10 @@
 import { toE164 } from './format.js'
 
 /**
- * Isi pesan awal. SENGAJA KOSONG: wording dari pemilik produk belum ada.
+ * Isi pesan awal. Pesan auto-reply follow-up untuk lead.
  * Kosong → tautan tanpa parameter `text`; isi string ini untuk menambahkan pesan awal.
  */
-export const FOLLOWUP_WA_TEMPLATE = ''
+export const FOLLOWUP_WA_TEMPLATE = 'Halo! Ini follow-up dari TapCard kami sesuai jadwal. Bagaimana perkembangannya? Siap membantu jika ada pertanyaan atau kebutuhan lebih lanjut.'
 
 /**
  * @param {string|null|undefined} phone nomor lead (mis. +6281234567890 atau 081234567890)

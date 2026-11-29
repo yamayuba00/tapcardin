@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { FOLLOWUP_WA_TEMPLATE, followupWhatsAppUrl } from '../followupWhatsApp.js'
 
 test('nomor +62 dan 08… dinormalisasi ke 62… tanpa spasi atau tanda', () => {
-  assert.equal(followupWhatsAppUrl('+62 812-3456-7890'), 'https://wa.me/6281234567890')
-  assert.equal(followupWhatsAppUrl('0812 3456 7890'), 'https://wa.me/6281234567890')
-  assert.equal(followupWhatsAppUrl('0062 812 3456 7890'), 'https://wa.me/6281234567890')
-  assert.equal(followupWhatsAppUrl('+6281234567890'), 'https://wa.me/6281234567890')
+  const baseUrl = 'https://wa.me/6281234567890'
+  assert.ok(followupWhatsAppUrl('+62 812-3456-7890').startsWith(baseUrl))
+  assert.ok(followupWhatsAppUrl('0812 3456 7890').startsWith(baseUrl))
+  assert.ok(followupWhatsAppUrl('0062 812 3456 7890').startsWith(baseUrl))
+  assert.ok(followupWhatsAppUrl('+6281234567890').startsWith(baseUrl))
 })
 
 test('bukan seluler Indonesia atau tidak valid → null (tombol disembunyikan)', () => {
@@ -18,10 +19,11 @@ test('bukan seluler Indonesia atau tidak valid → null (tombol disembunyikan)',
   assert.equal(followupWhatsAppUrl('+62 812 abc'), null)
 })
 
-test('template kosong → tanpa parameter text', () => {
-  assert.equal(FOLLOWUP_WA_TEMPLATE, '')
-  assert.equal(followupWhatsAppUrl('0812 3456 7890'), 'https://wa.me/6281234567890')
-  assert.equal(followupWhatsAppUrl('0812 3456 7890', ''), 'https://wa.me/6281234567890')
+test('template terisi default → parameter text ter-encode dengan pesan follow-up', () => {
+  assert.equal(FOLLOWUP_WA_TEMPLATE, 'Halo! Ini follow-up dari TapCard kami sesuai jadwal. Bagaimana perkembangannya? Siap membantu jika ada pertanyaan atau kebutuhan lebih lanjut.')
+  const url = followupWhatsAppUrl('0812 3456 7890')
+  assert.ok(url.includes('?text='))
+  assert.ok(url.includes('Halo'))
 })
 
 test('template terisi → parameter text ter-encode', () => {
