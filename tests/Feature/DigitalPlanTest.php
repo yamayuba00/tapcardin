@@ -13,9 +13,10 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Paket kartu digital (kuota tap + 1 bio link, terpisah dari paket kartu fisik) & skema hapus akun. */
+/** Kartu digital (tanpa kuota tap, 1 bio link, fitur mengikuti paket) & skema hapus akun. */
 class DigitalPlanTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,24 +41,43 @@ class DigitalPlanTest extends TestCase
         return $this->json($method, $this->host('app', "/api$path"), $data);
     }
 
-    public function test_digital_card_quota_blocks_profile_when_used_up_and_notifies_owner_once(): void
+    public function test_digital_card_profile_always_opens_without_quota_or_quota_emails(): void
     {
         $rina = $this->makeUser();
         $card = $this->digitalOf($rina);
-        $this->assertSame(1500, $card->tap_quota);
-        $card->update(['tap_quota' => 10, 'tap_used' => 8]);
+        $this->assertNull($card->tap_quota, 'kartu digital tanpa kuota tap');
+        // data lama sebelum migrasi: kuota "habis" tidak lagi menahan profil
+        $card->update(['tap_quota' => 10, 'tap_used' => 10, 'tap_quota_alert' => 100]);
+        foreach (range(1, 5) as $_) {
+            $this->visit($card)->assertJsonPath('data.state', 'profile');
+        }
+        $this->assertSame(5, DB::table('taps')->where('card_id', $card->id)->count(), 'tap unik tetap dicatat untuk statistik');
+        $this->assertSame(0, DB::table('notifications')->where(['user_id' => $rina->id, 'type' => 'tap_quota'])->count());
 
-        $this->visit($card)->assertJsonPath('data.state', 'profile'); // 9/10 = 90%
-        $this->assertSame(1, DB::table('notifications')->where(['user_id' => $rina->id, 'type' => 'tap_quota'])->count());
-        $this->visit($card)->assertJsonPath('data.state', 'profile'); // 10/10 → habis, tap ini masih dilayani
-        $this->visit($card)->assertJsonPath('data.state', 'inactive')->assertJsonPath('data.reason', 'quota');
-        $this->visit($card)->assertJsonPath('data.reason', 'quota');
-        $this->assertSame(10, $card->fresh()->tap_used, 'tap yang ditolak tidak memakai kuota');
-        $this->assertSame([90, 100], DB::table('notifications')->where(['user_id' => $rina->id, 'type' => 'tap_quota'])
-            ->orderBy('id')->pluck('data')->map(fn ($d) => json_decode($d, true)['level'])->all());
+        // kunjungan ulang pengunjung yang sama tetap di-dedupe, bot tidak dihitung
+        $this->withServerVariables(['REMOTE_ADDR' => '10.1.0.1'])->getJson($this->host('tap', "/api/c/{$card->card_token}"))->assertJsonPath('data.state', 'profile');
+        $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9', 'HTTP_USER_AGENT' => 'facebookexternalhit/1.1'])->getJson($this->host('tap', "/api/c/{$card->card_token}"));
+        $this->assertSame(5, DB::table('taps')->where('card_id', $card->id)->count());
+    }
 
-        // kunjungan ulang (tidak dihitung) dari pengunjung yang sama juga tertahan
-        $this->withServerVariables(['REMOTE_ADDR' => '10.1.0.1'])->getJson($this->host('tap', "/api/c/{$card->card_token}"))->assertJsonPath('data.reason', 'quota');
+    public function test_migration_unblocks_digital_cards_and_voids_open_topups(): void
+    {
+        $rina = $this->makeUser();
+        $card = $this->digitalOf($rina);
+        $card->update(['tap_quota' => 1500, 'tap_used' => 1500, 'tap_quota_alert' => 100]);
+        $company = $this->makeCard(CardStatus::Active, $this->makeUser('lain@example.com'));
+        $company->update(['tap_quota' => 6000, 'tap_used' => 10]);
+        $inv = DB::table('invoices')->insertGetId(['public_id' => (string) Str::ulid(), 'tenant_id' => $rina->personal_tenant_id,
+            'number' => 'INV/T/1', 'type' => 'topup', 'status' => 'issued', 'subtotal' => 70000, 'total' => 70000, 'lines' => '[]',
+            'billing_snapshot' => json_encode(['card_id' => $card->id, 'taps' => 2000]), 'created_at' => now(), 'updated_at' => now()]);
+
+        $m = require base_path('database/migrations/2026_12_25_000100_digital_card_pricing.php');
+        $m->up();
+
+        $this->assertSame([null, 0], [$card->fresh()->tap_quota, $card->fresh()->tap_quota_alert]);
+        $this->assertSame(6000, $company->fresh()->tap_quota, 'kuota kartu fisik tidak disentuh');
+        $this->assertSame('void', DB::table('invoices')->where('id', $inv)->value('status'));
+        $this->visit($card)->assertJsonPath('data.state', 'profile');
     }
 
     public function test_physical_card_has_no_tap_quota(): void
@@ -69,32 +89,16 @@ class DigitalPlanTest extends TestCase
         $this->assertSame(0, $card->fresh()->tap_used, 'kuota hanya untuk kartu digital');
     }
 
-    public function test_topup_adds_taps_and_unlocks_profile(): void
+    public function test_tap_topup_is_no_longer_sold(): void
     {
         $rina = $this->makeUser();
-        $card = $this->digitalOf($rina);
-        $card->update(['tap_quota' => 5, 'tap_used' => 5, 'tap_quota_alert' => 100]);
-        $this->visit($card)->assertJsonPath('data.reason', 'quota');
-
         $this->actingAs($rina);
-        $s = $this->api('GET', '/me/settings')->assertOk()->json('data.digital_card');
-        $this->assertSame(['quota' => 5, 'used' => 5, 'remaining' => 0, 'exhausted' => true], $s['taps']);
-        $this->assertSame(['taps' => 2000, 'price' => 70000], $s['topup']);
-        $this->assertSame(1, $s['bio_pages']['limit']);
-
-        $t = $this->api('POST', '/billing/tap-topup')->assertCreated()->json('data');
-        $this->assertSame(70000, $t['invoice']['total']);
-        $this->assertSame('topup', $t['invoice']['type']);
-        $this->assertSame($t['invoice']['id'], $this->api('POST', '/billing/tap-topup')->json('data.invoice.id'), 'invoice terbuka dipakai ulang');
-        $this->assertSame($t['invoice']['id'], $this->api('GET', '/me/settings')->json('data.digital_card.open_invoice'));
-        $this->api('GET', "/billing/invoices/{$t['invoice']['id']}")->assertJsonPath('data.return_to', '/settings');
-
-        $this->api('POST', "/billing/invoices/{$t['invoice']['id']}/simulate", ['result' => 'paid', 'method' => 'QRIS'])->assertJsonPath('data.outcome', 'paid');
-        $card->refresh();
-        $this->assertSame([2005, 0], [$card->tap_quota, $card->tap_quota_alert]);
-        $this->assertSame('personal_free', $rina->personalTenant->fresh()->plan->key, 'paket workspace tidak berubah');
-        $this->visit($card)->assertJsonPath('data.state', 'profile');
-        $this->assertDatabaseHas('audit_logs', ['action' => 'billing.topup_paid']);
+        $s = $this->api('GET', '/me/settings')->assertOk()->json('data');
+        $this->assertArrayNotHasKey('topup', $s['digital_card']);
+        $this->assertArrayNotHasKey('taps', $s['digital_card']);
+        $this->assertSame(1, $s['digital_card']['bio_pages']['limit']);
+        $this->assertArrayNotHasKey('tap_quota', $s['notification_types']);
+        $this->api('POST', '/billing/tap-topup')->assertNotFound();
     }
 
     public function test_digital_card_gets_one_bio_link_physical_gets_three(): void
@@ -134,7 +138,7 @@ class DigitalPlanTest extends TestCase
         $this->assertNotSame($rina->personal_tenant_id, $again->personal_tenant_id);
         $this->assertSame(0, Connection::acrossTenants()->where('tenant_id', $again->personal_tenant_id)->count());
         $this->assertNotSame($old->id, $this->digitalOf($again)->id);
-        $this->assertSame(1500, $this->digitalOf($again)->tap_quota, 'kuota tap mulai dari awal');
+        $this->assertSame(0, (int) $this->digitalOf($again)->tap_used, 'kartu digital baru, pemakaian mulai dari awal');
     }
 
     public function test_purge_after_retention_deletes_personal_data_but_keeps_history(): void

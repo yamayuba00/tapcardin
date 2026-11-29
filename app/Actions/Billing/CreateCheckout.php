@@ -29,7 +29,7 @@ final class CreateCheckout
             throw new ApiError('plan_unavailable', 'Paket ini tidak tersedia untuk workspace Anda.');
         }
         if (! in_array($cycle, $plan->cycles(), true)) {
-            throw new ApiError('cycle_unavailable', $plan->tenant_type === 'company' ? 'Paket perusahaan dibayar per 6 bulan.' : 'Siklus tagihan ini tidak tersedia.');
+            throw new ApiError('cycle_unavailable', $plan->tenant_type === 'company' ? 'Paket perusahaan dibayar per 6 bulan.' : 'Paket ini dibayar per 3 bulan atau per tahun.');
         }
         $amount = PaymentService::price($plan, $cycle);
         if ($amount <= 0) {
@@ -54,7 +54,7 @@ final class CreateCheckout
             $label = "Paket {$plan->name} — ".PaymentService::CYCLE_LABELS[$cycle];
             $lines = [['code' => "{$plan->key}-{$cycle}", 'label' => $label, 'qty' => 1, 'amount' => $amount]];
             if ($cycle === 'yearly' && ($save = PaymentService::yearlySaving($plan)) > 0) {
-                $lines[0]['note'] = 'Hemat '.number_format($save, 0, ',', '.').' dibanding bulanan';
+                $lines[0]['note'] = 'Hemat Rp'.number_format($save, 0, ',', '.').((int) $plan->price_quarterly > 0 ? ' dibanding 4× per 3 bulan' : ' dibanding bulanan');
             }
             if ($discount > 0) {
                 $lines[] = ['code' => 'voucher-'.$voucher->code, 'label' => "Voucher {$voucher->code}", 'qty' => 1, 'amount' => -$discount];

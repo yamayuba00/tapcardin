@@ -8,7 +8,6 @@ use App\Jobs\RecordTap;
 use App\Jobs\TapContext;
 use App\Models\Event;
 use App\Support\Hasher;
-use App\Support\TapQuota;
 use App\Support\UserAgent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -29,16 +28,11 @@ final class ResolveCard
         }
 
         // NTAG 424 DNA (SUN) masuk v1.5; tap dari chip biasa tidak membawa e & m.
-        $quotaEmpty = false;
-        if ($view->tenantId && in_array($view->status, ['active', 'lost', 'paused'], true) && ! $view->expired()) {
-            $count = self::countable($request, $view->cardId);
-            // kartu digital: tap unik memakai kuota paket; kuota habis â†’ profil tidak dibuka & tap tidak dicatat
-            if ($view->digital && $view->status === 'active') {
-                $quotaEmpty = ! ($count ? TapQuota::consume($view->cardId, $view->holderUserId, $view->tenantId) : TapQuota::available($view->cardId, $view->tenantId));
-            }
-            if ($count && ! $quotaEmpty) {
-                RecordTap::dispatch($view->tenantId, $view->cardId, TapContext::fromRequest($request));
-            }
+        // Kartu digital tanpa kuota tap: profil selalu terbuka. Penyalahgunaan dibatasi throttle `tap` (per perangkat
+        // & per jaringan, AppServiceProvider), bot & kunjungan ulang tidak dihitung (countable).
+        if ($view->tenantId && in_array($view->status, ['active', 'lost', 'paused'], true) && ! $view->expired()
+            && self::countable($request, $view->cardId)) {
+            RecordTap::dispatch($view->tenantId, $view->cardId, TapContext::fromRequest($request));
         }
 
         $inactive = fn (string $reason) => ['state' => 'inactive', 'reason' => $reason, 'brand' => $this->brand($view)];
@@ -46,7 +40,6 @@ final class ResolveCard
         $data = match (true) {
             $view->tenantSuspended => $inactive('suspended'),
             $view->expired() => $inactive('expired'),
-            $quotaEmpty => $inactive('quota'),
             $view->status === 'manufactured' => $inactive('manufactured'),
             $view->status === 'unclaimed' && $view->isCompanyPool => $inactive('company_idle'),
             $view->status === 'unclaimed' => ['state' => 'activate', 'token' => $view->token,

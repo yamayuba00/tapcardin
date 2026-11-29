@@ -29,7 +29,7 @@ class BioBlocksV2Test extends TestCase
     /** @return array{0: User, 1: Card, 2: string, 3: array} */
     private function setup1(): array
     {
-        $rina = $this->makeUser();
+        $rina = $this->onPlan($this->makeUser(), 'digital_pro'); // semua blok; aturan paket diuji terpisah
         $card = $this->makeCard(CardStatus::Active, $rina);
         $id = $this->profileOf($rina)->public_id;
         $page = $this->actingAs($rina)->getJson($this->host('app', "/api/profiles/$id/pages"))->json('data.0');
@@ -148,10 +148,16 @@ class BioBlocksV2Test extends TestCase
         $tenant->update(['limit_overrides' => ['bio_blocks' => ['save_contact', 'contacts', 'button', 'text', 'form'], 'bio_forms' => 1, 'bio_form_export' => false, 'bio_theme_custom' => false, 'bio_upgrade_label' => 'Digital 49rb']]);
         PlanFeatures::forget($tenant);
 
-        $this->getJson($this->host('app', "/api/profiles/$id/pages"))->assertJsonPath('meta.plan.forms', 1)->assertJsonPath('meta.plan.upgrade', 'Digital 49rb');
+        // petunjuk menyebut paket termurah yang dijual yang membuka fitur itu (bukan sekadar label paket berikutnya)
+        $this->getJson($this->host('app', "/api/profiles/$id/pages"))->assertJsonPath('meta.plan.forms', 1)->assertJsonPath('meta.plan.upgrade', 'Digital 49rb')
+            ->assertJsonPath('meta.plan.unlock.blocks.faq', ['key' => 'digital_bisnis', 'name' => 'Bisnis'])
+            ->assertJsonPath('meta.plan.unlock.blocks.image', ['key' => 'digital_basic', 'name' => 'Basic'])
+            ->assertJsonPath('meta.plan.unlock.forms', ['key' => 'digital_bisnis', 'name' => 'Bisnis'])
+            ->assertJsonPath('meta.plan.unlock.form_export', ['key' => 'digital_bisnis', 'name' => 'Bisnis'])
+            ->assertJsonPath('meta.plan.unlock.theme_custom', ['key' => 'digital_pro', 'name' => 'Pro']);
         $res = $this->save($id, $page, [['type' => 'faq', 'data' => ['items' => [['q' => 'A', 'a' => 'B']]]]]);
         $this->rejects($res, 'blocks.0.type');
-        $this->assertStringContainsString('Digital 49rb', $res->json('error.fields')['blocks.0.type'][0]);
+        $this->assertStringContainsString('paket Bisnis', $res->json('error.fields')['blocks.0.type'][0]);
         $form = ['type' => 'form', 'data' => ['label' => 'Tanya', 'fields' => []]];
         $this->rejects($this->save($id, $page, [$form, $form]), 'blocks.1.type');
         $saved = $this->save($id, $page, [$form])->assertOk()->json('data.blocks.0');

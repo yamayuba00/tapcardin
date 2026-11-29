@@ -63,9 +63,8 @@ return [
         'unpaid_cancel_days' => max(2, (int) env('ORDER_UNPAID_CANCEL_DAYS', 3)),
     ],
 
-    // Paket kartu digital — terpisah dari paket workspace (kartu fisik). Kuota tap berlaku kumulatif (tidak di-reset
-    // tiap bulan): habis → profil tidak bisa dibuka sampai pemilik membeli tambahan. Tap yang dihitung = tap unik
-    // (lihat tap_dedupe_minutes), bot tidak dihitung. Kartu fisik tanpa kuota tap.
+    // Kartu digital tanpa kuota tap (penyalahgunaan dibatasi throttle `tap`); fitur bio mengikuti paket workspace
+    // personal (App\Support\Billing\DigitalTiers). Tap yang dicatat = tap unik (tap_dedupe_minutes), bot tidak dihitung.
     // Masa pakai kartu hasil penjualan langsung: dihitung dari aktivasi, lalu tenggang sebelum nonaktif.
     'card_period' => [
         'months' => 6,
@@ -79,10 +78,7 @@ return [
         'order_discount' => (int) env('COMPANY_CARD_ORDER_DISCOUNT', 20000),
     ],
     'digital_card' => [
-        'tap_quota' => (int) env('DIGITAL_TAP_QUOTA', 1500),
-        'topup_taps' => (int) env('DIGITAL_TOPUP_TAPS', 2000),
-        'topup_price' => (int) env('DIGITAL_TOPUP_PRICE', 70000),
-        'bio_pages' => 1, // kartu fisik: BioBlocks::MAX_PAGES
+        'bio_pages' => 1, // semua paket kartu digital; kartu fisik: BioBlocks::MAX_PAGES
     ],
 
     // Kebijakan refund (nominal dalam rupiah). Refund ≥ owner_threshold harus disetujui Pemilik Platform.

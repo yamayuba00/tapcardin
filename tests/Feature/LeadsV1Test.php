@@ -43,7 +43,7 @@ class LeadsV1Test extends TestCase
 
     public function test_new_lead_gets_auto_followup_that_first_activity_cancels(): void
     {
-        $this->actingAs($this->makeUser());
+        $this->actingAs($this->onPlan($this->makeUser(), 'digital_pro'));
         $lead = $this->lead('Budi');
         $r = LeadReminder::withoutGlobalScope(TenantScope::class)->firstOrFail();
         $this->assertTrue($r->is_auto);
@@ -57,7 +57,7 @@ class LeadsV1Test extends TestCase
 
     public function test_a_plain_note_keeps_the_auto_followup(): void
     {
-        $this->actingAs($this->makeUser());
+        $this->actingAs($this->onPlan($this->makeUser(), 'digital_pro'));
         $lead = $this->lead('Budi');
         $this->api('POST', "/leads/{$lead['id']}/activities", ['type' => 'note', 'body' => 'Ketemu di booth'])->assertOk()
             ->assertJsonCount(1, 'data.reminders');
@@ -73,7 +73,7 @@ class LeadsV1Test extends TestCase
 
     public function test_manual_reminders_lists_and_due_notification_is_sent_once(): void
     {
-        $rina = $this->makeUser();
+        $rina = $this->onPlan($this->makeUser(), 'digital_pro');
         $this->actingAs($rina);
         $lead = $this->lead('Budi');
         $this->api('POST', "/leads/{$lead['id']}/reminders", ['due_at' => now()->subHour()->toIso8601String()])->assertStatus(422);
@@ -99,7 +99,7 @@ class LeadsV1Test extends TestCase
 
     public function test_reminder_of_deleted_lead_stays_listed_actionable_and_removable(): void
     {
-        $rina = $this->makeUser();
+        $rina = $this->onPlan($this->makeUser(), 'digital_pro');
         $this->actingAs($rina);
         $lead = $this->lead('Budi');
         $id = $this->api('POST', "/leads/{$lead['id']}/reminders", ['due_at' => now()->addMinutes(5)->toIso8601String(), 'note' => 'Kirim proposal'])
@@ -125,7 +125,7 @@ class LeadsV1Test extends TestCase
 
     public function test_reminder_tab_counts_cover_every_tab(): void
     {
-        $this->actingAs($this->makeUser());
+        $this->actingAs($this->onPlan($this->makeUser(), 'digital_pro'));
         $this->lead('Budi'); // follow-up otomatis 24 jam lagi → Mendatang
         $meta = $this->api('GET', '/reminders')->assertOk()->json('meta.counts');
         $this->assertSame(['overdue' => 0, 'today' => 0, 'upcoming' => 1, 'done' => 0], $meta);
@@ -237,7 +237,7 @@ class LeadsV1Test extends TestCase
         $this->actingAs($rina);
         $this->api('POST', "/cards/{$card->card_token}/dynamic-qr")->assertStatus(402)->assertJsonPath('error.code', 'feature_locked');
 
-        $rina->personalTenant->update(['plan_id' => Plan::where('key', 'personal_pro')->value('id')]);
+        $rina->personalTenant->update(['plan_id' => Plan::where('key', 'digital_pro')->value('id')]);
         $rina->personalTenant->unsetRelation('plan'); // actingAs memakai objek user yang sama di semua request
         PlanFeatures::forget($rina->personalTenant);
         $qr = $this->api('POST', "/cards/{$card->card_token}/dynamic-qr")->assertOk()->assertJsonPath('data.ttl', 60)->json('data');
@@ -291,7 +291,7 @@ class LeadsV1Test extends TestCase
 
     public function test_lead_dashboard_layout_is_customisable_and_scoped(): void
     {
-        $rina = $this->makeUser();
+        $rina = $this->onPlan($this->makeUser(), 'digital_pro');
         $this->actingAs($rina);
         $this->lead('Andi', ['company' => 'PT A']);
         $this->lead('Budi');

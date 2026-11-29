@@ -41,7 +41,7 @@ class WorkspaceApiTest extends TestCase
             ->assertJsonPath('data.email', 'rina@example.com')
             ->assertJsonPath('data.workspace.contact_label', 'Koneksi')
             ->assertJsonMissingPath('data.is_staff');
-        $this->getJson($this->host('app', '/api/me/settings'))->assertOk()->assertJsonPath('data.plan.name', 'Personal Free');
+        $this->getJson($this->host('app', '/api/me/settings'))->assertOk()->assertJsonPath('data.plan.name', 'Gratis');
         $this->getJson($this->host('app', "/api/profiles/{$profile->public_id}/preview"))->assertOk()
             ->assertJsonPath('data.display_name', 'Rina Saputra')->assertJsonPath('data.vcard_url', null);
     }
@@ -76,7 +76,7 @@ class WorkspaceApiTest extends TestCase
         $this->patchJson($this->host('app', "/api/profiles/{$bio1->public_id}"), ['title' => 'Konsultan Pajak'])->assertOk();
 
         // kartu kedua: dapat salinan bio terakhir, bukan profil yang sama
-        $rina->personalTenant->update(['plan_id' => Plan::where('key', 'personal_pro')->value('id'), 'limit_overrides' => ['cards_active' => 10]]);
+        $rina->personalTenant->update(['plan_id' => Plan::where('key', 'digital_pro')->value('id'), 'limit_overrides' => ['cards_active' => 10]]);
         $rina->unsetRelation('personalTenant');
         PlanFeatures::forget($rina->personalTenant);
         $second = $this->makeCard(CardStatus::Unclaimed, buyer: $rina);
@@ -253,7 +253,7 @@ class WorkspaceApiTest extends TestCase
     public function test_handle_must_be_unique_and_valid(): void
     {
         $this->makeUser('a@example.com')->update(['handle' => 'rina']);
-        $this->actingAs($this->makeUser('b@example.com'));
+        $this->actingAs($this->onPlan($this->makeUser('b@example.com'), 'digital_pro'));
         $this->patchJson($this->host('app', '/api/me'), ['handle' => 'rina'])->assertStatus(422);
         $this->patchJson($this->host('app', '/api/me'), ['handle' => 'Rina!'])->assertStatus(422);
         $this->patchJson($this->host('app', '/api/me'), ['handle' => 'admin'])->assertStatus(422);

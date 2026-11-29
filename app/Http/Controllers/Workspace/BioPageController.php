@@ -98,9 +98,13 @@ class BioPageController extends WorkspaceController
             foreach (['accent', 'font'] as $k) {
                 $default = $k === 'accent' ? null : BioTheme::OPTIONS['font'][0];
                 if (array_key_exists($k, $themeIn) && $themeIn[$k] !== $default && $themeIn[$k] !== ($themeOld[$k] ?? $default)) {
-                    throw ValidationException::withMessages(["theme.$k" => 'Warna aksen & font bebas tersedia di paket '.$plan['upgrade'].'.']);
+                    throw ValidationException::withMessages(["theme.$k" => 'Warna aksen & font bebas tersedia di paket '.BioPlan::label($plan, 'theme_custom').'.']);
                 }
             }
+        }
+        // preset tema selain bawaan (onyx) mengikuti paket; preset yang sudah tersimpan tetap boleh
+        if (! $plan['theme_presets'] && isset($themeIn['preset']) && ! in_array($themeIn['preset'], ['onyx', $themeOld['preset']], true)) {
+            throw ValidationException::withMessages(['theme.preset' => 'Pilihan tema tersedia di paket '.BioPlan::label($plan, 'theme_presets').'.']);
         }
         ksort($data['blocks']); // validated() bisa mengacak urutan kunci array bersarang; urutan = urutan kiriman
         foreach ($data['blocks'] as $i => $b) {
@@ -109,11 +113,11 @@ class BioPageController extends WorkspaceController
             }
             $kept = ($b['id'] ?? null) && ($existing[$b['id']] ?? null) === $b['type'];
             if (! $kept && ! BioPlan::allows($plan, $b['type'])) {
-                throw ValidationException::withMessages(["blocks.$i.type" => 'Blok ini tersedia di paket '.$plan['upgrade'].'.']);
+                throw ValidationException::withMessages(["blocks.$i.type" => 'Blok ini tersedia di paket '.BioPlan::label($plan, 'blocks', $b['type']).'.']);
             }
             if ($b['type'] === 'form' && $plan['forms'] !== null && ++$forms > max($plan['forms'], $existing->filter(fn ($t) => $t === 'form')->count())) {
                 throw ValidationException::withMessages(["blocks.$i.type" => $plan['forms'] === 0
-                    ? 'Blok formulir tersedia di paket '.$plan['upgrade'].'.'
+                    ? 'Blok formulir tersedia di paket '.BioPlan::label($plan, 'forms').'.'
                     : 'Paket Anda bisa memakai maksimal '.$plan['forms'].' formulir per bio link.']);
             }
             $rows[] = [

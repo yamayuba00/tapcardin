@@ -16,11 +16,11 @@ use App\Models\VoucherRedemption;
 use App\Services\Payment\PaymentNotification;
 use App\Services\Payment\PaymentService;
 use App\Support\Audit;
+use App\Support\Billing\DigitalTiers;
 use App\Support\CardPeriod;
 use App\Support\Notify;
 use App\Support\OrderRisk;
 use App\Support\Production\PrintSchedule;
-use App\Support\TapQuota;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -123,7 +123,7 @@ final class ApplyPayment
                 return 'paid';
             }
             if ($invoice->type === 'topup') {
-                $this->topupPaid($invoice);
+                $this->topupPaid($invoice, $event);
 
                 return 'paid';
             }
@@ -133,15 +133,22 @@ final class ApplyPayment
                 return 'paid';
             }
 
+            $previous = Subscription::acrossTenants()->where('tenant_id', $invoice->tenant_id)->value('plan_id');
             $sub = $this->activate($invoice);
             $invoice->update(['subscription_id' => $sub->id]);
             $this->redeem($invoice);
 
             Audit::tenant($invoice->tenant_id, 'billing.paid', $invoice, null, ['number' => $invoice->number, 'total' => $invoice->total, 'plan' => $sub->plan_id]);
-            if ($invoice->user_id) {
-                Notify::user($invoice->user_id, $invoice->tenant_id, 'invoice_paid', [
-                    'id' => $invoice->public_id, 'number' => $invoice->number, 'plan' => $invoice->plan?->name, 'until' => $sub->current_period_end->toIso8601String(),
-                ]);
+            $data = ['id' => $invoice->public_id, 'number' => $invoice->number, 'plan' => $invoice->plan?->name,
+                'period' => PaymentService::periodLabel($invoice->cycle), 'until' => $sub->current_period_end->toIso8601String()];
+            // tagihan perpanjangan otomatis tidak punya user_id → pemilik workspace yang diberi kabar
+            $to = $invoice->user_id ?? Tenant::whereKey($invoice->tenant_id)->value('owner_user_id');
+            if ($to) {
+                Notify::user($to, $invoice->tenant_id, 'invoice_paid', $data);
+                if ($previous && $previous !== $invoice->plan_id && ($from = Plan::find($previous)) && DigitalTiers::successor($from)?->id === $invoice->plan_id) {
+                    Notify::user($to, $invoice->tenant_id, 'plan_changed', ['plan' => $invoice->plan?->name, 'from' => $from->name,
+                        'reason' => 'successor', 'period' => $data['period'], 'until' => $data['until']]);
+                }
             }
 
             return 'paid';
@@ -171,7 +178,6 @@ final class ApplyPayment
         }
     }
 
-    /** Tambahan tap kartu digital lunas → kuota kartu naik; profil yang tadinya terkunci langsung bisa dibuka lagi. */
     /** Perpanjangan masa pakai: dari akhir masa bila masih dalam tenggang, selain itu dari sekarang. */
     private function cardRenewalPaid(Invoice $invoice): void
     {
@@ -200,14 +206,15 @@ final class ApplyPayment
         }
     }
 
-    private function topupPaid(Invoice $invoice): void
+    /**
+     * Tambahan tap kartu digital sudah dihapus (kartu digital tanpa kuota). Invoice lama yang ternyata dibayar →
+     * uang sudah masuk tetapi tidak ada yang diaktifkan: masuk antrean tinjauan agar staf mengembalikan dananya.
+     */
+    private function topupPaid(Invoice $invoice, PaymentEvent $event): void
     {
-        $s = $invoice->billing_snapshot;
-        TapQuota::add((int) $s['card_id'], (int) $s['taps']);
-        Audit::tenant($invoice->tenant_id, 'billing.topup_paid', $invoice, null, ['number' => $invoice->number, 'total' => $invoice->total, 'taps' => $s['taps']]);
-        if ($invoice->user_id) {
-            Notify::user($invoice->user_id, $invoice->tenant_id, 'invoice_paid', ['id' => $invoice->public_id, 'number' => $invoice->number, 'label' => $s['label'] ?? null]);
-        }
+        PaymentReview::open($event, $invoice, 'paid_after_cancel', (int) $invoice->total, (int) $invoice->total,
+            "Invoice {$invoice->number} (tambahan tap kartu digital) dibayar, padahal kuota tap sudah dihapus. Dana perlu dikembalikan.");
+        Audit::tenant($invoice->tenant_id, 'billing.topup_paid', $invoice, null, ['number' => $invoice->number, 'total' => $invoice->total, 'refund' => true]);
     }
 
     private function activate(Invoice $invoice): Subscription
@@ -217,8 +224,10 @@ final class ApplyPayment
         $months = PaymentService::CYCLES[$invoice->cycle] ?? 1;
         $sub = Subscription::acrossTenants()->where('tenant_id', $tenant->id)->lockForUpdate()->first();
 
-        // paket sama & masih berjalan → diperpanjang dari akhir periode; selain itu mulai sekarang
-        $extend = $sub && $sub->plan_id === $plan->id && in_array($sub->status, ['active', 'trialing', 'past_due'], true) && $sub->current_period_end->isFuture();
+        // paket sama (atau paket lama → penerusnya, mis. Personal Pro → Pro) & masih berjalan → diperpanjang dari akhir
+        // periode; selain itu mulai sekarang. Akhir periode: +3 / +12 bulan tanpa meluap ke bulan berikutnya (29 Nov → 28 Feb).
+        $same = $sub && ($sub->plan_id === $plan->id || DigitalTiers::successor(Plan::find($sub->plan_id))?->id === $plan->id);
+        $extend = $same && in_array($sub->status, ['active', 'trialing', 'past_due'], true) && $sub->current_period_end->isFuture();
         $start = $extend ? $sub->current_period_start : now();
         $end = ($extend ? $sub->current_period_end : now())->copy()->addMonthsNoOverflow($months);
 

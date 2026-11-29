@@ -43,17 +43,17 @@ class PanelBusinessTest extends TestCase
     public function test_plan_price_change_is_used_by_checkout_and_requires_plans_permission(): void
     {
         $this->actingAs($this->staff('platform_admin', 'admin@tapcard.test'));
-        $this->panel('PATCH', '/plans/personal_pro', ['price_monthly' => 59000])->assertForbidden();
+        $this->panel('PATCH', '/plans/digital_pro', ['price_quarterly' => 169000])->assertForbidden();
 
         $this->actingAs($this->staff('platform_owner'));
         $plans = $this->panel('GET', '/plans')->assertOk()->json('data');
         $this->assertContains('custom_domain', array_keys($this->panel('GET', '/plans')->json('meta.features')));
         $this->assertNotEmpty($plans);
-        $this->panel('PATCH', '/plans/personal_pro', ['price_monthly' => 59000])->assertOk()->assertJsonPath('data.price_monthly', 59000);
+        $this->panel('PATCH', '/plans/digital_pro', ['price_quarterly' => 169000])->assertOk()->assertJsonPath('data.price_quarterly', 169000);
         $this->assertDatabaseHas('audit_logs', ['action' => 'plan.updated', 'scope' => 'platform']);
 
         $this->actingAs($this->makeUser());
-        $this->app('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->assertCreated()->assertJsonPath('data.invoice.total', 59000);
+        $this->app('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertCreated()->assertJsonPath('data.invoice.total', 169000);
     }
 
     public function test_voucher_discount_preview_checkout_and_single_redemption(): void
@@ -61,21 +61,21 @@ class PanelBusinessTest extends TestCase
         $this->actingAs($this->staff('platform_owner'));
         $this->panel('POST', '/vouchers', ['code' => 'bad code', 'kind' => 'percent', 'value' => 10])->assertUnprocessable();
         $this->panel('POST', '/vouchers', ['code' => 'x', 'kind' => 'percent', 'value' => 150])->assertUnprocessable();
-        $this->panel('POST', '/vouchers', ['code' => 'launch25', 'kind' => 'percent', 'value' => 25, 'plan_keys' => ['personal_pro'], 'max_redemptions' => 10])
+        $this->panel('POST', '/vouchers', ['code' => 'launch25', 'kind' => 'percent', 'value' => 25, 'plan_keys' => ['digital_pro'], 'max_redemptions' => 10])
             ->assertCreated()->assertJsonPath('data.code', 'LAUNCH25');
 
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $this->app('POST', '/billing/voucher', ['code' => 'nope', 'plan' => 'personal_pro', 'cycle' => 'monthly'])->assertJsonPath('error.code', 'voucher_invalid');
-        $this->app('POST', '/billing/voucher', ['code' => 'launch25', 'plan' => 'personal_pro', 'cycle' => 'monthly'])
-            ->assertOk()->assertJsonPath('data.discount', 12250)->assertJsonPath('data.total', 36750);
+        $this->app('POST', '/billing/voucher', ['code' => 'nope', 'plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertJsonPath('error.code', 'voucher_invalid');
+        $this->app('POST', '/billing/voucher', ['code' => 'launch25', 'plan' => 'digital_pro', 'cycle' => 'quarterly'])
+            ->assertOk()->assertJsonPath('data.discount', 39750)->assertJsonPath('data.total', 119250);
 
-        $inv = $this->app('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly', 'voucher' => 'LAUNCH25'])->assertCreated()->json('data.invoice');
-        $this->assertSame(36750, $inv['total']);
+        $inv = $this->app('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly', 'voucher' => 'LAUNCH25'])->assertCreated()->json('data.invoice');
+        $this->assertSame(119250, $inv['total']);
         $this->app('POST', "/billing/invoices/{$inv['id']}/simulate", ['result' => 'paid', 'method' => 'QRIS'])->assertJsonPath('data.status', 'paid');
         $this->assertSame(1, Voucher::where('code', 'LAUNCH25')->value('redeemed_count'));
         $this->assertDatabaseCount('voucher_redemptions', 1);
-        $this->app('POST', '/billing/voucher', ['code' => 'launch25', 'plan' => 'personal_pro', 'cycle' => 'monthly'])
+        $this->app('POST', '/billing/voucher', ['code' => 'launch25', 'plan' => 'digital_pro', 'cycle' => 'quarterly'])
             ->assertJsonPath('error.code', 'voucher_invalid')->assertJsonPath('error.message', 'Voucher ini sudah pernah dipakai workspace Anda.');
     }
 
@@ -84,18 +84,18 @@ class PanelBusinessTest extends TestCase
         Voucher::create(['code' => 'GRATIS', 'kind' => 'percent', 'value' => 100]);
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $r = $this->app('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly', 'voucher' => 'gratis'])->assertCreated()->json('data');
+        $r = $this->app('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly', 'voucher' => 'gratis'])->assertCreated()->json('data');
         $this->assertNull($r['payment_url']);
         $this->assertSame('paid', $r['invoice']['status']);
         $rina->personalTenant->refresh()->unsetRelation('plan');
-        $this->assertSame('personal_pro', $rina->personalTenant->plan->key);
+        $this->assertSame('digital_pro', $rina->personalTenant->plan->key);
     }
 
     public function test_finance_mark_paid_void_grant_and_metrics(): void
     {
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $inv = $this->app('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice');
+        $inv = $this->app('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice');
 
         $this->actingAs($this->staff('support', 'support@tapcard.test'));
         $this->panel('GET', '/finance/invoices')->assertForbidden();
@@ -111,21 +111,23 @@ class PanelBusinessTest extends TestCase
         $this->panel('POST', "/approvals/{$req['id']}/approve")->assertOk()->assertJsonPath('data.self_approved', true);
         $this->panel('GET', "/finance/invoices/{$inv['id']}")->assertJsonPath('data.status', 'paid');
         $this->panel('POST', "/finance/invoices/{$inv['id']}/void", ['reason' => 'sudah lunas', 'reference' => 'TKT-1'])->assertJsonPath('error.code', 'invoice_not_payable');
-        $this->assertSame(49000, $this->panel('GET', '/finance/summary')->json('data.revenue_month'));
-        $this->assertSame(49000, $this->panel('GET', '/dashboard')->json('data.business.mrr'));
+        $this->assertSame(159000, $this->panel('GET', '/finance/summary')->json('data.revenue_month'));
+        $this->assertSame(53000, $this->panel('GET', '/dashboard')->json('data.business.mrr'), 'MRR = 159.000 / 3 bulan');
 
         $lain = $this->makeUser('lain@example.com', 'Lain');
-        $grant = $this->panel('POST', '/finance/grant', ['tenant' => $lain->personalTenant->public_id, 'plan' => 'personal_pro', 'months' => 3, 'reason' => 'Mitra resmi', 'reference' => 'TKT-77'])
+        $grant = $this->panel('POST', '/finance/grant', ['tenant' => $lain->personalTenant->public_id, 'plan' => 'digital_pro', 'months' => 3, 'reason' => 'Mitra resmi', 'reference' => 'TKT-77'])
             ->assertStatus(202)->json('data');
         $this->assertNull(Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $lain->personalTenant->id)->first(), 'belum berjalan sebelum disetujui');
         $this->panel('POST', "/approvals/{$grant['id']}/approve")->assertOk();
         $sub = Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $lain->personalTenant->id)->firstOrFail();
         $this->assertSame('active', $sub->status);
-        $this->assertEqualsWithDelta(now()->addMonths(3)->timestamp, $sub->current_period_end->timestamp, 5);
+        // akhir periode = +3 bulan tanpa meluap (GrantPlan & ApplyPayment memakai addMonthsNoOverflow): 29 Nov → 28 Feb,
+        // bukan 1 Mar seperti addMonths() yang meluap dari "29 Feb" yang tidak ada
+        $this->assertEqualsWithDelta(now()->addMonthsNoOverflow(3)->timestamp, $sub->current_period_end->timestamp, 5);
         $this->assertSame(0, (int) Invoice::withoutGlobalScope(TenantScope::class)->where('tenant_id', $lain->personalTenant->id)->value('total'));
 
         $tenant = $this->panel('GET', "/tenants/{$lain->personalTenant->public_id}")->assertOk()->json('data');
-        $this->assertSame('Personal Pro', $tenant['subscription']['plan']);
+        $this->assertSame('Pro', $tenant['subscription']['plan']);
         $this->assertCount(1, $tenant['invoices']);
     }
 
@@ -237,7 +239,7 @@ class PanelBusinessTest extends TestCase
     {
         $this->makeCard(CardStatus::Active, $this->makeUser());
         $this->actingAs($this->staff('platform_owner'));
-        $this->panel('PATCH', '/plans/personal_pro', ['price_monthly' => 49000]); // isi audit log
+        $this->panel('PATCH', '/plans/digital_pro', ['price_quarterly' => 159000]); // isi audit log
         foreach (['announcements', 'audit', 'batches', 'cards', 'catalog', 'dashboard', 'domains', 'finance/events', 'finance/invoices',
             'finance/subscriptions', 'finance/summary', 'me', 'plans', 'staff', 'stations/batches', 'system', 'tenants', 'users', 'vouchers'] as $path) {
             $this->panel('GET', "/$path?sort=")->assertOk();

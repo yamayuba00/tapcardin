@@ -9,13 +9,14 @@ use App\Http\Resources\Present;
 use App\Models\BioPage;
 use App\Models\Card;
 use App\Models\Connection;
-use App\Models\Invoice;
 use App\Models\Profile;
 use App\Models\Tap;
+use App\Models\Tenant;
 use App\Models\TenantMember;
+use App\Support\Billing\DigitalTiers;
+use App\Support\Billing\PlanGate;
 use App\Support\Mail\EmailContent;
 use App\Support\Phone;
-use App\Support\TapQuota;
 use App\Tenancy\TenantScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,7 +45,6 @@ class MeController extends WorkspaceController
         'workspace_expired' => 'Masa aktif workspace habis',
         'order_status' => 'Status pesanan kartu',
         'order_unpaid' => 'Pengingat pesanan belum dibayar',
-        'tap_quota' => 'Kuota tap kartu digital hampir / sudah habis',
         'webhook_disabled' => 'Webhook dinonaktifkan otomatis karena terus gagal',
         'lead_assigned' => 'Lead ditugaskan ke Anda',
     ];
@@ -70,6 +70,9 @@ class MeController extends WorkspaceController
                 ],
             ],
             'digital_card' => $this->digitalCard(),
+            // @nama mengikuti paket workspace personal; null = boleh, selain itu paket termurah yang membukanya
+            'handle_unlock' => ($personal = Tenant::find($u->personal_tenant_id)) && ! PlanGate::allows($personal, 'custom_handle')
+                ? (DigitalTiers::unlockFeature('custom_handle') ?? ['key' => null, 'name' => 'yang lebih tinggi']) : null,
             'deletion' => [
                 'retention_days' => DeleteAccount::RETENTION_DAYS,
                 'cards' => Card::acrossTenants()->where('holder_user_id', $u->id)->where('status', '!=', 'revoked')->count(),
@@ -80,23 +83,17 @@ class MeController extends WorkspaceController
         ]]);
     }
 
-    /** Paket kartu digital (terpisah dari paket workspace): kuota tap, bio link, dan harga tambahan tap. */
+    /** Kartu digital pengguna di workspace ini: bio link (tap tanpa kuota — fitur mengikuti paket workspace). */
     private function digitalCard(): ?array
     {
         $card = CreateDigitalCard::of($this->user(), $this->tenant());
         if (! $card) {
             return null;
         }
-        $c = config('tapcard.digital_card');
-        $open = Invoice::where('type', 'topup')->where('status', 'issued')->where('expires_at', '>', now())
-            ->whereRaw("(billing_snapshot->>'card_id')::bigint = ?", [$card->id])->latest('id')->first();
 
         return [
             'token' => $card->card_token, 'status' => $card->status->value,
-            'taps' => TapQuota::of($card),
-            'bio_pages' => ['used' => $card->profile_id ? BioPage::where('profile_id', $card->profile_id)->count() : 0, 'limit' => $c['bio_pages']],
-            'topup' => ['taps' => $c['topup_taps'], 'price' => $c['topup_price']],
-            'open_invoice' => $open?->public_id,
+            'bio_pages' => ['used' => $card->profile_id ? BioPage::where('profile_id', $card->profile_id)->count() : 0, 'limit' => (int) config('tapcard.digital_card.bio_pages')],
         ];
     }
 
@@ -115,6 +112,8 @@ class MeController extends WorkspaceController
                 'contact_label' => $tenant->contactLabel(),
                 'lost_reasons' => $tenant->setting('lost_reasons'),
                 'expired' => $tenant->isExpired(),
+                // fitur paket yang terkunci → paket termurah yang membukanya (UI "Buka di paket X")
+                'locked' => (object) PlanGate::locked($tenant),
             ],
             'workspaces' => $this->workspaces(),
             'permissions' => $this->access()->list(),
@@ -146,6 +145,11 @@ class MeController extends WorkspaceController
         }
         if (isset($data['phone'])) {
             $data['phone'] = Phone::toE164($data['phone']);
+        }
+        // @nama baru / diganti mengikuti paket workspace personal (Pro ke atas); menghapus selalu boleh,
+        // @nama yang sudah ada tetap berfungsi walau paket turun (tautan yang sudah dibagikan tidak putus)
+        if (! empty($data['handle']) && $data['handle'] !== $u->handle && ($personal = Tenant::find($u->personal_tenant_id))) {
+            PlanGate::require($personal, 'custom_handle');
         }
         $u->update($data);
 

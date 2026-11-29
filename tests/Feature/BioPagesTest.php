@@ -64,7 +64,7 @@ class BioPagesTest extends TestCase
 
     public function test_blocks_are_validated_saved_in_order_and_rendered_publicly(): void
     {
-        $rina = $this->makeUser();
+        $rina = $this->onPlan($this->makeUser(), 'digital_pro'); // pilihan tema (preset) mulai Basic
         $card = $this->makeCard(CardStatus::Active, $rina);
         $id = $this->profileOf($rina)->public_id;
         $page = $this->actingAs($rina)->getJson($this->pagesUrl($id))->json('data.0');
@@ -144,7 +144,7 @@ class BioPagesTest extends TestCase
         $this->save($bio1, $main, [['type' => 'button', 'data' => ['label' => 'Portofolio', 'url' => 'https://behance.net/rina']]])->assertOk();
         $this->postJson($this->pagesUrl($bio1), ['name' => 'Event'])->assertCreated();
 
-        $rina->personalTenant->update(['plan_id' => Plan::where('key', 'personal_pro')->value('id'), 'limit_overrides' => ['cards_active' => 10]]);
+        $rina->personalTenant->update(['plan_id' => Plan::where('key', 'digital_pro')->value('id'), 'limit_overrides' => ['cards_active' => 10]]);
         $rina->unsetRelation('personalTenant');
         PlanFeatures::forget($rina->personalTenant);
         $second = $this->makeCard(CardStatus::Unclaimed, buyer: $rina);

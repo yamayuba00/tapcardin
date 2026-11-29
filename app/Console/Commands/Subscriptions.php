@@ -10,6 +10,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantMember;
 use App\Services\Payment\PaymentService;
+use App\Support\Billing\DigitalTiers;
 use App\Support\Notify;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
@@ -55,7 +56,11 @@ class Subscriptions extends Command
         Subscription::acrossTenants()->with('plan')->where('status', 'active')->where('cancel_at_period_end', false)
             ->whereBetween('current_period_end', [now(), now()->addDays(7)])->each(function (Subscription $s) use (&$n) {
                 $exists = Invoice::acrossTenants()->where('subscription_id', $s->id)->whereIn('status', ['issued', 'overdue'])->exists();
-                $amount = PaymentService::price($s->plan, $s->cycle);
+                // paket lama yang tidak dijual lagi (Personal Pro) diperpanjang sebagai penerusnya dengan harga baru
+                // (bulanan → per 3 bulan); periode yang sedang berjalan & invoice yang sudah terbit tidak diubah
+                $plan = DigitalTiers::successor($s->plan) ?? $s->plan;
+                $cycle = $plan->id === $s->plan_id ? $s->cycle : (DigitalTiers::SUCCESSOR_CYCLES[$s->cycle] ?? $plan->cycles()[0]);
+                $amount = PaymentService::price($plan, $cycle);
                 $company = $s->plan?->tenant_type === 'company';
                 if ($exists || $amount <= 0) {
                     // perusahaan tetap diingatkan H-7 walau invoice sudah dibuat sendiri / paket tanpa harga
@@ -66,15 +71,17 @@ class Subscriptions extends Command
 
                     return;
                 }
-                $label = "Perpanjangan {$s->plan->name} — ".PaymentService::CYCLE_LABELS[$s->cycle];
+                $label = "Perpanjangan {$plan->name} — ".PaymentService::CYCLE_LABELS[$cycle];
                 $inv = Invoice::create([
                     'tenant_id' => $s->tenant_id, 'number' => 'TMP-'.Str::random(16), 'type' => 'subscription', 'status' => 'issued',
-                    'subscription_id' => $s->id, 'plan_id' => $s->plan_id, 'cycle' => $s->cycle,
-                    'lines' => [['code' => "{$s->plan->key}-{$s->cycle}", 'label' => $label, 'qty' => 1, 'amount' => $amount]],
+                    'subscription_id' => $s->id, 'plan_id' => $plan->id, 'cycle' => $cycle,
+                    'lines' => [['code' => "{$plan->key}-{$cycle}", 'label' => $label, 'qty' => 1, 'amount' => $amount]],
                     'subtotal' => $amount, 'total' => $amount, 'issued_at' => now(), 'due_at' => $s->current_period_end,
                 ]);
                 $inv->update(['number' => sprintf('INV/%s/%06d', now('Asia/Jakarta')->format('Y/m'), $inv->id)]);
-                $data = ['id' => $inv->public_id, 'number' => $inv->number, 'due' => $inv->due_at->toIso8601String(), 'total' => $amount];
+                $data = ['id' => $inv->public_id, 'number' => $inv->number, 'due' => $inv->due_at->toIso8601String(), 'total' => $amount,
+                    'plan' => $plan->name, 'period' => PaymentService::periodLabel($cycle)]
+                    + ($plan->id !== $s->plan_id ? ['from' => $s->plan->name] : []);
                 // perusahaan: owner + peran tagihan, ditandai h7 agar tidak dobel; personal: pemilik saja seperti sebelumnya
                 $recipients = $company ? self::billingRecipients($s->tenant_id) : array_filter([Tenant::find($s->tenant_id)?->owner_user_id]);
                 foreach ($recipients as $uid) {
@@ -140,6 +147,7 @@ class Subscriptions extends Command
         $data = array_filter([
             'stage' => $stage, 'days' => max(1, (int) ceil(now()->diffInSeconds($s->current_period_end) / 86400)), 'plan' => $s->plan?->name,
             'workspace' => $tenant?->name, 'end' => $s->current_period_end->toIso8601String(), 'id' => $inv?->public_id, 'number' => $inv?->number,
+            'period' => PaymentService::periodLabel($inv?->cycle ?? $s->cycle),
         ]);
         foreach (self::billingRecipients($s->tenant_id) as $uid) {
             Notify::user($uid, $s->tenant_id, $stage === 'trial' ? 'trial_ending' : 'subscription_reminder', $data);
@@ -187,7 +195,7 @@ class Subscriptions extends Command
     private function downgrade(Subscription $s, string $status): void
     {
         $tenant = Tenant::find($s->tenant_id);
-        $free = Plan::where('tenant_type', $tenant->type->value)->where('price_monthly', 0)->where('is_public', true)->orderBy('sort')->first();
+        $free = Plan::where('tenant_type', $tenant->type->value)->where('is_public', true)->orderBy('sort')->get()->first(fn (Plan $p) => $p->isFree());
         $s->update(['status' => $status, 'cancelled_at' => now()]);
         Invoice::acrossTenants()->where('subscription_id', $s->id)->whereIn('status', ['issued', 'overdue'])->update(['status' => 'void']);
         $tenant->update(['plan_id' => $free?->id ?? $tenant->plan_id, 'status' => 'active']);

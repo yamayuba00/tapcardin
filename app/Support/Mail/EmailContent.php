@@ -16,7 +16,7 @@ final class EmailContent
      */
     public const DEFAULT_ON = [
         'invoice_due' => true, 'invoice_paid' => true, 'plan_changed' => true, 'workspace_expired' => true, 'subscription_past_due' => true,
-        'grace_ending' => true, 'subscription_reminder' => true, 'trial_ending' => true, 'order_status' => true, 'order_unpaid' => true, 'tap_quota' => true, 'lost_card_tapped' => true,
+        'grace_ending' => true, 'subscription_reminder' => true, 'trial_ending' => true, 'order_status' => true, 'order_unpaid' => true, 'lost_card_tapped' => true,
         'webhook_disabled' => true, 'domain_unverified' => true, 'card_period' => true, 'card_renewed' => true,
     ];
 
@@ -55,10 +55,12 @@ final class EmailContent
             'invoice_due' => [
                 'subject' => "Tagihan perpanjangan {$d['number']}",
                 'title' => 'Tagihan perpanjangan paket sudah terbit',
-                'lines' => [
-                    "Tagihan **{$d['number']}** sebesar **{$rp($d['total'] ?? 0)}** untuk perpanjangan paket Anda sudah terbit.",
+                'lines' => array_values(array_filter([
+                    "Tagihan **{$d['number']}** sebesar **{$rp($d['total'] ?? 0)}** untuk perpanjangan paket "
+                        .(isset($d['plan']) ? "**{$d['plan']}**" : 'Anda').(isset($d['period']) ? " selama **{$d['period']}**" : '').' sudah terbit.',
+                    isset($d['from']) ? "Paket **{$d['from']}** tidak dijual lagi, jadi diperpanjang sebagai **{$d['plan']}** dengan harga baru. Fitur Anda tetap sama." : null,
                     "Bayar sebelum **{$date($d['due'] ?? null)}** agar paket dan fiturnya tetap berjalan tanpa jeda.",
-                ],
+                ])),
                 'action' => ['label' => 'Bayar sekarang', 'path' => '/billing/invoices/'.($d['id'] ?? '')],
                 'tone' => 'default',
             ],
@@ -67,7 +69,7 @@ final class EmailContent
                 'title' => 'Pembayaran berhasil',
                 'lines' => array_values(array_filter([
                     "Terima kasih! Pembayaran untuk tagihan **{$d['number']}** sudah kami terima.",
-                    isset($d['label']) ? "**{$d['label']}** sudah aktif." : (isset($d['plan']) ? "Paket **{$d['plan']}** aktif".(isset($d['until']) ? " sampai **{$date($d['until'])}**." : '.') : null),
+                    isset($d['label']) ? "**{$d['label']}** sudah aktif." : (isset($d['plan']) ? "Paket **{$d['plan']}**".(isset($d['period']) ? " ({$d['period']})" : '').' aktif'.(isset($d['until']) ? " sampai **{$date($d['until'])}**." : '.') : null),
                     'Simpan email ini sebagai bukti pembayaran. Invoice lengkap bisa diunduh dari halaman tagihan.',
                 ])),
                 'action' => $invoice(),
@@ -104,12 +106,15 @@ final class EmailContent
                     match ($d['reason'] ?? null) {
                         'expired' => 'Masa tenggang sudah habis dan tagihan perpanjangan tidak dibayar.',
                         'cancelled' => 'Langganan berhenti sesuai permintaan pembatalan Anda.',
+                        'successor' => 'Paket **'.($d['from'] ?? 'lama').'** tidak dijual lagi, jadi langganan Anda diperpanjang dengan paket penggantinya.',
                         default => null,
                     },
-                    "Workspace Anda sekarang memakai paket **{$d['plan']}**. Data tetap aman; fitur di luar paket ini terkunci sampai Anda berlangganan lagi.",
+                    ($d['reason'] ?? null) === 'successor'
+                        ? "Workspace Anda sekarang memakai paket **{$d['plan']}**".(isset($d['period']) ? " per **{$d['period']}**" : '').(isset($d['until']) ? " sampai **{$date($d['until'])}**" : '').'. Semua fitur Anda tetap ada.'
+                        : "Workspace Anda sekarang memakai paket **{$d['plan']}**. Data tetap aman; fitur di luar paket ini terkunci sampai Anda berlangganan lagi.",
                 ])),
                 'action' => ['label' => 'Lihat pilihan paket', 'path' => '/billing'],
-                'tone' => 'warn',
+                'tone' => ($d['reason'] ?? null) === 'successor' ? 'ok' : 'warn',
             ],
             'subscription_reminder' => [
                 'subject' => 'Masa aktif '.($d['workspace'] ?? 'workspace').' berakhir '.$date($d['end'] ?? null),
@@ -197,25 +202,6 @@ final class EmailContent
                 'lines' => ["Kartu {$d['label']} berlaku sampai **{$date($d['until'])}**.", 'Kuitansi tersedia di menu Paket & tagihan.'],
                 'action' => ['label' => 'Lihat kartu', 'path' => "/cards/{$d['card']}"],
                 'tone' => 'ok',
-            ],
-            'tap_quota' => ($d['level'] ?? 0) >= 100 ? [
-                'subject' => 'Kuota tap kartu digital habis',
-                'title' => 'Kuota tap habis — profil tidak bisa dibuka',
-                'lines' => [
-                    "Kartu digital Anda sudah dipakai **{$num($d['used'])} dari {$num($d['quota'])}** tap.",
-                    'Sampai kuota ditambah, orang yang men-tap atau membuka tautan kartu digital Anda tidak bisa melihat profil Anda.',
-                ],
-                'action' => ['label' => 'Tambah kuota tap', 'path' => '/settings'],
-                'tone' => 'danger',
-            ] : [
-                'subject' => 'Kuota tap kartu digital hampir habis',
-                'title' => 'Kuota tap hampir habis',
-                'lines' => [
-                    "Kartu digital Anda sudah dipakai **{$num($d['used'])} dari {$num($d['quota'])}** tap.",
-                    'Tambah kuota sebelum habis agar profil Anda tetap bisa dibuka.',
-                ],
-                'action' => ['label' => 'Tambah kuota tap', 'path' => '/settings'],
-                'tone' => 'warn',
             ],
             'domain_unverified' => [
                 'subject' => 'Domain kustom Anda tidak lagi terverifikasi',
@@ -382,11 +368,11 @@ final class EmailContent
         [$preheader, $facts] = match ($type) {
             'invoice_due' => [
                 $s('Tagihan '.($d['number'] ?? ''), isset($d['total']) ? 'sebesar '.$rp($d['total']) : null, isset($d['due']) ? 'jatuh tempo '.$date($d['due']).'.' : null),
-                [['Nomor tagihan', $d['number'] ?? null], ['Total', $rp($d['total'] ?? null)], ['Jatuh tempo', $date($d['due'] ?? null)], ['Paket', $d['plan'] ?? null]],
+                [['Nomor tagihan', $d['number'] ?? null], ['Total', $rp($d['total'] ?? null)], ['Jatuh tempo', $date($d['due'] ?? null)], ['Paket', $d['plan'] ?? null], ['Periode', $d['period'] ?? null]],
             ],
             'invoice_paid' => [
                 'Pembayaran tagihan '.($d['number'] ?? '').' sudah kami terima. Simpan email ini sebagai bukti.',
-                [['Nomor tagihan', $d['number'] ?? null], ['Status', 'Lunas'], ['Item', $d['label'] ?? null], ['Paket', $d['plan'] ?? null], ['Aktif sampai', $date($d['until'] ?? null)]],
+                [['Nomor tagihan', $d['number'] ?? null], ['Status', 'Lunas'], ['Item', $d['label'] ?? null], ['Paket', $d['plan'] ?? null], ['Periode', $d['period'] ?? null], ['Aktif sampai', $date($d['until'] ?? null)]],
             ],
             'subscription_past_due', 'grace_ending' => [
                 $s('Fitur paket', $d['plan'] ?? null, 'tetap jalan sampai', ($date($d['grace_until'] ?? null) ?? 'akhir masa tenggang').'.', 'Bayar tagihan agar tidak terkunci.'),
@@ -394,11 +380,12 @@ final class EmailContent
             ],
             'plan_changed' => [
                 'Workspace Anda kini memakai paket '.($d['plan'] ?? '-').'. Data tetap aman.',
-                [['Paket sekarang', $d['plan'] ?? null], ['Alasan', ['expired' => 'Masa tenggang habis', 'cancelled' => 'Langganan dibatalkan'][$d['reason'] ?? ''] ?? null]],
+                [['Paket sekarang', $d['plan'] ?? null], ['Paket sebelumnya', $d['from'] ?? null], ['Periode', $d['period'] ?? null], ['Aktif sampai', isset($d['until']) ? $date($d['until']) : null],
+                    ['Alasan', ['expired' => 'Masa tenggang habis', 'cancelled' => 'Langganan dibatalkan', 'successor' => 'Paket lama tidak dijual lagi'][$d['reason'] ?? ''] ?? null]],
             ],
             'subscription_reminder' => [
                 $s('Masa aktif', $d['plan'] ?? null, 'berakhir', ($date($d['end'] ?? null) ?? '-').'.', isset($d['number']) ? 'Tagihan '.$d['number'].' sudah terbit.' : null),
-                [['Workspace', $d['workspace'] ?? null], ['Paket', $d['plan'] ?? null], ['Berakhir pada', $date($d['end'] ?? null)],
+                [['Workspace', $d['workspace'] ?? null], ['Paket', $d['plan'] ?? null], ['Periode', $d['period'] ?? null], ['Berakhir pada', $date($d['end'] ?? null)],
                     ['Sisa waktu', isset($d['days']) ? $d['days'].' hari' : null], ['Nomor tagihan', $d['number'] ?? null]],
             ],
             'trial_ending' => [
@@ -431,12 +418,6 @@ final class EmailContent
             'card_renewed' => [
                 $s('Kartu', $d['label'] ?? null, 'kini berlaku sampai', ($date($d['until'] ?? null) ?? '-').'.'),
                 [['Kartu', $d['label'] ?? null], ['Berlaku sampai', $date($d['until'] ?? null)], ['Status', 'Aktif']],
-            ],
-            'tap_quota' => [
-                'Terpakai '.$num($d['used'] ?? 0).' dari '.$num($d['quota'] ?? 0).' tap kartu digital.',
-                [['Terpakai', isset($d['used'], $d['quota']) ? $num($d['used']).' / '.$num($d['quota']).' tap' : null],
-                    ['Persentase', isset($d['level']) ? ((int) $d['level']).'%' : null],
-                    ['Sisa', isset($d['used'], $d['quota']) ? $num(max(0, $d['quota'] - $d['used'])).' tap' : null]],
             ],
             'domain_unverified' => [
                 'Record TXT untuk '.($d['domain'] ?? 'domain Anda').' tidak ditemukan; domain dinonaktifkan sementara.',

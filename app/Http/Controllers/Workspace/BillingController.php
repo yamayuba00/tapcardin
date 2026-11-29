@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Workspace;
 
 use App\Actions\Billing\ApplyPayment;
 use App\Actions\Billing\CreateCheckout;
-use App\Actions\Billing\CreateTapTopup;
-use App\Actions\Cards\CreateDigitalCard;
 use App\Authz\PlanFeatures;
 use App\Exceptions\ApiError;
 use App\Models\Card;
@@ -17,6 +15,7 @@ use App\Models\Subscription;
 use App\Services\Payment\Gateways\SimulatorGateway;
 use App\Services\Payment\PaymentService;
 use App\Support\Audit;
+use App\Support\Billing\DigitalTiers;
 use App\Support\Billing\InvoicePdf;
 use App\Support\Http\Table;
 use Illuminate\Http\JsonResponse;
@@ -37,7 +36,6 @@ class BillingController extends WorkspaceController
         ['Pengingat follow-up', 'feature:reminders', null],
         ['Mode Event (acara & kartu di acara)', 'feature:event_mode', null],
         ['Check-in peserta acara (scan di lokasi)', 'feature:events_checkin', null],
-        ['Tap kartu digital tanpa batas', 'feature:unlimited_digital_taps', null],
     ];
 
     public function show(): JsonResponse
@@ -47,6 +45,8 @@ class BillingController extends WorkspaceController
         $sub = Subscription::where('tenant_id', $tenant->id)->with('plan')->first();
         $limits = PlanFeatures::effective($tenant)['limits'];
         $plans = Plan::where('tenant_type', $tenant->type->value)->where('is_public', true)->orderBy('sort')->get();
+        $personal = $tenant->type->value === 'personal';
+        $successor = DigitalTiers::successor($tenant->plan);
         $open = Invoice::where('tenant_id', $tenant->id)->whereIn('status', ['issued', 'overdue'])
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->latest('id')->with('plan')->first();
 
@@ -64,6 +64,10 @@ class BillingController extends WorkspaceController
                 ['label' => 'Koneksi', 'used' => Connection::whereNull('merged_into_id')->count(), 'limit' => $limits['connections'] ?? null],
             ],
             'plans' => $plans->map(fn (Plan $p) => self::presentPlan($p) + ['compare' => self::compare($p)])->values(),
+            // personal (kartu digital): tabel perbandingan lengkap di bawah kartu harga
+            'comparison' => $personal ? DigitalTiers::comparison($plans) : null,
+            // paket lama yang tidak dijual lagi → diperpanjang sebagai paket penerus dengan harga baru
+            'successor' => $successor ? ['key' => $successor->key, 'name' => $successor->name] : null,
             'open_invoice' => $open ? self::presentInvoice($open) : null,
             'gateway' => PaymentService::info(),
         ]]);
@@ -80,18 +84,6 @@ class BillingController extends WorkspaceController
         ]);
         $plan = Plan::where('key', $data['plan'])->firstOrFail();
         $r = $create->handle($this->tenant(), $this->user(), $plan, $data['cycle'], $request->getSchemeAndHttpHost(), $data['voucher'] ?? null);
-
-        return response()->json(['data' => ['invoice' => self::presentInvoice($r['invoice']), 'payment_url' => $r['payment_url']]], 201);
-    }
-
-    /**
-     * POST /api/billing/tap-topup â€” tambahan kuota tap kartu digital milik pengguna ini di workspace ini. Kartunya milik
-     * pribadi, jadi pemegang boleh membeli tanpa izin kelola tagihan workspace.
-     */
-    public function topup(Request $request, CreateTapTopup $create): JsonResponse
-    {
-        $card = CreateDigitalCard::of($this->user(), $this->tenant()) ?? throw new ApiError('topup_unavailable', 'Anda belum punya kartu digital di workspace ini.');
-        $r = $create->handle($card, $this->user(), $request->getSchemeAndHttpHost());
 
         return response()->json(['data' => ['invoice' => self::presentInvoice($r['invoice']), 'payment_url' => $r['payment_url']]], 201);
     }
@@ -214,12 +206,13 @@ class BillingController extends WorkspaceController
     public static function presentPlan(?Plan $p): ?array
     {
         return $p ? [
-            'key' => $p->key, 'name' => $p->name, 'price_monthly' => (int) $p->price_monthly, 'price_yearly' => (int) $p->price_yearly,
-            'price_semiannual' => (int) $p->price_semiannual, 'cycles' => $p->cycles(),
+            'key' => $p->key, 'name' => $p->name, 'price_monthly' => (int) $p->price_monthly, 'price_quarterly' => (int) $p->price_quarterly,
+            'price_yearly' => (int) $p->price_yearly, 'price_semiannual' => (int) $p->price_semiannual, 'cycles' => $p->cycles(),
+            'cycle_labels' => collect($p->cycles())->mapWithKeys(fn ($c) => [$c => PaymentService::periodLabel($c)]),
             'prices' => collect($p->cycles())->mapWithKeys(fn ($c) => [$c => $p->priceFor($c)]),
             'cards_max' => $p->limits['cards_active'] ?? null,
             'yearly_saving' => PaymentService::yearlySaving($p), 'free' => $p->isFree(),
-        ] : null;
+        ] + (DigitalTiers::isDigital($p) ? DigitalTiers::copy($p) : []) : null;
     }
 
     private static function compare(Plan $p): array
@@ -245,7 +238,7 @@ class BillingController extends WorkspaceController
     {
         return [
             'id' => $i->public_id, 'number' => $i->number, 'status' => $i->status, 'type' => $i->type,
-            'plan' => $i->plan?->name, 'cycle' => $i->cycle, 'lines' => $i->lines,
+            'plan' => $i->plan?->name, 'cycle' => $i->cycle, 'period' => PaymentService::periodLabel($i->cycle), 'lines' => $i->lines,
             'subtotal' => (int) $i->subtotal, 'discount' => (int) $i->discount, 'tax' => (int) $i->tax, 'total' => (int) $i->total,
             'issued_at' => $i->issued_at?->toIso8601String(), 'due_at' => $i->due_at?->toIso8601String(), 'paid_at' => $i->paid_at?->toIso8601String(),
             // batas bayar untuk hitung mundur; server_now = acuan jam (jam perangkat pengguna bisa meleset)

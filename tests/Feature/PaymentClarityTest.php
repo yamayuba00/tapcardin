@@ -21,7 +21,7 @@ class PaymentClarityTest extends TestCase
     {
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $id = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->assertCreated()->json('data.invoice.id');
+        $id = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertCreated()->json('data.invoice.id');
 
         $inv = $this->api('GET', "/billing/invoices/$id")->assertOk()->json('data');
         $this->assertSame('issued', $inv['status']);

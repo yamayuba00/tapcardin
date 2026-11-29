@@ -3,6 +3,7 @@
 namespace App\Support\Webhooks;
 
 use App\Authz\PlanFeatures;
+use App\Enums\TenantType;
 use App\Jobs\DeliverWebhook;
 use App\Models\Tenant;
 use App\Models\WebhookDelivery;
@@ -39,7 +40,8 @@ final class Webhooks
             // savepoint: galat query di sini tidak boleh membatalkan transaksi pemanggil (Postgres membatalkan seluruhnya)
             DB::transaction(function () use ($endpoints, $tenantId, $type, $data) {
                 $tenant = Tenant::find($tenantId);
-                if (! $tenant || ! PlanFeatures::has($tenant, 'webhooks')) {
+                // webhook hanya untuk workspace perusahaan — workspace personal tidak pernah mengirim, apa pun paketnya
+                if (! $tenant || $tenant->type === TenantType::Personal || ! PlanFeatures::has($tenant, 'webhooks')) {
                     return;
                 }
                 $eventId = 'evt_'.Str::ulid();

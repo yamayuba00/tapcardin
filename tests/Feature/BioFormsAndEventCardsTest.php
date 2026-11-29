@@ -40,7 +40,7 @@ class BioFormsAndEventCardsTest extends TestCase
     /** @return array{card: Card, form: array} kartu aktif Rina dengan halaman bio berisi formulir */
     private function cardWithForm(array $form = self::FORM): array
     {
-        $rina = $this->makeUser();
+        $rina = $this->onPlan($this->makeUser(), 'digital_pro');
         $card = $this->makeCard(CardStatus::Active, $rina);
         $id = $this->profileOf($rina)->public_id;
         $page = $this->actingAs($rina)->getJson($this->host('app', "/api/profiles/$id/pages"))->json('data.0');
@@ -61,7 +61,7 @@ class BioFormsAndEventCardsTest extends TestCase
 
     public function test_form_block_is_validated_and_rendered_publicly(): void
     {
-        $rina = $this->makeUser();
+        $rina = $this->onPlan($this->makeUser(), 'digital_pro');
         $this->makeCard(CardStatus::Active, $rina);
         $id = $this->profileOf($rina)->public_id;
         $page = $this->actingAs($rina)->getJson($this->host('app', "/api/profiles/$id/pages"))->json('data.0');

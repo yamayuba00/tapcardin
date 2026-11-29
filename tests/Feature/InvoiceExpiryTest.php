@@ -22,7 +22,7 @@ class InvoiceExpiryTest extends TestCase
     public function test_unpaid_checkout_expires_after_30_minutes_and_a_new_one_can_be_made(): void
     {
         $this->actingAs($this->makeUser());
-        $c = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->assertCreated()->json('data.invoice');
+        $c = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertCreated()->json('data.invoice');
         $this->assertEqualsWithDelta(now()->addMinutes(30)->timestamp, strtotime($c['due_at']), 5, 'berlaku 30 menit');
         $this->api('GET', '/billing')->assertJsonPath('data.open_invoice.id', $c['id']);
 
@@ -37,7 +37,7 @@ class InvoiceExpiryTest extends TestCase
 
         $this->artisan('tapcard:expire-invoices')->assertSuccessful();
         $this->assertSame('void', Invoice::withoutGlobalScope(TenantScope::class)->where('public_id', $c['id'])->value('status'));
-        $again = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->assertCreated()->json('data.invoice.id');
+        $again = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertCreated()->json('data.invoice.id');
         $this->assertNotSame($c['id'], $again);
     }
 
@@ -46,7 +46,7 @@ class InvoiceExpiryTest extends TestCase
         $rina = $this->makeUser();
         $inv = Invoice::withoutGlobalScope(TenantScope::class)->create([
             'tenant_id' => $rina->personal_tenant_id, 'number' => 'INV/R/1', 'type' => 'subscription', 'status' => 'issued',
-            'lines' => [], 'subtotal' => 49000, 'total' => 49000, 'issued_at' => now(), 'due_at' => now()->addDays(7),
+            'lines' => [], 'subtotal' => 159000, 'total' => 159000, 'issued_at' => now(), 'due_at' => now()->addDays(7),
         ]);
         $this->travel(2)->days();
         $this->artisan('tapcard:expire-invoices')->assertSuccessful();

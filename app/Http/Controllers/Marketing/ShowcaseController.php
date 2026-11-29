@@ -7,6 +7,8 @@ use App\Models\CardProduct;
 use App\Models\LanyardWidth;
 use App\Models\MerchProduct;
 use App\Models\Plan;
+use App\Services\Payment\PaymentService;
+use App\Support\Billing\DigitalTiers;
 use App\Support\Bio\BioBlocks;
 use App\Support\Bio\BioTheme;
 use App\Support\Design\CardGeometry;
@@ -40,7 +42,7 @@ class ShowcaseController extends Controller
     /** Data etalase (di-cache 1 jam) — dipakai API ini dan render server landing page (Landing). */
     public static function data(): array
     {
-        return Cache::remember('showcase:v12', now()->addHour(), function () {
+        return Cache::remember('showcase:v13', now()->addHour(), function () {
             $qr = SvgRenderer::payload(config('tapcard.resolver_url').'/c/XXXXXXXXXX?src=qr');
 
             return [
@@ -53,12 +55,15 @@ class ShowcaseController extends Controller
                 'bio' => BioTheme::catalog(),
                 'editor' => self::editor(),
                 'sample' => self::sampleProfile(),
-                'plans' => Plan::where('is_public', true)->where('tenant_type', 'personal')->orderBy('sort')->get()
+                // paket kartu digital (personal): per 3 bulan / per tahun + teks kartu harga + tabel perbandingan
+                'plans' => ($personal = Plan::where('is_public', true)->where('tenant_type', 'personal')->orderBy('sort')->get())
                     ->map(fn (Plan $p) => [
-                        'key' => $p->key, 'name' => $p->name, 'price_monthly' => $p->price_monthly,
+                        'key' => $p->key, 'name' => $p->name, 'price_quarterly' => (int) $p->price_quarterly, 'price_yearly' => (int) $p->price_yearly,
+                        'yearly_saving' => PaymentService::yearlySaving($p), 'free' => $p->isFree(),
                         'cards' => $p->limits['cards_active'] ?? null, 'connections' => $p->limits['connections'] ?? null,
                         'analytics_days' => $p->limits['analytics_days'] ?? null,
-                    ])->values()->all(),
+                    ] + DigitalTiers::copy($p))->values()->all(),
+                'comparison' => DigitalTiers::comparison($personal),
                 // paket perusahaan: harga tetap per 6 bulan, dibedakan batas kartu aktif, uji coba gratis
                 'company_plans' => Plan::where('is_public', true)->where('tenant_type', 'company')->orderBy('sort')->get()
                     ->map(fn (Plan $p) => [
@@ -67,11 +72,8 @@ class ShowcaseController extends Controller
                         'cards' => $p->limits['cards_active'] ?? null, 'analytics_days' => $p->limits['analytics_days'] ?? null,
                         'features' => array_keys(array_filter($p->features ?? [])),
                     ])->values()->all(),
-                // paket kartu digital (terpisah dari paket workspace)
-                'digital_card' => [
-                    'tap_quota' => (int) config('tapcard.digital_card.tap_quota'), 'bio_pages' => (int) config('tapcard.digital_card.bio_pages'),
-                    'topup_taps' => (int) config('tapcard.digital_card.topup_taps'), 'topup_price' => (int) config('tapcard.digital_card.topup_price'),
-                ],
+                // kartu digital: tanpa kuota tap, 1 bio link di semua paket
+                'digital_card' => ['bio_pages' => (int) config('tapcard.digital_card.bio_pages')],
                 'physical_bio_pages' => BioBlocks::MAX_PAGES,
                 'card_products' => CardProduct::where('is_active', true)->orderBy('sort')->get()
                     ->map(fn (CardProduct $c) => ['name' => $c->name, 'price' => $c->price, 'description' => $c->description, 'chip' => $c->chip_type?->value])->values()->all(),

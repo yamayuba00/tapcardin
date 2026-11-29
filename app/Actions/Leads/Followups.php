@@ -5,6 +5,7 @@ namespace App\Actions\Leads;
 use App\Models\Connection;
 use App\Models\LeadReminder;
 use App\Models\Tenant;
+use App\Support\Billing\PlanGate;
 
 /**
  * LD-05 / TRD §10.7 — pengingat follow-up:
@@ -18,7 +19,8 @@ final class Followups
     {
         $hours = (int) $tenant->setting('auto_followup_hours');
         $user = $c->assignee_user_id ?? $c->captured_by_user_id;
-        if ($hours <= 0 || ! $user) {
+        // paket kartu digital tanpa fitur follow-up (Gratis/Basic/Bisnis): tidak dibuat pengingat otomatis
+        if ($hours <= 0 || ! $user || ! PlanGate::allows($tenant, 'reminders')) {
             return null;
         }
         $r = LeadReminder::create([

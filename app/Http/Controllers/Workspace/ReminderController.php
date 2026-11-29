@@ -8,6 +8,7 @@ use App\Models\Connection;
 use App\Models\LeadReminder;
 use App\Models\TenantMember;
 use App\Models\User;
+use App\Support\Billing\PlanGate;
 use App\Support\Http\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -24,6 +25,7 @@ class ReminderController extends WorkspaceController
     public function index(Request $request): JsonResponse
     {
         $this->access()->authorize('leads.view.*');
+        PlanGate::require($this->tenant(), 'reminders');
         $request->validate([
             'due' => ['nullable', Rule::in(['overdue', 'today', 'upcoming', 'done'])],
             'member' => ['nullable', 'string', 'max:26'], // public id anggota, atau 'none' = belum ditugaskan
@@ -103,6 +105,7 @@ class ReminderController extends WorkspaceController
     public function store(Request $request, Connection $connection): JsonResponse
     {
         $this->editableLead($connection);
+        PlanGate::require($this->tenant(), 'reminders');
         $data = $request->validate([
             'due_at' => ['required', 'date', 'after:-1 minute'],
             'note' => ['nullable', 'string', 'max:200'],

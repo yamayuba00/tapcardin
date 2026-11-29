@@ -64,7 +64,8 @@ class FormResponseController extends WorkspaceController
             'card' => $card ? ['token' => $card->card_token, 'label' => $card->label ?: 'Kartu '.$card->formattedShortCode()] : null,
             'columns' => $this->columns($block),
             'can_export' => $this->access()->has('leads.export.*') && BioPlan::rules($profile)['form_export'],
-            'upgrade' => BioPlan::rules($profile)['upgrade'],
+            'upgrade' => BioPlan::label($rules = BioPlan::rules($profile), 'form_export'),
+            'unlock' => $rules['unlock']['form_export'],
             'summary' => FormStats::summary($block->public_id),
         ]]);
     }
@@ -90,8 +91,8 @@ class FormResponseController extends WorkspaceController
     {
         [$block, , $profile] = $this->form($form);
         $this->access()->authorize('leads.export.*');
-        if (! BioPlan::rules($profile)['form_export']) {
-            throw new ApiError('plan_feature', 'Ekspor CSV jawaban tersedia di paket '.BioPlan::rules($profile)['upgrade'].'.', 403);
+        if (! ($rules = BioPlan::rules($profile))['form_export']) {
+            throw new ApiError('plan_feature', 'Ekspor CSV jawaban tersedia di paket '.BioPlan::label($rules, 'form_export').'.', 403);
         }
         $columns = $this->columns($block);
         $q = $this->query($request, $block);

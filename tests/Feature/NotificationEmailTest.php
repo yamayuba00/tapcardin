@@ -40,7 +40,7 @@ class NotificationEmailTest extends TestCase
     {
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $id = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice.id');
+        $id = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice.id');
         $this->api('POST', "/billing/invoices/$id/simulate", ['result' => 'paid', 'method' => 'QRIS']);
 
         $this->assertSame(['invoice_paid'], $this->mailed('rina@example.com'));
@@ -49,12 +49,13 @@ class NotificationEmailTest extends TestCase
         $mail->assertHasSubject(Mail::queued(NotificationMail::class)->first()->body()['subject']);
         $this->assertStringStartsWith('Pembayaran INV/', $mail->body()['subject']);
         $mail->assertSeeInHtml('Pembayaran berhasil');
-        $mail->assertSeeInHtml('<strong style="color:#141210">Personal Pro</strong>', false);
+        $mail->assertSeeInHtml('<strong style="color:#141210">Pro</strong> (3 bulan)', false);
+        $mail->assertSeeInText('Periode: 3 bulan');
         $mail->assertSeeInHtml(config('app.url')."/billing/invoices/$id", false);
         $mail->assertSeeInText('Halo Rina Saputra');
 
-        // perpanjangan terbit → masa tenggang → pengingat 3 hari → turun paket
-        $this->travel(25)->days();
+        // perpanjangan terbit (H-7 dari akhir periode 3 bulan) → masa tenggang → pengingat 3 hari → turun paket
+        $this->travel(85)->days();
         $this->artisan('tapcard:subscriptions');
         $this->travel(7)->days();
         $this->artisan('tapcard:subscriptions');

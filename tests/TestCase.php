@@ -3,13 +3,16 @@
 namespace Tests;
 
 use App\Actions\Auth\RegisterUser;
+use App\Authz\PlanFeatures;
 use App\Enums\BatchStatus;
 use App\Enums\CardStatus;
 use App\Models\Batch;
 use App\Models\Card;
+use App\Models\Plan;
 use App\Models\Profile;
 use App\Models\Role;
 use App\Models\StaffAccount;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Altcha;
 use App\Support\Base62;
@@ -63,6 +66,17 @@ abstract class TestCase extends BaseTestCase
     protected function makeUser(string $email = 'rina@example.com', string $name = 'Rina Saputra'): User
     {
         return app(RegisterUser::class)->handle($email, $name);
+    }
+
+    /** Pindahkan workspace personal pengguna ke paket lain (mis. digital_pro = semua fitur kartu digital). */
+    protected function onPlan(User $user, string $key): User
+    {
+        $tenant = Tenant::withoutGlobalScopes()->findOrFail($user->personal_tenant_id);
+        $tenant->update(['plan_id' => Plan::where('key', $key)->value('id')]);
+        PlanFeatures::forget($tenant);
+        $user->unsetRelation('personalTenant'); // pengguna yang sama dipakai actingAs antar-permintaan
+
+        return $user;
     }
 
     /** Akun staf panel (tabel staff_accounts, terpisah dari pengguna). */

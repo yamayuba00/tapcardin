@@ -23,11 +23,11 @@ class EmailTemplateTest extends TestCase
         $at = '2026-12-01T09:30:00+07:00';
 
         return [
-            'invoice_due' => ['id' => 'inv1', 'number' => 'INV/2026/11/000042', 'due' => $at, 'total' => 450000],
-            'invoice_paid' => ['id' => 'inv1', 'number' => 'INV/2026/11/000042', 'plan' => 'Personal Pro', 'until' => $at],
+            'invoice_due' => ['id' => 'inv1', 'number' => 'INV/2026/11/000042', 'due' => $at, 'total' => 159000, 'plan' => 'Pro', 'period' => '3 bulan', 'from' => 'Personal Pro'],
+            'invoice_paid' => ['id' => 'inv1', 'number' => 'INV/2026/11/000042', 'plan' => 'Pro', 'period' => '1 tahun', 'until' => $at],
             'subscription_past_due' => ['plan' => 'Business', 'grace_until' => $at, 'company' => true, 'id' => 'inv1', 'number' => 'INV/2026/11/000042'],
             'grace_ending' => ['plan' => 'Business', 'grace_until' => $at, 'id' => 'inv1', 'number' => 'INV/2026/11/000042'],
-            'plan_changed' => ['plan' => 'Gratis', 'reason' => 'expired'],
+            'plan_changed' => ['plan' => 'Pro', 'from' => 'Personal Pro', 'reason' => 'successor', 'period' => '3 bulan', 'until' => $at],
             'subscription_reminder' => ['stage' => 'h7', 'days' => 7, 'plan' => 'Business', 'workspace' => "PT $x", 'end' => $at, 'id' => 'inv1', 'number' => 'INV/2026/11/000042'],
             'trial_ending' => ['stage' => 'trial', 'days' => 1, 'plan' => 'Business', 'workspace' => "PT $x", 'end' => $at],
             'webhook_disabled' => ['url' => 'https://hooks.example.com/tapcard', 'endpoint' => 'ep1', 'failures' => 20],
@@ -37,7 +37,6 @@ class EmailTemplateTest extends TestCase
             'order_unpaid' => ['id' => 'ord1', 'number' => 'ORD-2026-0042', 'total' => 300000, 'cancel_at' => $at],
             'card_period' => ['stage' => 'h7', 'days' => 7, 'card' => 'tok1', 'label' => 'TC-7Q4K', 'until' => $at, 'renew_price' => 150000],
             'card_renewed' => ['card' => 'tok1', 'label' => 'TC-7Q4K', 'until' => $at],
-            'tap_quota' => ['card' => 'tok1', 'level' => 80, 'used' => 1200, 'quota' => 1500],
             'domain_unverified' => ['domain' => 'kartu.example.com'],
             'lost_card_tapped' => ['card' => 'tok1', 'label' => "Kartu $x", 'city' => 'Bandung', 'source' => 'nfc', 'tap_id' => 1, 'at' => $at],
             'tap' => ['card' => 'tok1', 'label' => "Kartu $x", 'count' => 3, 'city' => 'Jakarta', 'source' => 'nfc', 'at' => $at, 'tap_id' => 1],
@@ -70,7 +69,7 @@ class EmailTemplateTest extends TestCase
     public function test_every_type_has_a_sample(): void
     {
         $types = self::types();
-        $this->assertGreaterThanOrEqual(29, count($types));
+        $this->assertGreaterThanOrEqual(28, count($types));
         $this->assertEqualsCanonicalizing($types, array_keys(self::samples()));
     }
 

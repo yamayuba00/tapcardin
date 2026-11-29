@@ -40,7 +40,7 @@ final class CardView
         public readonly array $fields,
         /** Blok halaman bio aktif (null = profil tanpa halaman → tampilan lama: daftar kontak). */
         public readonly ?array $blocks = null,
-        /** Kartu digital: tap memakai kuota paket (TapQuota). */
+        /** Kartu digital (QR di layar & tautan pendek; tanpa kuota tap). */
         public readonly bool $digital = false,
         /** Akhir masa pakai (ISO 8601); null = tanpa batas. */
         public readonly ?string $validUntil = null,

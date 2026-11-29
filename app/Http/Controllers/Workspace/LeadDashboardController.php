@@ -7,6 +7,7 @@ use App\Models\Card;
 use App\Models\Connection;
 use App\Models\Event;
 use App\Models\LeadStage;
+use App\Support\Billing\PlanGate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ class LeadDashboardController extends WorkspaceController
     public function show(Request $request): JsonResponse
     {
         $this->access()->authorize('leads.view.*');
+        PlanGate::require($this->tenant(), 'lead_summary');
         $request->validate(['days' => ['nullable', Rule::in([7, 30, 90])]]);
         $prefs = $this->user()->preferences['lead_dashboard'] ?? [];
         $layout = self::cleanLayout($prefs['widgets'] ?? self::DEFAULT_LAYOUT);

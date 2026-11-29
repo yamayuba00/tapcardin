@@ -16,9 +16,9 @@ use App\Services\Payment\Gateways\SimulatorGateway;
  */
 final class PaymentService
 {
-    public const CYCLES = ['monthly' => 1, 'semiannual' => 6, 'yearly' => 12];
+    public const CYCLES = ['monthly' => 1, 'quarterly' => 3, 'semiannual' => 6, 'yearly' => 12];
 
-    public const CYCLE_LABELS = ['monthly' => '1 bulan', 'semiannual' => '6 bulan', 'yearly' => '1 tahun'];
+    public const CYCLE_LABELS = ['monthly' => '1 bulan', 'quarterly' => '3 bulan', 'semiannual' => '6 bulan', 'yearly' => '1 tahun'];
 
     public static function gateway(): PaymentGateway
     {
@@ -109,9 +109,20 @@ final class PaymentService
         return $plan->priceFor($cycle) / (self::CYCLES[$cycle] ?? 1);
     }
 
-    /** Hemat langganan tahunan dibanding 12× bulanan (rupiah). */
+    /** Hemat langganan tahunan dibanding siklus pendeknya: 4× per 3 bulan (paket digital) atau 12× bulanan (rupiah). */
     public static function yearlySaving(Plan $plan): int
     {
-        return max(0, (int) $plan->price_monthly * 12 - (int) $plan->price_yearly);
+        if (! in_array('yearly', $plan->cycles(), true) || (int) $plan->price_yearly <= 0) {
+            return 0;
+        }
+        $short = (int) $plan->price_quarterly > 0 ? (int) $plan->price_quarterly * 4 : (int) $plan->price_monthly * 12;
+
+        return max(0, $short - (int) $plan->price_yearly);
+    }
+
+    /** Label periode untuk invoice & email, mis. "3 bulan" / "1 tahun". */
+    public static function periodLabel(?string $cycle): ?string
+    {
+        return $cycle ? (self::CYCLE_LABELS[$cycle] ?? null) : null;
     }
 }

@@ -9,6 +9,7 @@ use App\Models\Subscription;
 use App\Services\Payment\PaymentService;
 use App\Tenancy\TenantScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -34,9 +35,15 @@ class BillingTest extends TestCase
         $this->actingAs($this->makeUser());
         $d = $this->api('GET', '/billing')->assertOk()->json('data');
         $this->assertSame('personal_free', $d['plan']['key']);
-        $this->assertSame(['personal_free', 'personal_pro'], array_column($d['plans'], 'key'));
-        $pro = $d['plans'][1];
-        $this->assertSame(49000 * 12 - 490000, $pro['yearly_saving']);
+        $this->assertSame(['personal_free', 'digital_basic', 'digital_bisnis', 'digital_pro', 'digital_proplus'], array_column($d['plans'], 'key'), 'Personal Pro tidak dijual lagi');
+        $pro = $d['plans'][3];
+        $this->assertSame(159000 * 4 - 606000, $pro['yearly_saving']);
+        $this->assertSame(30000, $pro['yearly_saving']);
+        $this->assertSame(['quarterly', 'yearly'], $pro['cycles']);
+        $this->assertSame(['quarterly' => '3 bulan', 'yearly' => '1 tahun'], $pro['cycle_labels']);
+        $this->assertTrue($pro['recommended']);
+        $this->assertSame('Kejar prospek', $pro['tagline']);
+        $this->assertNotEmpty($d['comparison']);
         $this->assertTrue(collect($pro['compare'])->firstWhere('label', 'QR aman (dinamis) sekali pakai')['value']);
         $this->assertSame('simulator', $d['gateway']['code']);
         $this->assertSame(1, $d['usage'][0]['limit']);
@@ -49,13 +56,13 @@ class BillingTest extends TestCase
         $this->actingAs($rina);
         $this->api('POST', "/cards/{$card->card_token}/dynamic-qr")->assertStatus(402);
 
-        $this->api('POST', '/billing/checkout', ['plan' => 'personal_free', 'cycle' => 'monthly'])->assertJsonPath('error.code', 'plan_free');
+        $this->api('POST', '/billing/checkout', ['plan' => 'personal_free', 'cycle' => 'quarterly'])->assertJsonPath('error.code', 'plan_free');
         $this->api('POST', '/billing/checkout', ['plan' => 'starter', 'cycle' => 'monthly'])->assertJsonPath('error.code', 'plan_unavailable');
-        $c = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'yearly', 'amount' => 1])->assertCreated()->json('data');
-        $this->assertSame(490000, $c['invoice']['total'], 'harga dari tabel plans, bukan klien');
+        $c = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'yearly', 'amount' => 1])->assertCreated()->json('data');
+        $this->assertSame(606000, $c['invoice']['total'], 'harga dari tabel plans, bukan klien');
         $this->assertMatchesRegularExpression('#^INV/\d{4}/\d{2}/\d{6}$#', $c['invoice']['number']);
         $this->assertStringEndsWith("/billing/pay/{$c['invoice']['id']}", $c['payment_url']);
-        $again = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'yearly'])->json('data.invoice.id');
+        $again = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'yearly'])->json('data.invoice.id');
         $this->assertSame($c['invoice']['id'], $again, 'invoice terbuka dipakai ulang');
 
         $this->api('POST', "/billing/invoices/{$c['invoice']['id']}/simulate", ['result' => 'failed', 'method' => 'QRIS'])->assertJsonPath('data.outcome', 'failed')->assertJsonPath('data.status', 'issued');
@@ -63,7 +70,7 @@ class BillingTest extends TestCase
             ->assertOk()->assertJsonPath('data.outcome', 'paid')->assertJsonPath('data.status', 'paid')->assertJsonPath('data.payment_method', 'BCA Virtual Account');
 
         $rina->personalTenant->refresh()->unsetRelation('plan');
-        $this->assertSame('personal_pro', $rina->personalTenant->plan->key);
+        $this->assertSame('digital_pro', $rina->personalTenant->plan->key);
         $sub = Subscription::withoutGlobalScope(TenantScope::class)->firstOrFail();
         $this->assertSame(['active', 'yearly'], [$sub->status, $sub->cycle]);
         $this->assertEqualsWithDelta(now()->addYear()->timestamp, $sub->current_period_end->timestamp, 5);
@@ -105,20 +112,20 @@ class BillingTest extends TestCase
         $this->actingAs($this->makeUser());
         $this->assertSame(['code' => 'qrisgw', 'name' => 'Gateway Uji', 'simulator' => false, 'method' => 'QRIS'], $this->api('GET', '/billing')->json('data.gateway'));
 
-        $c = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->assertCreated()->json('data');
+        $c = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertCreated()->json('data');
         $this->assertSame('https://pay.test/link/pay_123', $c['payment_url']);
-        Http::assertSent(fn ($r) => $r->hasHeader('X-Api-Key', 'key-uji') && $r['amount'] === 49000 && $r['order_id'] === $c['invoice']['id']
+        Http::assertSent(fn ($r) => $r->hasHeader('X-Api-Key', 'key-uji') && $r['amount'] === 159000 && $r['order_id'] === $c['invoice']['id']
             && $r['payment_method_type_code'] === 'QRIS' && str_ends_with($r['success_return_url'], "/billing/invoices/{$c['invoice']['id']}?paid=1"));
         $inv = $this->invoices()->firstOrFail();
         $this->assertSame(['qrisgw', 'pay_123'], [$inv->payment_provider, $inv->payment_ref]);
 
-        $body = fn ($amount = 49000) => ['type' => 'payment.completed', 'data' => ['payment_id' => 'pay_123', 'order_id' => $c['invoice']['id'], 'amount' => $amount, 'status' => 'completed', 'payment_method' => 'QRIS']];
+        $body = fn ($amount = 159000) => ['type' => 'payment.completed', 'data' => ['payment_id' => 'pay_123', 'order_id' => $c['invoice']['id'], 'amount' => $amount, 'status' => 'completed', 'payment_method' => 'QRIS']];
         $this->signedWebhook($body(1000), 'evt_kurang')->assertOk()->assertJsonPath('outcome', 'rejected'); // nominal tidak cocok
         $this->assertSame('issued', $inv->fresh()->status);
         $this->signedWebhook($body(), 'evt_ok')->assertOk()->assertJsonPath('outcome', 'paid');
         $this->signedWebhook($body(), 'evt_ok')->assertJsonPath('outcome', 'duplicate');
         $this->assertSame(['paid', 'QRIS'], [$inv->fresh()->status, $inv->fresh()->payment_method]);
-        $this->assertSame('personal_pro', $inv->tenant->fresh()->plan->key);
+        $this->assertSame('digital_pro', $inv->tenant->fresh()->plan->key);
     }
 
     public function test_forged_webhook_never_pays_and_is_confirmed_via_gateway_api(): void
@@ -127,14 +134,14 @@ class BillingTest extends TestCase
         Http::fake([
             'pay.test/api/v1/payments' => Http::response(['payment_id' => 'pay_9', 'payment_link_url' => 'https://pay.test/link/pay_9']),
             'pay.test/api/v1/payments/pay_9' => Http::sequence()
-                ->push(['payment_id' => 'pay_9', 'status' => 'pending', 'amount' => 49000])
-                ->push(['payment_id' => 'pay_9', 'status' => 'completed', 'amount' => 49000, 'payment_method' => 'QRIS']),
+                ->push(['payment_id' => 'pay_9', 'status' => 'pending', 'amount' => 159000])
+                ->push(['payment_id' => 'pay_9', 'status' => 'completed', 'amount' => 159000, 'payment_method' => 'QRIS']),
         ]);
         $this->actingAs($this->makeUser());
-        $id = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice.id');
+        $id = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice.id');
 
         // tanda tangan palsu â†’ isi webhook diabaikan; API gateway bilang masih pending â†’ tetap belum lunas
-        $forged = ['type' => 'payment.completed', 'data' => ['payment_id' => 'pay_9', 'order_id' => $id, 'amount' => 49000, 'status' => 'completed']];
+        $forged = ['type' => 'payment.completed', 'data' => ['payment_id' => 'pay_9', 'order_id' => $id, 'amount' => 159000, 'status' => 'completed']];
         $this->signedWebhook($forged, 'evt_palsu', 'kunci-salah')->assertOk()->assertJsonPath('outcome', 'pending');
         $this->assertSame('issued', $this->invoices()->first()->status);
         $this->assertDatabaseHas('payment_events', ['external_id' => 'evt_palsu', 'signature_valid' => false]);
@@ -148,10 +155,10 @@ class BillingTest extends TestCase
         $this->useLinkGateway(['verify' => 'none']);
         Http::fake([
             'pay.test/api/v1/payments' => Http::response(['id' => 'pay_7', 'payment_link_url' => 'https://pay.test/link/pay_7']),
-            'pay.test/api/v1/payments/pay_7' => Http::response(['data' => ['id' => 'pay_7', 'status' => 'PAID', 'amount' => 490000]]),
+            'pay.test/api/v1/payments/pay_7' => Http::response(['data' => ['id' => 'pay_7', 'status' => 'PAID', 'amount' => 606000]]),
         ]);
         $this->actingAs($this->makeUser());
-        $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'yearly'])->assertCreated();
+        $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'yearly'])->assertCreated();
 
         $this->artisan('tapcard:payments-reconcile')->expectsOutput('1 invoice dicek, 1 lunas.')->assertSuccessful();
         $this->assertSame('paid', $this->invoices()->first()->status);
@@ -162,7 +169,7 @@ class BillingTest extends TestCase
     {
         config(['payment.driver' => 'link', 'payment.gateway.api_url' => null]);
         $this->actingAs($this->makeUser());
-        $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->assertStatus(503)->assertJsonPath('error.code', 'payment_unavailable');
+        $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertStatus(503)->assertJsonPath('error.code', 'payment_unavailable');
 
         config(['payment.driver' => 'simulator']);
         $this->app['env'] = 'production';
@@ -174,26 +181,29 @@ class BillingTest extends TestCase
     {
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $id = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice.id');
+        $id = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice.id');
         $this->api('POST', "/billing/invoices/$id/simulate", ['result' => 'paid', 'method' => 'QRIS'])->assertOk();
 
-        // H-7 â†’ invoice perpanjangan + notifikasi
-        $this->travel(25)->days();
+        // H-7 â†’ invoice perpanjangan + notifikasi (periode 3 bulan: 29 Nov → 28 Feb)
+        $this->travel(85)->days();
         $this->artisan('tapcard:subscriptions')->assertSuccessful();
         $renewal = $this->invoices()->where('status', 'issued')->firstOrFail();
         $this->assertNotNull($renewal->subscription_id);
         $this->assertDatabaseHas('notifications', ['user_id' => $rina->id, 'type' => 'invoice_due']);
+        $this->assertSame([159000, 'quarterly', 'Perpanjangan Pro — 3 bulan'], [(int) $renewal->total, $renewal->cycle, $renewal->lines[0]['label']]);
+        $due = json_decode(DB::table('notifications')->where(['user_id' => $rina->id, 'type' => 'invoice_due'])->value('data'), true);
+        $this->assertSame(['Pro', '3 bulan'], [$due['plan'], $due['period']]);
 
         // membayar perpanjangan memperpanjang dari akhir periode, bukan dari hari ini
         $end = Subscription::withoutGlobalScope(TenantScope::class)->first()->current_period_end;
         $this->api('POST', "/billing/invoices/{$renewal->public_id}/pay")->assertOk();
         $renewal->update(['payment_provider' => 'simulator']);
         $this->api('POST', "/billing/invoices/{$renewal->public_id}/simulate", ['result' => 'paid', 'method' => 'QRIS'])->assertJsonPath('data.status', 'paid');
-        $this->assertEquals($end->copy()->addMonthNoOverflow()->toDateString(), Subscription::withoutGlobalScope(TenantScope::class)->first()->current_period_end->toDateString());
+        $this->assertEquals($end->copy()->addMonthsNoOverflow(3)->toDateString(), Subscription::withoutGlobalScope(TenantScope::class)->first()->current_period_end->toDateString());
 
         // batal di akhir periode â†’ turun ke Free saat periode habis
         $this->api('POST', '/billing/cancel')->assertOk()->assertJsonPath('data.subscription.cancel_at_period_end', true);
-        $this->travel(40)->days();
+        $this->travel(100)->days();
         $this->artisan('tapcard:subscriptions')->assertSuccessful();
         $this->assertSame('cancelled', Subscription::withoutGlobalScope(TenantScope::class)->first()->status);
         $this->assertSame(Plan::where('key', 'personal_free')->value('id'), $rina->personalTenant->fresh()->plan_id);
@@ -203,15 +213,15 @@ class BillingTest extends TestCase
     {
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $id = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice.id');
+        $id = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice.id');
         $this->api('POST', "/billing/invoices/$id/simulate", ['result' => 'paid', 'method' => 'QRIS']);
 
-        $this->travel(32)->days();
+        $this->travel(92)->days();
         $this->artisan('tapcard:subscriptions');
         $sub = Subscription::withoutGlobalScope(TenantScope::class)->first();
         $this->assertSame('past_due', $sub->status);
         $this->assertNotNull($sub->grace_until);
-        $this->assertSame('personal_pro', Plan::find($rina->personalTenant->fresh()->plan_id)->key, 'fitur tetap selama masa tenggang');
+        $this->assertSame('digital_pro', Plan::find($rina->personalTenant->fresh()->plan_id)->key, 'fitur tetap selama masa tenggang');
 
         $this->travel(15)->days();
         $this->artisan('tapcard:subscriptions');

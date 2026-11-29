@@ -78,7 +78,7 @@ class PaymentHardeningTest extends TestCase
         static $n = 0;
         $n++;
         $this->actingAs($this->makeUser("pelanggan$n@example.com", "Pelanggan $n"));
-        $id = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->assertCreated()->json('data.invoice.id');
+        $id = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertCreated()->json('data.invoice.id');
         $this->invoice($id)->update(['expires_at' => null, 'due_at' => now()->addDays(7)]);
 
         return $id;
@@ -100,7 +100,7 @@ class PaymentHardeningTest extends TestCase
         $this->assertSame('https://pay.test/link/pay_2', $this->api('GET', "/billing/invoices/$id")->json('data.payment_url'));
 
         // webhook untuk link pengganti (order_id -r2) tetap melunasi invoice yang sama
-        $this->webhook(['payment_id' => 'pay_2', 'order_id' => "$id-r2", 'amount' => 49000, 'status' => 'completed'], 'evt_r2')->assertJsonPath('outcome', 'paid');
+        $this->webhook(['payment_id' => 'pay_2', 'order_id' => "$id-r2", 'amount' => 159000, 'status' => 'completed'], 'evt_r2')->assertJsonPath('outcome', 'paid');
         $this->assertSame(['paid', 'pay_2'], [$this->invoice($id)->status, $this->invoice($id)->payment_ref]);
     }
 
@@ -122,7 +122,7 @@ class PaymentHardeningTest extends TestCase
     {
         $id = $this->renewal();
         // gateway mengonfirmasi lunas + nominal → diterima
-        $this->gw['pay_1'] = ['status' => 'completed', 'amount' => 49000];
+        $this->gw['pay_1'] = ['status' => 'completed', 'amount' => 159000];
         $this->webhook(['payment_id' => 'pay_1', 'order_id' => $id, 'status' => 'completed'], 'evt_tanpa_nominal')->assertJsonPath('outcome', 'paid');
 
         $id2 = $this->renewal();
@@ -135,29 +135,29 @@ class PaymentHardeningTest extends TestCase
     public function test_second_payment_through_another_link_after_paid_goes_to_review(): void
     {
         $id = $this->renewal();
-        $this->webhook(['payment_id' => 'pay_1', 'order_id' => $id, 'amount' => 49000, 'status' => 'completed'], 'evt_1')->assertJsonPath('outcome', 'paid');
+        $this->webhook(['payment_id' => 'pay_1', 'order_id' => $id, 'amount' => 159000, 'status' => 'completed'], 'evt_1')->assertJsonPath('outcome', 'paid');
         // pembayaran lain (link lama/baru) untuk invoice yang sama
-        $this->webhook(['payment_id' => 'pay_lain', 'order_id' => "$id-r2", 'amount' => 49000, 'status' => 'completed'], 'evt_2')->assertJsonPath('outcome', 'rejected');
+        $this->webhook(['payment_id' => 'pay_lain', 'order_id' => "$id-r2", 'amount' => 159000, 'status' => 'completed'], 'evt_2')->assertJsonPath('outcome', 'rejected');
         $this->assertDatabaseHas('payment_reviews', ['kind' => 'duplicate_payment']);
         // kabar ulang untuk pembayaran yang sama (mis. cek status) bukan dobel
-        $this->webhook(['payment_id' => 'pay_1', 'order_id' => $id, 'amount' => 49000, 'status' => 'completed'], 'evt_3')->assertJsonPath('outcome', 'ignored');
+        $this->webhook(['payment_id' => 'pay_1', 'order_id' => $id, 'amount' => 159000, 'status' => 'completed'], 'evt_3')->assertJsonPath('outcome', 'ignored');
     }
 
     public function test_cancelled_subscription_invoice_paid_after_replacement_goes_to_review_without_changing_plan(): void
     {
         config(['payment.driver' => 'simulator']);
         $this->actingAs($this->makeUser());
-        $old = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'yearly'])->json('data.invoice.id');
-        $new = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice.id');
+        $old = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'yearly'])->json('data.invoice.id');
+        $new = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice.id');
         $this->assertSame('void', $this->invoice($old)->status);
         $pay = fn (string $id) => app(ApplyPayment::class)->handle(new PaymentNotification('qrisgw', 'evt-'.$id, $id, PaymentNotification::PAID,
             (int) $this->invoice($id)->total, 'QRIS', true, [], 'pay-'.$id));
 
         $this->assertSame('paid', $pay($new));
         $sub = Subscription::withoutGlobalScope(TenantScope::class)->where('tenant_id', $this->invoice($new)->tenant_id)->firstOrFail();
-        $this->assertSame('monthly', $sub->cycle);
-        $this->assertSame('rejected', $pay($old)); // tagihan dobel → tinjauan, paket tetap bulanan
-        $this->assertSame('monthly', $sub->fresh()->cycle);
+        $this->assertSame('quarterly', $sub->cycle);
+        $this->assertSame('rejected', $pay($old)); // tagihan dobel → tinjauan, paket tetap per 3 bulan
+        $this->assertSame('quarterly', $sub->fresh()->cycle);
         $this->assertDatabaseHas('payment_reviews', ['kind' => 'paid_after_cancel', 'invoice_id' => $this->invoice($old)->id]);
     }
 
@@ -165,11 +165,11 @@ class PaymentHardeningTest extends TestCase
     {
         config(['payment.driver' => 'simulator']);
         $this->actingAs($this->makeUser());
-        $id = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice.id');
+        $id = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice.id');
         $this->invoice($id)->update(['status' => 'void']); // batas 30 menit lewat, link gateway masih hidup
-        $outcome = app(ApplyPayment::class)->handle(new PaymentNotification('qrisgw', 'evt-late', $id, PaymentNotification::PAID, 49000, 'QRIS', true, [], 'pay-late'));
+        $outcome = app(ApplyPayment::class)->handle(new PaymentNotification('qrisgw', 'evt-late', $id, PaymentNotification::PAID, 159000, 'QRIS', true, [], 'pay-late'));
         $this->assertSame('paid', $outcome);
-        $this->assertSame('personal_pro', $this->invoice($id)->tenant->fresh()->plan->key);
+        $this->assertSame('digital_pro', $this->invoice($id)->tenant->fresh()->plan->key);
     }
 
     public function test_voucher_quota_is_atomic_and_open_invoices_reserve_it(): void
@@ -178,10 +178,10 @@ class PaymentHardeningTest extends TestCase
         $v = Voucher::create(['code' => 'SATU', 'kind' => 'percent', 'value' => 10, 'is_active' => true, 'max_redemptions' => 1, 'applies_to' => 'plan']);
 
         $this->actingAs($this->makeUser('a@example.com', 'A'));
-        $a = $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly', 'voucher' => 'SATU'])->assertCreated()->json('data.invoice.id');
+        $a = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly', 'voucher' => 'SATU'])->assertCreated()->json('data.invoice.id');
         // invoice A masih menunggu bayar → kuota 1 sudah dipesan
         $this->actingAs($this->makeUser('b@example.com', 'B'));
-        $this->api('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly', 'voucher' => 'SATU'])->assertStatus(422)->assertJsonPath('error.code', 'voucher_invalid');
+        $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly', 'voucher' => 'SATU'])->assertStatus(422)->assertJsonPath('error.code', 'voucher_invalid');
 
         // dua lunas bersamaan (mis. B checkout sebelum reservasi ada) → hitungan tidak melewati kuota diam-diam
         $b = $this->invoice($a)->replicate(['public_id', 'number', 'payment_ref']);
@@ -198,7 +198,7 @@ class PaymentHardeningTest extends TestCase
         $id = $this->renewal();
         $before = $this->created;
         for ($i = 0; $i < 3; $i++) {
-            $this->webhook(['payment_id' => 'pay_1', 'order_id' => $id, 'amount' => 49000, 'status' => 'completed'], "evt_palsu_$i", 'kunci-salah')->assertOk();
+            $this->webhook(['payment_id' => 'pay_1', 'order_id' => $id, 'amount' => 159000, 'status' => 'completed'], "evt_palsu_$i", 'kunci-salah')->assertOk();
         }
         $statusCalls = collect(Http::recorded())->filter(fn ($pair) => $pair[0]->method() === 'GET')->count();
         $this->assertSame(1, $statusCalls);
@@ -227,7 +227,7 @@ class PaymentHardeningTest extends TestCase
     {
         $id = $this->renewal();
         $this->travel(3)->days();
-        $this->gw['pay_1'] = ['status' => 'completed', 'amount' => 49000];
+        $this->gw['pay_1'] = ['status' => 'completed', 'amount' => 159000];
         $this->artisan('tapcard:payments-reconcile')->expectsOutput('1 invoice dicek, 1 lunas.')->assertSuccessful();
         $this->assertSame('paid', $this->invoice($id)->status);
         $this->assertSame(0, PaymentReview::count());

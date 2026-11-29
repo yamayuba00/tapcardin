@@ -32,6 +32,7 @@ final class Landing
             'sample' => $s['sample'], // profil contoh: hasil tap di visual hero
             'qr' => $s['qr'],
             'plans' => $s['plans'],
+            'comparison' => $s['comparison'],
             'company_plans' => $s['company_plans'],
             'digital_card' => $s['digital_card'],
             'physical_bio_pages' => $s['physical_bio_pages'],
@@ -54,7 +55,7 @@ final class Landing
         return [
             ['q' => 'Apakah orang yang saya temui perlu memasang aplikasi?', 'a' => 'Tidak. Ponsel modern membaca NFC langsung dan membuka profil Anda di browser. Ponsel tanpa NFC cukup scan QR di kartu atau di layar ponsel Anda.'],
             ['q' => 'HP apa saja yang bisa membaca kartu?', 'a' => 'iPhone XS ke atas membaca NFC tanpa aplikasi, begitu juga Android yang NFC-nya aktif. Semua ponsel berkamera bisa scan QR yang tercetak di setiap kartu.'],
-            ['q' => 'Apa beda kartu digital dan kartu fisik?', 'a' => 'Kartu digital gratis untuk setiap akun dan langsung aktif: QR di layar & tautan pendek, dengan '.self::num($d['tap_quota']).' tap dan '.$d['bio_pages'].' bio link. Kuota tidak di-reset bulanan; bila habis, tambah '.self::num($d['topup_taps']).' tap seharga '.self::rupiah($d['topup_price']).'. Kartu fisik NFC bisa punya sampai '.$s['physical_bio_pages'].' bio link per kartu. Tap kartu fisik pribadi tanpa batas; kartu perusahaan '.self::num((int) config('tapcard.company_card.tap_quota')).' tap per kartu setiap 6 bulan.'],
+            ['q' => 'Apa beda kartu digital dan kartu fisik?', 'a' => 'Kartu digital gratis untuk setiap akun dan langsung aktif: QR di layar & tautan pendek, '.$d['bio_pages'].' bio link, dan tap tanpa batas. Paket Basic sampai Pro+ (per 3 bulan atau per tahun) membuka blok, formulir, dan fitur follow-up tambahan. Kartu fisik NFC bisa punya sampai '.$s['physical_bio_pages'].' bio link per kartu. Tap kartu fisik pribadi tanpa batas; kartu perusahaan '.self::num((int) config('tapcard.company_card.tap_quota')).' tap per kartu setiap 6 bulan.'],
             ['q' => 'Bisakah saya mengubah data setelah kartu dicetak?', 'a' => 'Bisa, kapan saja. Chip dan QR berisi alamat permanen kartu, sedangkan isinya (nama, jabatan, tautan, tema) diatur dari akun Anda dan langsung berlaku.'],
             ['q' => 'Apakah kartu bekerja tanpa internet?', 'a' => 'Kartu tidak memakai baterai dan tidak perlu internet. Chip dan QR hanya berisi alamat profil Anda, jadi ponsel yang membacanya perlu internet untuk membuka profil dan menyimpan kontak.'],
             ['q' => 'Berapa harga kartu fisik dan berapa lama sampai?', 'a' => ($cardFrom ? 'Mulai '.self::rupiah($cardFrom).' per kartu (cetak penuh dua sisi, chip NFC + QR)' : 'Harga per kartu tampil saat memesan').($s['lanyard_from'] ? ', lanyard mulai '.self::rupiah((int) $s['lanyard_from']) : '').'. Diproduksi setelah pembayaran, lalu dikirim reguler (3–5 hari kerja), ekspres (1–2 hari kerja), atau diambil sendiri.'],
@@ -73,8 +74,8 @@ final class Landing
         $offers = array_map(fn ($p) => ['@type' => 'Offer', 'price' => (string) $p['price'], 'priceCurrency' => 'IDR', 'name' => $p['name'], 'availability' => 'https://schema.org/InStock'], $c['card_products']);
         $prices = array_column($c['card_products'], 'price');
         $plans = [
-            ...array_map(fn ($p) => ['@type' => 'Offer', 'name' => 'Paket '.$p['name'], 'price' => (string) $p['price_monthly'], 'priceCurrency' => 'IDR',
-                'priceSpecification' => ['@type' => 'UnitPriceSpecification', 'price' => (string) $p['price_monthly'], 'priceCurrency' => 'IDR', 'unitText' => 'bulan']], $c['plans']),
+            ...array_map(fn ($p) => ['@type' => 'Offer', 'name' => 'Paket '.$p['name'], 'price' => (string) $p['price_quarterly'], 'priceCurrency' => 'IDR',
+                'priceSpecification' => ['@type' => 'UnitPriceSpecification', 'price' => (string) $p['price_quarterly'], 'priceCurrency' => 'IDR', 'unitText' => '3 bulan']], $c['plans']),
             ...array_map(fn ($p) => ['@type' => 'Offer', 'name' => 'Paket perusahaan '.$p['name'], 'price' => (string) $p['price_semiannual'], 'priceCurrency' => 'IDR',
                 'priceSpecification' => ['@type' => 'UnitPriceSpecification', 'price' => (string) $p['price_semiannual'], 'priceCurrency' => 'IDR', 'unitText' => '6 bulan']], $c['company_plans']),
         ];

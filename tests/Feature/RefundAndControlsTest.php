@@ -187,7 +187,7 @@ class RefundAndControlsTest extends TestCase
     {
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $inv = $this->app_('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice');
+        $inv = $this->app_('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice');
         $finance = $this->staff('finance');
         $owner = $this->staff('platform_owner', 'owner@tapcard.test');
 
@@ -211,7 +211,7 @@ class RefundAndControlsTest extends TestCase
 
         // referensi transfer yang sama tidak bisa dipakai lagi (untuk invoice lain)
         $this->actingAs($this->makeUser('lain@example.com', 'Lain'));
-        $inv2 = $this->app_('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice');
+        $inv2 = $this->app_('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice');
         $this->actingAs($finance);
         $this->panel('POST', "/finance/invoices/{$inv2['id']}/mark-paid", ['method' => 'Transfer', 'reference' => 'trx-5555'])->assertStatus(409)->assertJsonPath('error.code', 'reference_used');
     }
@@ -220,7 +220,7 @@ class RefundAndControlsTest extends TestCase
     {
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $inv = $this->app_('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice');
+        $inv = $this->app_('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice');
         $finance = $this->staff('finance');
         $this->staff('platform_owner', 'owner@tapcard.test');
 
@@ -243,12 +243,12 @@ class RefundAndControlsTest extends TestCase
     {
         $rina = $this->makeUser();
         $this->actingAs($rina);
-        $inv = $this->app_('POST', '/billing/checkout', ['plan' => 'personal_pro', 'cycle' => 'monthly'])->json('data.invoice');
+        $inv = $this->app_('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->json('data.invoice');
         $apply = app(ApplyPayment::class);
         $pay = fn (string $ref, int $amount) => $apply->handle(new PaymentNotification('qris', 'evt-'.Str::ulid(), $ref, PaymentNotification::PAID, $amount, 'QRIS', true, []));
 
         $this->assertSame('rejected', $pay($inv['id'], 1000));
-        $this->assertSame('rejected', $pay('INV-TIDAK-ADA', 49000));
+        $this->assertSame('rejected', $pay('INV-TIDAK-ADA', 159000));
         $this->assertSame('issued', Invoice::withoutGlobalScope(TenantScope::class)->where('public_id', $inv['id'])->value('status'), 'nominal salah tidak mengaktifkan paket');
         $this->assertSame(['amount_mismatch', 'unknown_invoice'], PaymentReview::orderBy('id')->pluck('kind')->all());
 

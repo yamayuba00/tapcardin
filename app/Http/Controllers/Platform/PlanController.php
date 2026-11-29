@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Paket & harga (platform.plans.manage): personal bulanan/tahunan, perusahaan per 6 bulan; batas, fitur, tampil di halaman harga.
+ * Paket & harga (platform.plans.manage): kartu digital per 3 bulan/tahunan, perusahaan per 6 bulan; batas, fitur, tampil di halaman harga.
  * Perubahan harga berlaku untuk tagihan berikutnya; batas & fitur langsung berlaku (cache paket tenant dibersihkan).
  * Paket yang dipakai tidak bisa dihapus â€” sembunyikan saja (is_public = false).
  */
@@ -21,13 +21,15 @@ class PlanController extends PlatformController
     public const LIMITS = [
         'members' => 'Anggota', 'cards_active' => 'Kartu aktif', 'profiles_per_user' => 'Profil per pengguna',
         'connections' => 'Koneksi terlihat', 'qr_rotation_days' => 'QR kartu digital berganti (hari)', 'analytics_days' => 'Riwayat analitik (hari)', 'audit_days' => 'Audit log (hari)',
+        'bio_forms' => 'Formulir per bio link (kartu digital)',
     ];
 
     public const FEATURES = [
         'pipeline' => 'Pipeline lead', 'reminders' => 'Pengingat follow-up', 'event_mode' => 'Mode Event', 'dynamic_qr' => 'QR aman (dinamis)',
         'subdomain' => 'Subdomain sendiri', 'custom_domain' => 'Domain kustom', 'teams' => 'Tim (segera hadir)', 'custom_roles' => 'Peran kustom (segera hadir)',
         'custom_stages' => 'Tahap pipeline kustom (segera hadir)', 'lead_fields' => 'Field lead kustom (segera hadir)', 'auto_assign' => 'Penugasan otomatis (segera hadir)',
-        'webhooks' => 'Webhook keluar', 'events_checkin' => 'Check-in event', 'unlimited_digital_taps' => 'Tap kartu digital tanpa batas',
+        'webhooks' => 'Webhook keluar (hanya workspace perusahaan)', 'events_checkin' => 'Check-in event',
+        'lead_summary' => 'Ringkasan lead', 'custom_handle' => 'Tautan @nama sendiri', 'priority_support' => 'Dukungan prioritas',
     ];
 
     public function index(): JsonResponse
@@ -58,7 +60,14 @@ class PlanController extends PlatformController
     {
         $this->can('plans.manage');
         $before = self::present($plan);
-        $plan->update($this->validated($request, partial: true));
+        $data = $this->validated($request, partial: true);
+        // kunci yang tidak diatur form panel (mis. bio_blocks, bio_theme_custom) tetap dipertahankan
+        foreach (['limits', 'features'] as $k) {
+            if (isset($data[$k])) {
+                $data[$k] = array_merge($plan->{$k} ?? [], $data[$k]);
+            }
+        }
+        $plan->update($data);
         Tenant::where('plan_id', $plan->id)->each(fn (Tenant $t) => PlanFeatures::forget($t));
         Audit::platform('plan.updated', $plan, $before, self::present($plan));
 
@@ -73,6 +82,7 @@ class PlanController extends PlatformController
             'price_monthly' => [$s, 'integer', 'min:0', 'max:100000000'],
             'price_yearly' => [$s, 'integer', 'min:0', 'max:1000000000'],
             'price_semiannual' => ['sometimes', 'integer', 'min:0', 'max:1000000000'],
+            'price_quarterly' => ['sometimes', 'integer', 'min:0', 'max:1000000000'],
             'per_seat' => ['sometimes', 'boolean'],
             'trial_days' => ['sometimes', 'integer', 'min:0', 'max:90'],
             'is_public' => ['sometimes', 'boolean'],
@@ -102,7 +112,7 @@ class PlanController extends PlatformController
         return [
             'id' => $p->id, 'key' => $p->key, 'name' => $p->name, 'tenant_type' => $p->tenant_type,
             'price_monthly' => (int) $p->price_monthly, 'price_yearly' => (int) $p->price_yearly, 'price_semiannual' => (int) $p->price_semiannual,
-            'cycles' => $p->cycles(), 'per_seat' => (bool) $p->per_seat,
+            'price_quarterly' => (int) $p->price_quarterly, 'cycles' => $p->cycles(), 'per_seat' => (bool) $p->per_seat,
             'trial_days' => (int) $p->trial_days, 'is_public' => (bool) $p->is_public, 'sort' => (int) $p->sort,
             'limits' => array_merge(array_fill_keys(array_keys(self::LIMITS), null), $p->limits ?? []),
             'features' => array_merge(array_fill_keys(array_keys(self::FEATURES), false), $p->features ?? []),

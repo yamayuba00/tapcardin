@@ -60,7 +60,8 @@ class CompanyPlanTest extends TestCase
         }
         $this->assertTrue($plans['business']->features['custom_domain']);
         $this->assertFalse($plans['enterprise']->is_public);
-        $this->assertSame(['monthly', 'yearly'], Plan::where('key', 'personal_pro')->first()->cycles());
+        $this->assertSame(['monthly', 'yearly'], Plan::where('key', 'personal_pro')->first()->cycles(), 'paket lama: langganan berjalan tetap bulanan');
+        $this->assertSame(['quarterly', 'yearly'], Plan::where('key', 'digital_pro')->first()->cycles());
     }
 
     public function test_panel_tabs_split_company_and_personal_with_card_usage_and_trial(): void
