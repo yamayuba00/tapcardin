@@ -275,12 +275,29 @@ async function save() {
       }
       for (const p of dirtyPages.value) {
         failing = p.id
-        const keys = p.blocks.map(keyOf)
+        const before = p.blocks.map((b) => ({ key: keyOf(b), fields: b.type === 'form' ? b.data.fields.map((f) => f.id || f.key) : null }))
         const fresh = replacePage((await bioPagesApi.save(profileId.value, p.id, payload(p))).data)
-        // blok baru mendapat ID server → pilihan tetap pada blok yang sama
-        const i = keys.indexOf(selected.value)
+        // blok/pertanyaan baru mendapat ID server → pilihan tetap pada blok yang sama, dan riwayat urungkan ikut memakai
+        // ID itu (mengurungkan tidak membuat ulang formulir dengan ID baru yang memutus jawaban lama)
+        const i = before.findIndex((x) => x.key === selected.value)
         if (i >= 0 && fresh.blocks[i]) selected.value = keyOf(fresh.blocks[i])
-        histories.get(p.id)?.reset({ name: fresh.name, theme: fresh.theme, blocks: fresh.blocks })
+        const idOf = new Map()
+        const fieldIdOf = new Map()
+        before.forEach((x, k) => {
+          const nb = fresh.blocks[k]
+          if (!nb) return
+          idOf.set(x.key, nb.id)
+          x.fields?.forEach((fk, j) => nb.data.fields?.[j] && fieldIdOf.set(fk, nb.data.fields[j].id))
+        })
+        const h = histories.get(p.id)
+        if (h) {
+          h.map((st) => ({ ...st, blocks: st.blocks.map((b) => {
+            const id = b.id || idOf.get(b.key)
+            const data = b.type === 'form' ? { ...b.data, fields: b.data.fields.map((f) => (f.id ? f : { ...f, id: fieldIdOf.get(f.key) ?? '' })) } : b.data
+            return { ...b, id: id ?? null, key: id ?? b.key, data }
+          }) }))
+          h.replace({ name: fresh.name, theme: fresh.theme, blocks: fresh.blocks }) // langkah yang sama, hanya ID/kunci baru
+        }
       }
       failing = null
       if (page.value) sync()

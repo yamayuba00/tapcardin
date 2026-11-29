@@ -37,6 +37,16 @@ export function createHistory(initial, limit = 100) {
       present = future.pop()
       return clone(present)
     },
+    /** Ubah semua keadaan (lalu, sekarang, berikut) — mis. memberi ID server ke blok yang baru disimpan. */
+    map(fn) {
+      past = past.map((x) => clone(fn(clone(x))))
+      present = clone(fn(clone(present)))
+      future = future.map((x) => clone(fn(clone(x))))
+    },
+    /** Ganti keadaan sekarang tanpa menambah langkah (mis. salinan dari server setelah simpan). */
+    replace(state) {
+      present = clone(state)
+    },
     reset(state) {
       past = []
       future = []
