@@ -21,6 +21,7 @@ use App\Http\Controllers\Platform\ReceiptController;
 use App\Http\Controllers\Platform\RefundController;
 use App\Http\Controllers\Platform\StaffController;
 use App\Http\Controllers\Platform\StationController;
+use App\Http\Controllers\Platform\TicketController;
 use App\Http\Controllers\Platform\SystemController;
 use App\Http\Controllers\Platform\TenantController;
 use App\Http\Controllers\Platform\UptimeController;
@@ -183,6 +184,12 @@ Route::middleware(['auth:staff', 'platform'])->prefix('api')->name('api.')->grou
     });
 
     Route::get('/audit', [AuditController::class, 'index'])->name('audit');
+
+    Route::get('/tickets', [TicketController::class, 'index'])->name('tickets');
+    Route::get('/tickets/counts', [TicketController::class, 'counts'])->name('tickets.counts');
+    Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
+    Route::post('/tickets/{ticket}/replies', [TicketController::class, 'reply'])->name('tickets.reply');
+    Route::patch('/tickets/{ticket}', [TicketController::class, 'update'])->name('tickets.update');
     Route::get('/system', [SystemController::class, 'show'])->name('system');
 
     Route::get('/uptime', [UptimeController::class, 'index'])->name('uptime');

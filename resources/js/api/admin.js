@@ -149,4 +149,10 @@ export const adminApi = {
   updateIncident: (id, body) => http.post(`/api/uptime/incidents/${id}/updates`, body),
   deleteIncident: (id) => http.del(`/api/uptime/incidents/${id}`),
   saveSettings: (body) => http.put('/api/system/settings', body),
+
+  tickets: (params) => http.get('/api/tickets', params),
+  ticketCounts: () => http.get('/api/tickets/counts'),
+  ticket: (id) => http.get(`/api/tickets/${id}`),
+  replyTicket: (id, body) => http.post(`/api/tickets/${id}/replies`, { body }),
+  updateTicket: (id, body) => http.patch(`/api/tickets/${id}`, body),
 }

@@ -34,7 +34,6 @@ use App\Http\Controllers\Workspace\ReminderController;
 use App\Http\Controllers\Workspace\ScanController;
 use App\Http\Controllers\Workspace\StreamController;
 use App\Http\Controllers\Workspace\TicketController;
-use App\Http\Controllers\Workspace\AdminTicketController;
 use App\Http\Controllers\Workspace\WebhookController;
 use App\Http\Controllers\Workspace\WorkspaceBrandController;
 use Illuminate\Support\Facades\Route;
@@ -263,10 +262,5 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
         Route::get('/{ticket}', 'show')->name('show');
         Route::post('/{ticket}/messages', 'addMessage')->name('messages.create');
         Route::patch('/{ticket}', 'update')->name('update');
-    });
-
-    Route::controller(AdminTicketController::class)->prefix('admin/tickets')->name('admin.tickets.')->group(function () {
-        Route::get('/', 'list')->name('list');
-        Route::get('/dashboard', 'dashboard')->name('dashboard');
     });
 });

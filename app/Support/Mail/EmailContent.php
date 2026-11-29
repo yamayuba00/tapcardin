@@ -347,14 +347,14 @@ final class EmailContent
                 'subject' => 'Tiket Anda: '.$d['ticket_subject'].' → '.ucfirst(str_replace('_', ' ', $d['new_status'])),
                 'title' => 'Status tiket berubah',
                 'lines' => ["Status tiket **{$d['ticket_subject']}** berubah dari **{$d['old_status']}** menjadi **{$d['new_status']}**."],
-                'action' => ['label' => 'Lihat tiket', 'path' => '/support/tickets/'.($d['ticket_id'] ?? '')],
+                'action' => ['label' => 'Lihat tiket', 'path' => '/tickets/'.($d['ticket_id'] ?? '')],
                 'tone' => 'default',
             ],
             'ticket_reply_from_staff' => [
                 'subject' => 'Balasan baru: '.$d['ticket_subject'],
                 'title' => 'Tim dukungan membalas tiket Anda',
-                'lines' => ["**{$d['staff_name']}** dari tim dukungan membalas tiket Anda **{$d['ticket_subject']**: ".substr($d['message_body'], 0, 100).'...'],
-                'action' => ['label' => 'Lihat tiket', 'path' => '/support/tickets/'.($d['ticket_id'] ?? '')],
+                'lines' => ["**{$d['staff_name']}** dari tim dukungan membalas tiket Anda **{$d['ticket_subject']}**: ".substr($d['message_body'], 0, 100).'...'],
+                'action' => ['label' => 'Lihat tiket', 'path' => '/tickets/'.($d['ticket_id'] ?? '')],
                 'tone' => 'default',
             ],
             'ticket_reply_from_user' => [

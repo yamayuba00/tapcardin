@@ -279,11 +279,6 @@ export const ticketsApi = {
   list: (params) => http.get('/api/tickets', params),
   create: (body) => http.post('/api/tickets', body),
   get: (id) => http.get(`/api/tickets/${id}`),
-  addMessage: (id, body) => http.post(`/api/tickets/${id}/messages`, body),
-  update: (id, body) => http.patch(`/api/tickets/${id}`, body),
-}
-
-export const adminTicketsApi = {
-  list: (params) => http.get('/api/admin/tickets', params),
-  dashboard: () => http.get('/api/admin/tickets/dashboard'),
+  reply: (id, body) => http.post(`/api/tickets/${id}/messages`, { body }),
+  setStatus: (id, status) => http.patch(`/api/tickets/${id}`, { status }),
 }

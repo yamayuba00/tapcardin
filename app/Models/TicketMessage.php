@@ -9,14 +9,6 @@ class TicketMessage extends Model
 {
     protected $guarded = ['id'];
 
-    protected function casts(): array
-    {
-        return [
-            'created_at' => 'datetime',
-            'updated_at' => 'datetime',
-        ];
-    }
-
     public function ticket(): BelongsTo
     {
         return $this->belongsTo(Ticket::class);
@@ -25,5 +17,10 @@ class TicketMessage extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function staff(): BelongsTo
+    {
+        return $this->belongsTo(StaffAccount::class, 'staff_id');
     }
 }

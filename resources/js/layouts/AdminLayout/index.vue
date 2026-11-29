@@ -42,7 +42,7 @@ const groups = [
     { key: 'users', label: 'Pengguna', icon: Users, to: '/users', perm: 'users.view' },
     { key: 'cards', label: 'Kartu', icon: CreditCard, to: '/cards', perm: 'cards.view' },
     { key: 'field', label: 'Jual kartu', icon: BadgeCheck, to: '/aktivasi-kartu', perm: 'cards.manage' },
-    { key: 'tickets', label: 'Tiket Dukungan', icon: Ticket, to: '/tickets', perm: 'dashboard.ops' },
+    { key: 'tickets', label: 'Tiket dukungan', icon: Ticket, to: '/tickets', perm: 'tickets.manage' },
   ] },
   { label: 'Produksi', items: [
     { key: 'orders', label: 'Pesanan', icon: ShoppingCart, to: '/orders', perm: 'orders.view' },

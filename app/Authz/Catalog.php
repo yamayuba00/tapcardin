@@ -68,6 +68,7 @@ final class Catalog
         'platform.tenants.suspend' => ['tenants', 'Suspend / aktifkan workspace'],
         'platform.users.view' => ['users', 'Lihat pengguna'],
         'platform.users.manage' => ['users', 'Blokir & kelola pengguna'],
+        'platform.tickets.manage' => ['users', 'Tiket dukungan pengguna'],
         'platform.impersonate' => ['users', 'Impersonation'],
         'platform.cards.view' => ['cards', 'Cari kartu'],
         'platform.cards.manage' => ['cards', 'Ubah status kartu'],
@@ -112,7 +113,7 @@ final class Catalog
             'platform_owner' => self::role('Pemilik Platform', 'Akses penuh ke seluruh platform', 'platform', $allPlatform),
             'platform_admin' => self::role('Admin Platform', 'Semua operasional kecuali keuangan sensitif, paket, staf, sistem', 'platform', $p(
                 'dashboard.business', 'dashboard.ops', 'tenants.view', 'tenants.manage', 'tenants.suspend',
-                'users.view', 'users.manage', 'impersonate', 'cards.view', 'cards.manage',
+                'users.view', 'users.manage', 'tickets.manage', 'impersonate', 'cards.view', 'cards.manage',
                 'orders.view', 'orders.review', 'orders.manage', 'production.manage',
                 'catalog.manage', 'vouchers.manage', 'templates.manage', 'comms.manage', 'moderation.manage',
                 'audit.view', 'reports.export',
@@ -124,7 +125,7 @@ final class Catalog
             )),
             'support' => self::role('Support', 'Bantu pengguna, kartu, dan pesanan. Mengajukan refund (tidak memutuskan)', 'platform', $p(
                 'dashboard.ops', 'tenants.view', 'users.view', 'impersonate', 'cards.view', 'cards.manage',
-                'orders.view', 'moderation.manage', 'finance.refund',
+                'orders.view', 'tickets.manage', 'moderation.manage', 'finance.refund',
             )),
             'production' => self::role('Produksi', 'Batch, cetak, encode, QC, pengiriman', 'platform', $p(
                 'dashboard.ops', 'cards.view', 'cards.manage', 'orders.view', 'production.manage', 'production.keys',

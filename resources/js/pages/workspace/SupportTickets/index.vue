@@ -1,186 +1,60 @@
 <script setup>
-import { ref } from 'vue'
-import { AlertCircle, MessageSquare, Plus } from 'lucide-vue-next'
+// Daftar tiket bantuan milik pengguna: filter status, tiap tiket satu kartu yang membuka percakapannya.
+import { LifeBuoy, MessageCircle, Plus } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
-import AppInput from '@/components/ui/AppInput/index.vue'
-import AppTextarea from '@/components/ui/AppTextarea/index.vue'
-import AppSelect from '@/components/ui/AppSelect/index.vue'
-import DataTable from '@/components/ui/DataTable/index.vue'
+import AppEmpty from '@/components/ui/AppEmpty/index.vue'
+import AppSegmented from '@/components/ui/AppSegmented/index.vue'
+import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
+import Pagination from '@/components/common/Pagination/index.vue'
 import { ticketsApi } from '@/api/workspace'
 import { usePagedList } from '@/composables/usePagedList'
-import { dateTime } from '@/lib/format'
+import { relative } from '@/lib/format'
+import { PRIORITY, STATUS, STATUS_FILTERS } from '@/lib/tickets'
 
-const view = ref('list')
-const selectedTicket = ref(null)
-const formData = ref({ subject: '', description: '', priority: 'medium' })
-const replyText = ref('')
-const loading = ref(false)
-const error = ref(null)
-
-const COLUMNS = [
-  { key: 'subject', label: 'Topik', sortable: true },
-  { key: 'status', label: 'Status' },
-  { key: 'priority', label: 'Prioritas' },
-  { key: 'created_at', label: 'Dibuat', sortable: true },
-]
-
-const STATUS_BADGE = {
-  open: { tone: 'warn' },
-  in_progress: { tone: 'info' },
-  closed: { tone: 'pass' },
-}
-
-const PRIORITY_BADGE = {
-  low: { tone: 'muted' },
-  medium: { tone: 'warn' },
-  high: { tone: 'error' },
-}
-
-const PRIORITY_OPTIONS = [
-  { value: 'low', label: 'Rendah' },
-  { value: 'medium', label: 'Sedang' },
-  { value: 'high', label: 'Tinggi' },
-]
-
-const list = usePagedList(ticketsApi.list, { status: '' }, { sort: '-created_at', perPage: 10 })
-
-async function createTicket() {
-  loading.value = true
-  error.value = null
-  try {
-    await ticketsApi.create({
-      subject: formData.value.subject,
-      description: formData.value.description,
-      priority: formData.value.priority,
-    })
-    formData.value = { subject: '', description: '', priority: 'medium' }
-    view.value = 'list'
-    list.refresh()
-  } catch (e) {
-    error.value = e.message || 'Gagal membuat tiket'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function viewTicket(ticket) {
-  selectedTicket.value = (await ticketsApi.get(ticket.id)).data
-  view.value = 'detail'
-}
-
-async function sendReply() {
-  if (!replyText.value.trim()) return
-  loading.value = true
-  try {
-    await ticketsApi.addMessage(selectedTicket.value.id, {
-      body: replyText.value,
-    })
-    selectedTicket.value = (await ticketsApi.get(selectedTicket.value.id)).data
-    replyText.value = ''
-  } catch (e) {
-    error.value = e.message
-  } finally {
-    loading.value = false
-  }
-}
+const list = usePagedList(ticketsApi.list, { status: '' }, { sort: '-updated_at', perPage: 10 })
 </script>
 
 <template>
-  <PageHeader eyebrow="Layanan" title="Tiket Dukungan">
-    <AppButton v-if="view === 'list'" @click="view = 'create'" :icon="Plus">Tiket Baru</AppButton>
-    <AppButton v-else @click="view = 'list'" variant="outlined">Kembali</AppButton>
+  <PageHeader eyebrow="Bantuan" title="Tiket bantuan">
+    <AppButton to="/tickets/new"><Plus class="size-5" aria-hidden="true" /> Tiket baru</AppButton>
   </PageHeader>
 
-  <!-- Create Ticket Form -->
-  <div v-if="view === 'create'" class="max-w-2xl mx-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-700 p-6">
-      <h2 class="text-lg font-semibold mb-4">Buat Tiket Baru</h2>
-      <form @submit.prevent="createTicket" class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium mb-2">Topik</label>
-          <AppInput v-model="formData.subject" type="text" placeholder="Apa yang bisa kami bantu?" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium mb-2">Deskripsi</label>
-          <AppTextarea v-model="formData.description" placeholder="Jelaskan masalah Anda..." />
-        </div>
-        <div>
-          <label class="block text-sm font-medium mb-2">Prioritas</label>
-          <AppSelect v-model="formData.priority" :options="PRIORITY_OPTIONS" placeholder="Pilih prioritas" />
-        </div>
-        <div v-if="error" class="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-400 flex items-center gap-2">
-          <AlertCircle class="size-4" /> {{ error }}
-        </div>
-        <div class="flex gap-3 pt-4">
-          <AppButton type="submit" :loading="loading">Kirim Tiket</AppButton>
-          <AppButton @click="view = 'list'" variant="outlined">Batal</AppButton>
-        </div>
-      </form>
-    </div>
+  <p class="max-w-prose text-muted">Kendala dengan kartu, pesanan, atau akun? Kirim tiket — tim kami membalas di halaman ini dan lewat email.</p>
+
+  <AppSegmented v-model="list.filters.status" :options="STATUS_FILTERS" label="Filter status tiket" />
+
+  <div v-if="list.rows.value === null" class="grid gap-3"><AppSkeleton v-for="n in 3" :key="n" class="!h-24" /></div>
+
+  <div v-else-if="!list.rows.value.length" class="rounded-md border border-line bg-surface">
+    <AppEmpty :text="list.filters.status ? 'Tidak ada tiket dengan status ini.' : 'Belum ada tiket. Ceritakan kendala Anda dan kami bantu secepatnya.'">
+      <AppButton v-if="!list.filters.status" to="/tickets/new"><LifeBuoy class="size-5" aria-hidden="true" /> Buat tiket pertama</AppButton>
+    </AppEmpty>
   </div>
 
-  <!-- Ticket Detail -->
-  <div v-else-if="view === 'detail' && selectedTicket" class="max-w-4xl mx-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-700 p-6 mb-6">
-      <div class="flex items-start justify-between mb-6">
-        <div>
-          <h2 class="text-xl font-semibold mb-2">{{ selectedTicket.subject }}</h2>
-          <div class="flex gap-3 items-center">
-            <AppBadge :tone="STATUS_BADGE[selectedTicket.status]?.tone">{{ selectedTicket.status }}</AppBadge>
-            <AppBadge :tone="PRIORITY_BADGE[selectedTicket.priority]?.tone">{{ selectedTicket.priority }}</AppBadge>
-            <span class="text-sm text-muted">{{ dateTime(selectedTicket.created_at) }}</span>
+  <ul v-else class="grid gap-3">
+    <li v-for="t in list.rows.value" :key="t.id">
+      <RouterLink
+        :to="`/tickets/${t.id}`"
+        class="grid gap-2 rounded-md border border-line bg-surface p-4 text-fg no-underline hover:border-line-strong hover:bg-surface-2 sm:p-5"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 class="min-w-0 break-words text-base font-semibold">{{ t.subject }}</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <AppBadge v-if="t.priority === 'high' && t.status !== 'closed'" :tone="PRIORITY.high.tone">{{ PRIORITY.high.label }}</AppBadge>
+            <AppBadge :tone="STATUS[t.status]?.tone">{{ STATUS[t.status]?.label }}</AppBadge>
           </div>
         </div>
-      </div>
-      <p class="text-gray-700 dark:text-gray-300 mb-6">{{ selectedTicket.description }}</p>
-
-      <!-- Messages Thread -->
-      <div class="space-y-4 mb-6 max-h-96 overflow-y-auto">
-        <div v-for="message in selectedTicket.messages" :key="message.id" class="flex gap-3">
-          <div class="flex-shrink-0 w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-xs font-semibold text-blue-700 dark:text-blue-400">
-            {{ message.user.name.charAt(0) }}
-          </div>
-          <div class="flex-1 bg-gray-50 dark:bg-slate-800 rounded-lg p-3">
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-medium text-sm">{{ message.user.name }}</span>
-              <span class="text-xs text-muted">{{ dateTime(message.created_at) }}</span>
-            </div>
-            <p class="text-sm text-gray-700 dark:text-gray-300">{{ message.body }}</p>
-          </div>
+        <p class="line-clamp-2 text-sm text-muted">{{ t.preview }}</p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+          <span>Diperbarui {{ relative(t.updated_at) }}</span>
+          <span class="inline-flex items-center gap-1"><MessageCircle class="size-3.5" aria-hidden="true" /> {{ t.messages_count }} balasan</span>
+          <span v-if="t.staff_replied && t.status !== 'closed'" class="font-medium text-accent-text">Tim kami sudah membalas</span>
         </div>
-      </div>
+      </RouterLink>
+    </li>
+  </ul>
 
-      <!-- Reply Form -->
-      <div class="pt-4 border-t border-gray-200 dark:border-slate-700">
-        <form @submit.prevent="sendReply" class="flex gap-2">
-          <AppTextarea v-model="replyText" placeholder="Ketik balasan Anda..." class="flex-1 text-sm" />
-          <div class="flex flex-col gap-2">
-            <AppButton type="submit" :disabled="loading || !replyText.trim()" :icon="MessageSquare" :loading="loading" />
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Ticket List -->
-  <div v-else>
-    <DataTable
-      :columns="COLUMNS"
-      :rows="list.rows.value"
-      :meta="list.meta.value"
-      :sort="list.sort.value"
-      :loading="list.loading.value"
-      empty-text="Belum ada tiket. Hubungi kami dengan membuat tiket baru."
-      @sort="list.toggleSort"
-      @page="list.goto"
-      @per-page="list.setPerPage"
-      @row-click="viewTicket"
-    >
-      <template #cell-status="{ row }"><AppBadge :tone="STATUS_BADGE[row.status]?.tone">{{ row.status }}</AppBadge></template>
-      <template #cell-priority="{ row }"><AppBadge :tone="PRIORITY_BADGE[row.priority]?.tone">{{ row.priority }}</AppBadge></template>
-      <template #cell-created_at="{ row }"><span class="whitespace-nowrap">{{ dateTime(row.created_at) }}</span></template>
-    </DataTable>
-  </div>
+  <Pagination :meta="list.meta.value" @page="list.goto" />
 </template>
