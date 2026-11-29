@@ -121,7 +121,7 @@ const PRODUCTS = computed(() => [
     key: 'bio', icon: QrCode, name: 'Bio link & QR',
     what: 'Halaman tautan berisi kontak, tombol, video, dan formulir. Terbuka saat kartu di-tap atau QR dipindai.',
     who: 'Pemilik usaha, kreator, dan profesional yang butuh beberapa tautan.',
-    fact: `${digital.value.bio_pages} bio link di kartu digital; sampai ${show.value.physical_bio_pages ?? 3} per kartu fisik`,
+    fact: `1 bio link per kartu (unlimited blok); Pro+ dapat domain sendiri (kartu.domain.com)`,
   },
   {
     key: 'lead', icon: Users, name: 'Lead & follow-up',
@@ -143,7 +143,7 @@ const PRODUCTS = computed(() => [
   },
 ])
 const AFTER = [
-  { icon: ChartColumn, title: 'Analitik tap yang jujur', text: 'Kota, NFC atau QR, perangkat, dan tautan yang diklik. Kunjungan berulang & bot tidak menggelembungkan angka.' },
+  { icon: ChartColumn, title: 'Analitik tap yang jujur', text: 'Gratis: kota & perangkat (30 hari); Pro+: klik per blok, sumber kunjungan (NFC/QR/UTM), riwayat panjang. Kunjungan berulang & bot tidak dihitung.' },
   { icon: Bell, title: 'Tahu saat profil dibuka', text: 'Notifikasi seketika — tap beruntun dari satu kartu digabung, jadi Anda tidak dibanjiri.' },
   { icon: CalendarCheck, title: 'Mode Event & check-in', text: 'Tandai koneksi per pameran; panitia check-in peserta dengan tap kartu atau scan QR.' },
   { icon: QrCode, title: 'QR aman sekali pakai', text: 'QR dinamis yang kedaluwarsa — tangkapan layar QR Anda tidak bisa dipakai ulang.' },
@@ -276,7 +276,7 @@ const RELIABLE = [
               <ul class="grid gap-2 text-sm">
                 <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> QR di layar ponsel & tautan pendek @nama</li>
                 <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> Tap tanpa batas</li>
-                <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> {{ digital.bio_pages }} bio link — blok & tema lengkap mulai paket Basic</li>
+                <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> 1 bio link dengan unlimited blok — tema & styling lengkap mulai paket Basic</li>
               </ul>
             </article>
             <article v-reveal class="st-1 lift-card grid content-start gap-4 rounded-lg border border-accent bg-bg p-6">
@@ -319,7 +319,7 @@ const RELIABLE = [
           <SectionHeading
             eyebrow="Bio link per kartu"
             title="Halaman yang terbuka saat kartu di-tap — sepenuhnya milik Anda"
-            text="Simpan ke Kontak HP, kontak & tautan, tombol, teks, video, dan formulir. Atur tema dan warna, lihat hasilnya langsung."
+            text="Blok unlimited: kontak & tautan, tombol, teks, video, formulir. Tema & warna custom. Pro+: domain sendiri (kartu.domain.com) dan autoreply form."
           />
           <BioShowcase v-if="full" :catalog="show.bio" :sample="show.sample" />
           <AppSkeleton v-else class="!h-[640px]" />
@@ -429,6 +429,19 @@ const RELIABLE = [
           v-if="show.plans" :plans="show.plans" :comparison="show.comparison ?? []" :company-plans="companyPlans" :physical-bio-pages="show.physical_bio_pages"
           :template-count="show.template_count" :sales-whatsapp="config.salesWhatsapp"
         />
+        <div class="grid gap-4 rounded-lg border border-accent/20 bg-accent/5 p-6">
+          <div class="grid gap-2">
+            <h3 class="font-display text-lg font-bold flex items-center gap-2">Pro+ — keunggulan untuk tim sales</h3>
+            <p class="text-sm text-muted">Paket Pro+ menambahkan lima fitur untuk bio link yang lebih powerful:</p>
+          </div>
+          <ul class="grid gap-2 text-sm sm:grid-cols-2">
+            <li class="flex gap-2"><Check class="size-5 flex-none text-accent-text" aria-hidden="true" /><span><strong>Domain sendiri:</strong> kartu.domain.com di halaman bio</span></li>
+            <li class="flex gap-2"><Check class="size-5 flex-none text-accent-text" aria-hidden="true" /><span><strong>Analitik lanjutan:</strong> klik per blok, sumber kunjungan, kota & perangkat</span></li>
+            <li class="flex gap-2"><Check class="size-5 flex-none text-accent-text" aria-hidden="true" /><span><strong>Pixel & SEO:</strong> Meta Pixel, GA4, judul & gambar share</span></li>
+            <li class="flex gap-2"><Check class="size-5 flex-none text-accent-text" aria-hidden="true" /><span><strong>Balasan otomatis:</strong> email reply formulir per pengunjung</span></li>
+            <li class="flex gap-2"><Check class="size-5 flex-none text-accent-text" aria-hidden="true" /><span><strong>Jadwal blok:</strong> tampilkan blok hanya di jam/hari tertentu</span></li>
+          </ul>
+        </div>
         <div class="flex flex-wrap items-center gap-4 rounded-md border border-line bg-surface px-5 py-4">
           <Webhook class="size-6 flex-none text-accent-text" aria-hidden="true" />
           <div class="grid min-w-0 flex-1 gap-0.5">
