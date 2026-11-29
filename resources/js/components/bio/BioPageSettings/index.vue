@@ -10,6 +10,7 @@ import AppSelect from '@/components/ui/AppSelect/index.vue'
 import AppTextarea from '@/components/ui/AppTextarea/index.vue'
 import AppToggle from '@/components/ui/AppToggle/index.vue'
 import ContactFieldsEditor from '@/components/profile/ContactFieldsEditor/index.vue'
+import PlanLock from '@/components/billing/PlanLock/index.vue'
 import { themeStyle } from '@/lib/bioTheme'
 import { initials } from '@/lib/format'
 
@@ -36,6 +37,9 @@ const LAYOUT = [
 ]
 const FONTS = [{ value: 'Syne', label: 'Syne' }, { value: 'IBM Plex Sans', label: 'Plex Sans' }, { value: 'IBM Plex Mono', label: 'Plex Mono' }]
 const custom = () => props.plan?.theme_custom !== false
+// Gratis: hanya tema bawaan (Onyx) + tema yang sudah tersimpan; pilihan tema mulai Basic
+const presetLocked = (key) => props.plan?.theme_presets === false && key !== 'onyx' && key !== savedPreset
+const savedPreset = props.page.theme?.preset
 const presetOf = (key) => props.catalog.presets.find((p) => p.key === key)
 </script>
 
@@ -49,27 +53,29 @@ const presetOf = (key) => props.catalog.presets.find((p) => p.key === key)
       </AppField>
       <div class="grid gap-2">
         <span class="label">Tema</span>
+        <PlanLock v-if="plan?.theme_presets === false" inline text="Pilihan tema" :unlock="plan.unlock?.theme_presets" />
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-3 2xl:grid-cols-4">
           <button
             v-for="p in catalog.presets"
             :key="p.key"
             type="button"
+            :disabled="presetLocked(p.key)"
             :aria-pressed="page.theme.preset === p.key"
-            class="grid cursor-pointer gap-2 rounded-md border border-line p-1.5 text-left text-sm aria-pressed:border-accent aria-pressed:outline-2 aria-pressed:outline-accent"
+            class="grid cursor-pointer gap-2 rounded-md border border-line p-1.5 text-left text-sm aria-pressed:border-accent aria-pressed:outline-2 aria-pressed:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
             @click="Object.assign(page.theme, { preset: p.key, accent: null })"
           >
             <span :data-theme="p.mode" :style="themeStyle(p)" class="grid h-14 content-between rounded-sm bg-bg p-2 text-fg">
               <span class="font-display text-base leading-none font-bold">Aa</span>
               <span class="flex gap-1"><span class="h-2 w-8 rounded-full bg-accent"></span><span class="h-2 w-4 rounded-full bg-line-strong"></span></span>
             </span>
-            <span class="px-1 font-medium">{{ p.name }}</span>
+            <span class="flex items-center gap-1 px-1 font-medium">{{ p.name }}<Lock v-if="presetLocked(p.key)" class="size-3.5 text-muted" aria-hidden="true" /></span>
           </button>
         </div>
       </div>
 
       <div class="grid gap-2">
         <span class="label flex items-center gap-1.5">Warna aksen <Lock v-if="!custom()" class="size-3.5" aria-hidden="true" /></span>
-        <p v-if="!custom()" class="text-sm text-muted">Warna & font bebas tersedia di paket {{ plan.upgrade }}. Preset tema tetap bisa dipilih.</p>
+        <PlanLock v-if="!custom()" inline text="Warna & font bebas" :unlock="plan.unlock?.theme_custom ?? { name: plan.upgrade }" />
         <div class="flex flex-wrap gap-2">
           <button type="button" :disabled="!custom()" :aria-pressed="!page.theme.accent" class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-line px-3 text-sm aria-pressed:border-accent aria-pressed:text-accent-text disabled:cursor-not-allowed disabled:opacity-50" @click="page.theme.accent = null">
             <RotateCcw class="size-4" /> Bawaan
@@ -101,7 +107,7 @@ const presetOf = (key) => props.catalog.presets.find((p) => p.key === key)
         <div class="grid gap-2">
           <span class="label flex items-center gap-1.5">Font nama <Lock v-if="!custom()" class="size-3.5" aria-hidden="true" /></span>
           <AppSegmented v-if="custom()" v-model="page.theme.font" label="Font nama" :options="FONTS" class="flex-wrap" />
-          <p v-else class="text-sm text-muted">{{ page.theme.font }} · font lain tersedia di paket {{ plan.upgrade }}.</p>
+          <PlanLock v-else inline :text="`${page.theme.font} · font lain`" :unlock="plan.unlock?.theme_custom ?? { name: plan.upgrade }" />
           <p v-if="errors['theme.font']" class="text-sm text-danger" role="alert">{{ errors['theme.font'][0] }}</p>
         </div>
       </div>

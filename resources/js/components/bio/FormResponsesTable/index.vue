@@ -59,7 +59,7 @@ async function exportCsv() {
       <div class="flex flex-wrap gap-2 sm:col-span-2">
         <AppButton type="submit" variant="secondary"><Search class="size-5" /> Cari</AppButton>
         <AppButton v-if="form.can_export" variant="secondary" @click="exportCsv"><Download class="size-5" /> Unduh CSV</AppButton>
-        <span v-else class="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted"><Lock class="size-4" /> Ekspor CSV tersedia di paket {{ upgrade }}</span>
+        <span v-else class="inline-flex min-h-11 items-center"><PlanLock inline text="Unduh CSV" :unlock="form.unlock ?? { name: upgrade }" /></span>
       </div>
     </form>
 

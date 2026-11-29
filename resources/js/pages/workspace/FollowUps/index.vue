@@ -12,8 +12,14 @@ import { useAction } from '@/composables/useAsync'
 import { usePagedList } from '@/composables/usePagedList'
 import { FOLLOWUP_WA_TEMPLATE, followupWhatsAppUrl } from '@/lib/followupWhatsApp'
 import { dateTime, relative } from '@/lib/format'
+import PlanLock from '@/components/billing/PlanLock/index.vue'
+import { useAuthStore } from '@/stores/auth'
 
-const list = usePagedList(remindersApi.list, { due: 'overdue', member: '' }, { perPage: 25 })
+// paket kartu digital tanpa follow-up (Gratis/Basic/Bisnis): tampilkan gembok "Buka di paket X", daftar tidak dimuat
+const auth = useAuthStore()
+const lock = computed(() => auth.workspace?.locked?.reminders ?? null)
+const noList = () => Promise.resolve({ data: [], meta: { total: 0, counts: { overdue: 0, today: 0, upcoming: 0, done: 0 } } })
+const list = usePagedList(lock.value ? noList : remindersApi.list, { due: 'overdue', member: '' }, { perPage: 25 })
 const { run } = useAction()
 const busyId = ref(null)
 const counts = computed(() => list.meta.value?.counts ?? { overdue: 0, today: 0, upcoming: 0, done: 0 })
@@ -69,6 +75,8 @@ const waUrl = (r) => followupWhatsAppUrl(r.lead?.phone, FOLLOWUP_WA_TEMPLATE)
 
 <template>
   <PageHeader eyebrow="Pengingat" title="Follow-up" />
+  <PlanLock v-if="lock" text="Follow-up & pengingat" :unlock="lock" />
+  <template v-else>
 
   <!-- ringkasan: jumlah per tab; ketuk untuk mengganti tab -->
   <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Tampilkan">
@@ -142,4 +150,5 @@ const waUrl = (r) => followupWhatsAppUrl(r.lead?.phone, FOLLOWUP_WA_TEMPLATE)
       </div>
     </template>
   </DataTable>
+  </template>
 </template>

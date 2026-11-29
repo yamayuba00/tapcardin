@@ -34,6 +34,10 @@ router.beforeEach(async (to) => {
   if (context === 'workspace' && auth.workspace?.expired && to.matched.some((r) => r.meta.auth) && !to.path.startsWith('/billing')) {
     return { path: '/billing' }
   }
+  // halaman khusus workspace perusahaan (mis. Webhook): workspace personal kembali ke beranda
+  if (context === 'workspace' && to.meta.company && auth.workspace?.type === 'personal') {
+    return { name: 'dashboard' }
+  }
   if (context === 'admin' && to.meta.perm && !auth.can(to.meta.perm)) {
     return to.name === 'dashboard' ? true : { name: 'dashboard' }
   }

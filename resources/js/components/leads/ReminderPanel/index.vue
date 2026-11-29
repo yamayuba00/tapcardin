@@ -9,8 +9,13 @@ import AppPanel from '@/components/ui/AppPanel/index.vue'
 import { leadsApi, remindersApi } from '@/api/workspace'
 import { useAction } from '@/composables/useAsync'
 import { dateTime, relative } from '@/lib/format'
+import PlanLock from '@/components/billing/PlanLock/index.vue'
+import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps({ leadId: { type: String, required: true }, reminders: { type: Array, default: () => [] }, editable: Boolean })
+// paket kartu digital tanpa follow-up: pengingat baru terkunci (yang sudah ada tetap bisa diselesaikan / dihapus)
+const auth = useAuthStore()
+const lock = computed(() => auth.workspace?.locked?.reminders ?? null)
 const emit = defineEmits(['changed'])
 const { busy, run } = useAction()
 const custom = ref('')
@@ -62,7 +67,8 @@ const snooze = (r) => act(() => remindersApi.update(r.id, { due_at: new Date(Mat
       </ul>
       <p v-else class="text-sm text-muted">Belum ada jadwal follow-up.</p>
 
-      <div v-if="editable" class="grid grid-cols-1 gap-2">
+      <PlanLock v-if="editable && lock" text="Pengingat follow-up" :unlock="lock" />
+      <div v-else-if="editable" class="grid grid-cols-1 gap-2">
         <AppInput v-model="note" maxlength="200" placeholder="Catatan pengingat (opsional), mis. kirim penawaran" aria-label="Catatan pengingat" />
         <!-- ponsel: tiga pilihan cepat sebaris, lalu tanggal sendiri selebar panel -->
         <div class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">

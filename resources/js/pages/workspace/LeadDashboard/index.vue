@@ -12,6 +12,7 @@ import { leadsApi } from '@/api/workspace'
 import { useAction } from '@/composables/useAsync'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import PlanLock from '@/components/billing/PlanLock/index.vue'
 
 const auth = useAuthStore()
 const toast = useToastStore()
@@ -24,7 +25,10 @@ const editing = ref(false)
 const loading = ref(false)
 let saved = null // salinan sebelum mode atur, untuk Batal
 
+// paket kartu digital tanpa Ringkasan lead → gembok "Buka di paket X", data tidak dimuat
+const lock = computed(() => auth.workspace?.locked?.lead_summary ?? null)
 async function load(d) {
+  if (lock.value) return
   loading.value = true
   try {
     const res = (await leadsApi.dashboard(d)).data
@@ -90,7 +94,7 @@ function setDays(d) {
 <template>
   <PageHeader :eyebrow="auth.contactLabel" :title="`Ringkasan ${auth.contactLabel.toLowerCase()}`" back="/connections" :back-label="auth.contactLabel">
     <template v-if="!editing">
-      <AppButton variant="secondary" :disabled="!data" @click="startEdit"><LayoutGrid class="size-5" /> Atur dashboard</AppButton>
+      <AppButton v-if="!lock" variant="secondary" :disabled="!data" @click="startEdit"><LayoutGrid class="size-5" /> Atur dashboard</AppButton>
     </template>
     <template v-else>
       <AppButton variant="ghost" @click="reset"><RotateCcw class="size-5" /> Bawaan</AppButton>
@@ -99,6 +103,7 @@ function setDays(d) {
     </template>
   </PageHeader>
 
+  <PlanLock v-if="lock" :text="`Ringkasan ${auth.contactLabel.toLowerCase()}`" :unlock="lock" />
   <!-- filter periode: satu baris di atas semua grafik -->
   <div class="flex flex-wrap items-center gap-3">
     <AppSegmented :model-value="days" label="Periode" :options="[{ value: 7, label: '7 hari' }, { value: 30, label: '30 hari' }, { value: 90, label: '90 hari' }]" @update:model-value="setDays" />
