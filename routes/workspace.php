@@ -33,6 +33,8 @@ use App\Http\Controllers\Workspace\ReceiptController;
 use App\Http\Controllers\Workspace\ReminderController;
 use App\Http\Controllers\Workspace\ScanController;
 use App\Http\Controllers\Workspace\StreamController;
+use App\Http\Controllers\Workspace\TicketController;
+use App\Http\Controllers\Workspace\AdminTicketController;
 use App\Http\Controllers\Workspace\WebhookController;
 use App\Http\Controllers\Workspace\WorkspaceBrandController;
 use Illuminate\Support\Facades\Route;
@@ -253,4 +255,18 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
     Route::post('/notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
     Route::get('/stream', StreamController::class)->name('stream');
+
+    // Ticketing system
+    Route::controller(TicketController::class)->prefix('tickets')->name('tickets.')->group(function () {
+        Route::post('/', 'create')->name('create');
+        Route::get('/', 'list')->name('list');
+        Route::get('/{ticket}', 'show')->name('show');
+        Route::post('/{ticket}/messages', 'addMessage')->name('messages.create');
+        Route::patch('/{ticket}', 'update')->name('update');
+    });
+
+    Route::controller(AdminTicketController::class)->prefix('admin/tickets')->name('admin.tickets.')->group(function () {
+        Route::get('/', 'list')->name('list');
+        Route::get('/dashboard', 'dashboard')->name('dashboard');
+    });
 });
