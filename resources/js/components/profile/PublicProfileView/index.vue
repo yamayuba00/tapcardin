@@ -3,8 +3,10 @@
 // teks, video, pemisah, kontak & tautan; urutan bebas) → Tukar Kontak.
 // Tema (preset, aksen, tata letak header, bentuk foto, sudut, gaya tombol & tautan, font) dari App\Support\Bio\BioTheme;
 // warna masuk sebagai variabel CSS semantik di subtree ini, jadi tetap memakai token DBD (tanpa hex).
-import { computed, onMounted, ref, watch } from 'vue'
-import { Mail, MessageCircle, Phone, UserPlus, Users } from 'lucide-vue-next'
+import { computed, h, onMounted, ref, watch } from 'vue'
+import { EyeOff, Mail, MessageCircle, Phone, Plus, UserPlus, Users } from 'lucide-vue-next'
+import BlockIcon from '@/components/bio/BlockIcon/index.vue'
+import { BLOCK_META } from '@/lib/bioBlocks'
 import BioBlock from '@/components/profile/BioBlock/index.vue'
 import ContactLink from '@/components/profile/ContactLink/index.vue'
 import ExchangeSheet from '@/components/profile/ExchangeSheet/index.vue'
@@ -13,7 +15,70 @@ import { config } from '@/config'
 import { AVATAR_CLASS, BIO_DEFAULTS, CORNER_CLASS, FONT_CLASS, themeStyle } from '@/lib/bioTheme'
 import { initials } from '@/lib/format'
 
-const props = defineProps({ profile: { type: Object, required: true }, preview: Boolean })
+// `editable` (builder bio): klik blok = pilih, tombol "+" di antara blok, seret untuk mengurutkan / menaruh blok dari pustaka.
+// Blok di `profile.blocks` boleh berisi { placeholder: true } (belum lengkap) dan { hidden: true } (disembunyikan).
+const props = defineProps({
+  profile: { type: Object, required: true },
+  preview: Boolean,
+  editable: Boolean,
+  selected: { type: String, default: null },
+})
+const emit = defineEmits(['select', 'insert', 'move', 'drop-type'])
+
+// ── mode builder ──
+const BLOCK_MIME = 'application/x-tapcard-block'
+const dragFrom = ref(null)
+const dropAt = ref(null) // indeks sisip saat menyeret
+function onDragOver(e, i) {
+  const fromLibrary = [...(e.dataTransfer?.types ?? [])].includes(BLOCK_MIME)
+  if (dragFrom.value === null && !fromLibrary) return
+  e.preventDefault()
+  const r = e.currentTarget.getBoundingClientRect()
+  dropAt.value = e.clientY < r.top + r.height / 2 ? i : i + 1
+}
+function onDrop(e) {
+  e.preventDefault()
+  const at = dropAt.value ?? blocks.value.length
+  const type = e.dataTransfer?.getData(BLOCK_MIME)
+  if (type) emit('drop-type', { type, index: at })
+  else if (dragFrom.value !== null) {
+    const to = at > dragFrom.value ? at - 1 : at
+    if (to !== dragFrom.value) emit('move', { from: dragFrom.value, to })
+  }
+  dragFrom.value = null
+  dropAt.value = null
+}
+const onDragEnd = () => { dragFrom.value = null; dropAt.value = null }
+/** Pembungkus blok: di builder menjadi area klik/seret; di halaman publik tidak menambah elemen. */
+const Wrap = (p, { slots }) => (p.on ? h('div', p.attrs, slots.default?.()) : slots.default?.())
+Wrap.props = ['on', 'attrs']
+const wrapAttrs = (b, i) => ({
+  class: ['relative -mx-2 cursor-pointer rounded-md px-2 py-1 outline-offset-2',
+    props.selected === b.id ? 'outline-2 outline-accent' : 'outline-1 outline-transparent hover:outline-line-strong',
+    b.hidden ? 'opacity-45' : '',
+    dropAt.value === i ? 'before:absolute before:inset-x-0 before:-top-3.5 before:h-1 before:rounded-full before:bg-accent' : '',
+    dropAt.value === i + 1 && i === blocks.value.length - 1 ? 'after:absolute after:inset-x-0 after:-bottom-3.5 after:h-1 after:rounded-full after:bg-accent' : ''],
+  draggable: 'true',
+  'data-block': b.id,
+  role: 'button',
+  tabindex: '0',
+  'aria-pressed': props.selected === b.id ? 'true' : 'false',
+  'aria-label': `Pilih blok ${BLOCK_META[b.type]?.label ?? b.type}${b.hidden ? ' (disembunyikan)' : ''}`,
+  // klik di dalam blok (tombol, tautan, formulir) = memilih blok, bukan menjalankannya
+  onClickCapture: (e) => { if (!e.target.closest('[data-insert]')) { e.preventDefault(); e.stopPropagation(); emit('select', b.id) } },
+  onKeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); emit('select', b.id) } },
+  onDragstart: (e) => { dragFrom.value = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)) },
+  onDragover: (e) => onDragOver(e, i),
+  onDrop,
+  onDragend: onDragEnd,
+})
+const insertCls = 'absolute left-1/2 z-10 grid size-7 -translate-x-1/2 cursor-pointer place-items-center rounded-full border border-line-strong bg-surface text-fg hover:border-accent hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent'
+const identity = computed(() => (props.editable ? {
+  class: ['cursor-pointer outline-offset-[-2px]', props.selected === '__identity' ? 'outline-2 outline-accent' : 'hover:outline-1 hover:outline-line-strong'],
+  role: 'button', tabindex: '0', 'aria-label': 'Ubah identitas & tampilan',
+  onClick: () => emit('select', '__identity'),
+  onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); emit('select', '__identity') } },
+} : {}))
 const exchanging = ref(false)
 
 const t = computed(() => ({ ...BIO_DEFAULTS, ...props.profile.theme }))
@@ -52,7 +117,7 @@ const nameCls = computed(() => [
   <div ref="root" class="min-h-full bg-bg text-fg" :data-theme="t.mode">
     <main class="mx-auto flex min-h-full w-full max-w-[480px] flex-col">
       <!-- Header: cover = pita aksen + foto menumpang; left = foto di kiri; center = klasik -->
-      <header v-if="t.header === 'cover'" class="relative grid justify-items-center text-center">
+      <header v-if="t.header === 'cover'" class="relative grid justify-items-center text-center" v-bind="identity">
         <div class="h-32 w-full bg-accent" aria-hidden="true"></div>
         <img v-if="profile.brand?.logo_url" :src="profile.brand.logo_url" :alt="profile.brand.name" class="absolute top-4 left-4 h-8 w-auto" />
         <img v-if="profile.avatar_url" :src="profile.avatar_url" alt="" :class="['-mt-12 border-4 border-bg object-cover', avatarCls]" />
@@ -67,6 +132,7 @@ const nameCls = computed(() => [
 
       <header
         v-else
+        v-bind="identity"
         :class="['relative overflow-hidden px-6 pt-12 pb-6', t.header === 'left' ? 'flex items-center gap-4 text-left' : 'grid min-h-[220px] justify-items-center gap-2 text-center']"
       >
         <svg v-if="t.decoration === 'rings'" class="pointer-events-none absolute -top-16 -right-16 size-60 text-accent" viewBox="0 0 240 240" fill="none" stroke="currentColor" aria-hidden="true">
@@ -104,8 +170,16 @@ const nameCls = computed(() => [
         <p v-if="profile.bio" :class="['whitespace-pre-line', t.header === 'center' || t.header === 'cover' ? 'text-center' : '']">{{ profile.bio }}</p>
 
         <!-- Blok bio (urutan bebas); profil tanpa halaman bio = hanya daftar kontak seperti sebelumnya -->
-        <template v-for="b in blocks" :key="b.id">
-          <ul v-if="b.type === 'contacts' && profile.links.length" :class="t.links === 'list' ? 'border-t border-line' : t.links === 'buttons' ? 'grid gap-3' : 'grid grid-cols-2 gap-3'">
+        <template v-for="(b, i) in blocks" :key="b.id">
+          <Wrap :on="editable" :attrs="editable ? wrapAttrs(b, i) : null">
+          <button v-if="editable" type="button" data-insert :class="[insertCls, '-top-4']" :aria-label="`Sisipkan blok sebelum blok ${i + 1}`" @click.stop="emit('insert', i)"><Plus class="size-4" /></button>
+          <div v-if="b.placeholder" class="flex min-h-14 items-center gap-3 rounded-md border border-dashed border-line-strong px-4 py-3 text-sm text-muted">
+            <BlockIcon :type="b.type" class="size-5 flex-none" /> <span>{{ BLOCK_META[b.type]?.label }} · lengkapi isinya di panel pengaturan</span>
+          </div>
+          <div v-else-if="b.type === 'contacts' && !profile.links.length && editable" class="flex min-h-14 items-center gap-3 rounded-md border border-dashed border-line-strong px-4 py-3 text-sm text-muted">
+            <BlockIcon type="contacts" class="size-5 flex-none" /> <span>Kontak & tautan · isi di pengaturan halaman</span>
+          </div>
+          <ul v-else-if="b.type === 'contacts' && profile.links.length" :class="t.links === 'list' ? 'border-t border-line' : t.links === 'buttons' ? 'grid gap-3' : 'grid grid-cols-2 gap-3'">
             <li v-for="(l, i) in profile.links" :key="l.id || i" :class="t.links === 'grid' && profile.links.length % 2 && i === profile.links.length - 1 ? 'col-span-2' : ''">
               <ContactLink :link="l" :variant="t.links" :corner="corner" :preview="preview" @image="(x) => (qris = x)" />
             </li>
@@ -114,7 +188,14 @@ const nameCls = computed(() => [
             <UserPlus class="size-5 flex-none" /> <span class="[overflow-wrap:anywhere]">{{ b.label }}</span>
           </SaveContactButton>
           <BioBlock v-else-if="b.type !== 'contacts'" :block="b" :theme="t" :corner="corner" :preview="preview" :owner="profile.display_name" />
+          <span v-if="editable && b.hidden" class="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-surface-2 text-muted" title="Disembunyikan"><EyeOff class="size-4" /></span>
+          <button v-if="editable && i === blocks.length - 1" type="button" data-insert :class="[insertCls, '-bottom-4']" aria-label="Tambah blok di akhir" @click.stop="emit('insert', i + 1)"><Plus class="size-4" /></button>
+          </Wrap>
         </template>
+        <button v-if="editable && !blocks.length" type="button" class="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-sm text-muted hover:bg-surface-2"
+          @click="emit('insert', 0)" @dragover.prevent="dropAt = 0" @drop="onDrop">
+          <Plus class="size-5" /> Tambah blok pertama
+        </button>
 
         <button class="cursor-pointer" v-if="profile.exchange" type="button" :class="secondaryBtn" @click="exchanging = true"><Users class="size-5" /> Tukar Kontak</button>
       </div>

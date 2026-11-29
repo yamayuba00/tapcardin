@@ -67,6 +67,22 @@ antrean `mail` (laju `BLAST_PER_MINUTE`), tautan & one-click berhenti berlanggan
 `BLAST_DISK_DRIVER=s3` → folder `blast/` di bucket `AWS_BUCKET` (URL dari `AWS_URL`). **Bucket policy wajib mengizinkan
 baca publik (`s3:GetObject`) untuk `blast/*`**, kalau tidak gambar tidak tampil di email.
 
+**Builder bio link** (`/cards/{token}/bio`): desktop 3 panel — susunan blok + pustaka (klik/seret), preview ponsel yang bisa
+diklik (pilih blok, tombol "+" sisip, seret urutkan), dan pengaturan hanya untuk blok terpilih; ponsel/tablet memakai bottom
+sheet. Urungkan/ulangi per sesi (Ctrl+Z / Ctrl+Shift+Z), status "Belum disimpan", peringatan sebelum keluar, templat bagian
+(Konsultan, UMKM, Kreator, Event). Blok: judul bagian, teks, tombol, grid 2–3 kolom, pemisah, gambar, galeri (≤ 10), video,
+peta (embed Google Maps dari alamat, dibangun server), simpan kontak, kontak & tautan, ikon sosial, katalog produk ("Pesan via
+WA" dibangun server), formulir, testimoni, tanya jawab, hitung mundur. Gambar blok disimpan di disk `bio` (diencode ulang ke
+WebP ≤ 1600 px, nama acak): `BIO_DISK_DRIVER=s3` → folder `bio/` di bucket `AWS_BUCKET` (URL dari `AWS_URL`). **Bucket
+policy wajib mengizinkan baca publik (`s3:GetObject`) untuk `bio/*`**, kalau tidak gambar tidak tampil di bio link.
+Batas paket bio (kartu digital) dibaca dari satu tempat, `App\Support\Bio\BioPlan`: kunci batas paket `bio_blocks`,
+`bio_forms`, `bio_form_export`, `bio_theme_custom`, `bio_upgrade_label`.
+
+**Jawaban formulir** (`/forms/{id}/responses`, juga dari kartu & inspector formulir): kolom mengikuti pertanyaan (berkunci ID,
+pertanyaan terhapus yang punya jawaban tetap tampil), cari, filter pilihan & tanggal, urut, halaman, ekspor CSV (aman dari
+formula) — semua di server. Ringkasan dibaca dari tabel `form_response_daily` & `form_response_stats` yang diperbarui di
+transaksi yang sama dengan jawaban; hitung ulang lewat `php artisan tapcard:form-stats [form]` (antrean `low`).
+
 ### Keamanan & privasi
 Pengguna masuk dengan **Google** (akun dibuat otomatis) atau **kartu NFC + kode akun** 6 angka — bukti kartu dari Web NFC
 (UID chip, Chrome Android) atau kunci chip di URL NFC (tap di HP mana pun, termasuk iPhone; tidak ada di QR); kode salah 5×

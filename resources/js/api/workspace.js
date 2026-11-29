@@ -52,6 +52,20 @@ export const bioPagesApi = {
   save: (profileId, pageId, body) => http.put(`/api/profiles/${profileId}/pages/${pageId}`, body),
   activate: (profileId, pageId) => http.post(`/api/profiles/${profileId}/pages/${pageId}/activate`),
   remove: (profileId, pageId) => http.del(`/api/profiles/${profileId}/pages/${pageId}`),
+  /** Gambar blok bio (gambar, galeri, produk) → { path, url, w, h }. */
+  uploadImage: (profileId, file) => {
+    const fd = new FormData()
+    fd.append('image', file)
+    return http.post(`/api/profiles/${profileId}/bio-images`, fd)
+  },
+}
+
+/** Jawaban formulir bio link (per blok formulir). */
+export const bioFormsApi = {
+  forCard: (token) => http.get(`/api/cards/${token}/forms`),
+  get: (formId) => http.get(`/api/forms/${formId}`),
+  responses: (formId, params) => http.get(`/api/forms/${formId}/responses`, params),
+  exportUrl: (formId) => `/api/forms/${formId}/responses.csv`,
 }
 
 export const profilesApi = {
