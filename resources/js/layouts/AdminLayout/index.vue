@@ -6,7 +6,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  Activity, BadgeCheck, BadgePercent, Bell, Boxes, Building2, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, CircleUser, ClipboardList, Cpu, CreditCard, Gem, Globe, HeartPulse, House, LogOut, Mail, Megaphone, Moon, Package, PanelLeft, Search, ShieldCheck, ShoppingCart, Stamp, User, Users, Wallet,
+  Activity, BadgeCheck, BadgePercent, Bell, Boxes, Building2, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, CircleUser, ClipboardList, Cpu, CreditCard, Gem, Globe, HeartPulse, House, LogOut, Mail, Megaphone, Moon, Package, PanelLeft, Search, ShieldCheck, ShoppingCart, Stamp, Ticket, User, Users, Wallet,
 } from 'lucide-vue-next'
 import BrandLogo from '@/components/common/BrandLogo/index.vue'
 import InstallApp from '@/components/common/InstallApp/index.vue'
@@ -42,6 +42,7 @@ const groups = [
     { key: 'users', label: 'Pengguna', icon: Users, to: '/users', perm: 'users.view' },
     { key: 'cards', label: 'Kartu', icon: CreditCard, to: '/cards', perm: 'cards.view' },
     { key: 'field', label: 'Jual kartu', icon: BadgeCheck, to: '/aktivasi-kartu', perm: 'cards.manage' },
+    { key: 'tickets', label: 'Tiket Dukungan', icon: Ticket, to: '/tickets', perm: 'dashboard.ops' },
   ] },
   { label: 'Produksi', items: [
     { key: 'orders', label: 'Pesanan', icon: ShoppingCart, to: '/orders', perm: 'orders.view' },
