@@ -30,7 +30,8 @@ const lock = computed(() => (auth.workspace?.locked && 'advanced_analytics' in a
 
 const wib = (d) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 10)
 const today = wib(new Date())
-const filters = ref({ from: wib(new Date(Date.now() - 29 * 86400_000)), to: today, card: '' })
+const filters = ref({ from: wib(new Date(Date.now() - 29 * 86400_000)), to: today, card: 'all' })
+const params = () => ({ ...filters.value, card: filters.value.card === 'all' ? '' : filters.value.card })
 const data = ref(null)
 const failed = ref(null)
 const exporting = ref(false)
@@ -39,7 +40,7 @@ async function load() {
   if (lock.value) return
   failed.value = null
   try {
-    data.value = (await analyticsApi.advanced(filters.value)).data
+    data.value = (await analyticsApi.advanced(params())).data
   } catch (e) {
     failed.value = e.message
   }
@@ -47,7 +48,7 @@ async function load() {
 watch(filters, load, { deep: true, immediate: true })
 
 const bars = (obj, fmt = (k) => k) => Object.entries(obj ?? {}).map(([k, v]) => ({ label: fmt(k), value: v }))
-const cardOptions = computed(() => [{ value: '', label: 'Semua kartu' }, ...(data.value?.cards ?? []).map((c) => ({ value: c.token, label: c.label }))])
+const cardOptions = computed(() => [{ value: 'all', label: 'Semua kartu' }, ...(data.value?.cards ?? []).map((c) => ({ value: c.token, label: c.label }))])
 const utm = computed(() => [
   { title: 'utm_source', items: bars(data.value?.utm_source) },
   { title: 'utm_medium', items: bars(data.value?.utm_medium) },
@@ -58,7 +59,7 @@ const rate = computed(() => (data.value?.totals.visits ? Math.round((data.value.
 async function exportCsv() {
   exporting.value = true
   try {
-    await download(analyticsApi.advancedExportUrl(filters.value), 'analitik.csv')
+    await download(analyticsApi.advancedExportUrl(params()), 'analitik.csv')
   } catch (e) {
     toast.error(e.message)
   } finally {

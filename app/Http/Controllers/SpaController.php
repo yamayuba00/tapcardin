@@ -7,6 +7,7 @@ use App\Support\Design\Palette;
 use App\Support\HostTenant;
 use App\Support\Marketing\Landing;
 use App\Support\Marketing\LandingSsr;
+use App\Support\PublicUrl;
 use Database\Seeders\DummyAccountSeeder;
 use Illuminate\Http\Response;
 
@@ -76,6 +77,8 @@ class SpaController extends Controller
             'salesWhatsapp' => $host === $base ? (config('tapcard.sales_whatsapp') ?: null) : null,
             // workspace perusahaan: tautan 'Hubungi sales' untuk paket Custom di billing
             'salesWhatsappWorkspace' => $host === $base ? null : (config('tapcard.sales_whatsapp') ?: null),
+            // domain sendiri bio link (Pro+): SPA memakai rute publik, `/` = kartu ini
+            'bioDomain' => ($site = PublicUrl::site()) ? ['token' => $site['token']] : null,
             // subdomain / domain kustom perusahaan: nama & logo untuk halaman login bermerek
             'tenant' => ! $panel && ($t = HostTenant::resolve($host)) ? HostTenant::brand($t) : null,
             // Realtime (Reverb): alamat publik WebSocket untuk Echo; null → SSE/polling seperti sebelumnya

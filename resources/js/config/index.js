@@ -21,6 +21,8 @@ export const config = {
   devLogin: null,
   /** Data awal yang disisipkan server untuk halaman sensitif kecepatan (mis. `card` di /c/{token}). */
   initial: null,
+  /** @type {null | {token: string}} domain sendiri bio link (Pro+): `/` menampilkan kartu ini */
+  bioDomain: null,
   /** @type {null | {status: number}} galat HTTP halaman dari server → ErrorScreen */
   error: null,
   ...raw,
@@ -36,6 +38,8 @@ export function takeInitial(key) {
 /** 'public' (tap.), 'admin' (panel. — panel pemilik), 'status' (status. — halaman status), 'webhooks' (wbh. — dokumentasi developer), 'marketing' (domain utama), atau 'workspace' (app. & {slug}.) */
 export function hostContext(hostname = typeof window === 'undefined' ? config.baseDomain : window.location.hostname, base = config.baseDomain) {
   if (hostname === base) return 'marketing'
+  // domain sendiri bio link (Pro+): halaman kartu publik
+  if (config.bioDomain) return 'public'
   const sub = hostname.endsWith('.' + base) ? hostname.slice(0, -(base.length + 1)) : hostname.split('.')[0]
   if (sub === 'tap') return 'public'
   if (sub === 'status') return 'status'

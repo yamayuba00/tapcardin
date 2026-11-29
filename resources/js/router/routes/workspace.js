@@ -24,6 +24,7 @@ export default [
       { path: 'reports/cards', name: 'card-report', component: page('CardReport'), meta: { title: 'Laporan kartu', nav: 'card-report' } },
       { path: 'cards/:token', name: 'card-detail', component: page('CardDetail'), meta: { title: 'Kartu', nav: 'cards' } },
       { path: 'cards/:token/bio', name: 'card-bio', component: page('BioEditor'), meta: { title: 'Bio link', nav: 'cards' } },
+      { path: 'domain', name: 'bio-domain', component: page('BioDomain'), meta: { title: 'Domain sendiri', nav: 'cards' } },
       { path: 'forms/:form/responses', name: 'form-responses', component: page('FormResponses'), meta: { title: 'Jawaban formulir', nav: 'cards' } },
       { path: 'share', name: 'share-shortcut', component: page('ShareShortcut'), meta: { title: 'Bagikan kartu', nav: 'cards' } },
       { path: 'cards/:token/share', name: 'card-share', component: page('CardShare'), meta: { title: 'Bagikan kartu', nav: 'cards' } },

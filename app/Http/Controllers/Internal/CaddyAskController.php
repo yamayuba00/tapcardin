@@ -7,6 +7,7 @@ use App\Enums\TenantType;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
+use App\Support\Domains\BioDomains;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
@@ -60,6 +61,9 @@ class CaddyAskController extends Controller
     {
         $domain = TenantDomain::where('domain', $host)->where('status', 'active')->first();
         $tenant = $domain ? Tenant::find($domain->tenant_id) : null;
+        if ($tenant !== null && $domain->card_id !== null) {
+            return BioDomains::allowed($tenant); // domain bio link (Pro+)
+        }
 
         return $tenant !== null && ! $tenant->isSuspended() && PlanFeatures::has($tenant, 'custom_domain');
     }

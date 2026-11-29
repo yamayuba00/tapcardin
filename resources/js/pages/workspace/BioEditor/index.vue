@@ -5,7 +5,7 @@
 // penuh, pengaturan & pustaka sebagai bottom sheet. Riwayat urungkan per sesi; peringatan sebelum keluar bila belum disimpan.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CircleCheck, Copy, CopyPlus, ExternalLink, Layers, Plus, Redo2, Save, Settings2, Trash2, Undo2 } from 'lucide-vue-next'
+import { CircleCheck, Copy, CopyPlus, ExternalLink, Globe, Layers, Plus, Redo2, Save, Settings2, Trash2, Undo2 } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
@@ -29,10 +29,12 @@ import { BIO_DEFAULTS, resolveTheme, themeChoice } from '@/lib/bioTheme'
 import { previewLinks } from '@/lib/contacts'
 import { createHistory } from '@/lib/history'
 import { useToastStore } from '@/stores/toast'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
+const auth = useAuthStore()
 const token = route.params.token
 const { busy, run } = useAction()
 
@@ -420,6 +422,7 @@ const libraryTitle = computed(() => (insertAt.value !== null ? `Sisipkan di posi
       <AppBadge v-else tone="ok" dot>Tersimpan</AppBadge>
       <AppButton variant="ghost" icon :disabled="!canUndo" aria-label="Urungkan (Ctrl+Z)" title="Urungkan (Ctrl+Z)" @click="undo"><Undo2 class="size-5" /></AppButton>
       <AppButton variant="ghost" icon :disabled="!canRedo" aria-label="Ulangi (Ctrl+Shift+Z)" title="Ulangi (Ctrl+Shift+Z)" @click="redo"><Redo2 class="size-5" /></AppButton>
+      <AppButton v-if="auth.workspace?.type === 'personal'" variant="ghost" to="/domain" title="Domain sendiri (Pro+)"><Globe class="size-5" /> Domain</AppButton>
       <AppButton variant="secondary" :href="card.url" target="_blank" rel="noopener"><ExternalLink class="size-5" /> Buka</AppButton>
       <AppButton :loading="busy" @click="save">Simpan</AppButton>
     </PageHeader>

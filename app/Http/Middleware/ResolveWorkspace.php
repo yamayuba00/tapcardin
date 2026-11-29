@@ -93,7 +93,7 @@ class ResolveWorkspace
     /** Domain kustom aktif → tenant (cache 5 menit; dihapus saat domain diubah di panel). */
     private function tenantByDomain(string $host): ?Tenant
     {
-        $id = Cache::remember("tenant:domain:$host", 300, fn () => TenantDomain::where('domain', strtolower($host))->where('status', 'active')->value('tenant_id') ?? 0);
+        $id = Cache::remember("tenant:domain:$host", 300, fn () => TenantDomain::where('domain', strtolower($host))->where('status', 'active')->whereNull('card_id')->value('tenant_id') ?? 0);
         $tenant = $id ? Tenant::find($id) : null;
 
         // paket yang sudah kehilangan fitur tidak lagi membuka domain (sinkron juga lewat DomainPlanGuard)

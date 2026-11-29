@@ -8,6 +8,7 @@ use App\Jobs\VerifyDomain;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Support\Audit;
+use App\Support\Domains\BioDomains;
 use App\Support\Http\Table;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -99,7 +100,7 @@ class DomainController extends PlatformController
 
     private function forget(TenantDomain $d): void
     {
-        Cache::forget("tenant:domain:{$d->domain}");
+        BioDomains::forget($d->domain);
     }
 
     public static function present(TenantDomain $d): array

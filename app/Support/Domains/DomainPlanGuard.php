@@ -19,7 +19,8 @@ final class DomainPlanGuard
         if (PlanFeatures::has($tenant, 'custom_domain')) {
             return;
         }
-        TenantDomain::where('tenant_id', $tenant->id)->where('status', 'active')->get()->each(function (TenantDomain $d) {
+        // domain bio link (card_id terisi) tidak dinonaktifkan: BioDomains memeriksa paket saat menyajikan, konfigurasi tetap
+        TenantDomain::where('tenant_id', $tenant->id)->where('status', 'active')->whereNull('card_id')->get()->each(function (TenantDomain $d) {
             $d->update(['status' => 'disabled', 'last_error' => self::LOST_REASON]);
             Cache::forget("tenant:domain:{$d->domain}");
         });

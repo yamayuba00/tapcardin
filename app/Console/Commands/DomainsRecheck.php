@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\TenantDomain;
 use App\Support\Dns\DnsResolver;
+use App\Support\Domains\BioDomains;
 use App\Support\Notify;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -36,7 +37,7 @@ class DomainsRecheck extends Command
                 }
                 Cache::forget($key);
                 $d->update(['status' => 'pending', 'last_checked_at' => now(), 'last_error' => 'TXT verifikasi hilang']);
-                Cache::forget("tenant:domain:{$d->domain}");
+                BioDomains::forget($d->domain);
                 $n['pending']++;
                 $tenant = $d->tenant;
                 if ($tenant && $tenant->owner_user_id) {

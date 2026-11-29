@@ -28,7 +28,7 @@ final class HostTenant
             $id = Cache::remember("tenant:slug:$slug", 300, fn () => Tenant::where('slug', $slug)
                 ->where('type', '!=', TenantType::Personal->value)->value('id'));
         } else {
-            $id = Cache::remember("tenant:domain:$host", 300, fn () => TenantDomain::where('domain', $host)->where('status', 'active')->value('tenant_id') ?? 0);
+            $id = Cache::remember("tenant:domain:$host", 300, fn () => TenantDomain::where('domain', $host)->where('status', 'active')->whereNull('card_id')->value('tenant_id') ?? 0);
         }
 
         return $id ? Tenant::find($id) : null;

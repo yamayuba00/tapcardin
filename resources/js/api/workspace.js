@@ -158,6 +158,15 @@ export const scansApi = {
   inbound: () => http.get('/api/scans/inbound'),
 }
 
+/** Domain sendiri bio link (Pro+, workspace personal). */
+export const bioDomainApi = {
+  get: () => http.get('/api/bio-domain'),
+  create: (body) => http.post('/api/bio-domain', body),
+  update: (body) => http.patch('/api/bio-domain', body),
+  verify: () => http.post('/api/bio-domain/verify'),
+  remove: () => http.del('/api/bio-domain'),
+}
+
 export const analyticsApi = {
   cards: (days) => http.get('/api/analytics/cards', { days }),
   /** Analitik lanjutan (Pro+): { from, to, card } → ringkasan harian per dimensi */

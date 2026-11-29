@@ -7,6 +7,7 @@ use App\Http\Controllers\Workspace\ActivationController;
 use App\Http\Controllers\Workspace\AddonController;
 use App\Http\Controllers\Workspace\AnalyticsController;
 use App\Http\Controllers\Workspace\BillingController;
+use App\Http\Controllers\Workspace\BioDomainController;
 use App\Http\Controllers\Workspace\BioImageController;
 use App\Http\Controllers\Workspace\BioPageController;
 use App\Http\Controllers\Workspace\BrandKitController;
@@ -152,6 +153,12 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::get('/pipeline/stages', [ConnectionController::class, 'stages'])->name('stages');
 
     Route::get('/analytics/cards', [AnalyticsController::class, 'cards'])->name('analytics.cards');
+    // domain sendiri bio link (Pro+, workspace personal)
+    Route::get('/bio-domain', [BioDomainController::class, 'show'])->name('bio-domain.show');
+    Route::post('/bio-domain', [BioDomainController::class, 'store'])->middleware('throttle:20,1')->name('bio-domain.store');
+    Route::patch('/bio-domain', [BioDomainController::class, 'update'])->name('bio-domain.update');
+    Route::post('/bio-domain/verify', [BioDomainController::class, 'verify'])->middleware('throttle:10,1')->name('bio-domain.verify');
+    Route::delete('/bio-domain', [BioDomainController::class, 'destroy'])->name('bio-domain.destroy');
     Route::get('/analytics/advanced', [AnalyticsController::class, 'advanced'])->name('analytics.advanced');
     Route::get('/analytics/advanced.csv', [AnalyticsController::class, 'advancedExport'])->middleware('throttle:10,1')->name('analytics.advanced.export');
     Route::get('/reports/cards', [CardReportController::class, 'index'])->name('reports.cards');

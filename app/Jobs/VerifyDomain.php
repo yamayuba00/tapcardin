@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\TenantDomain;
 use App\Support\Audit;
 use App\Support\Dns\DnsResolver;
+use App\Support\Domains\BioDomains;
 use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -44,7 +45,7 @@ class VerifyDomain implements ShouldQueue
                 'last_error' => $ok ? null : ($found ? 'TXT ditemukan tetapi nilainya tidak cocok.' : 'TXT record belum ditemukan (propagasi DNS bisa sampai 24 jam).'),
                 ...($ok ? ['status' => 'active', 'verified_at' => now()] : []),
             ]);
-            Cache::forget("tenant:domain:{$domain->domain}");
+            BioDomains::forget($domain->domain);
             if ($ok) {
                 Audit::platform('domain.verified', $domain, null, ['domain' => $domain->domain]);
             }

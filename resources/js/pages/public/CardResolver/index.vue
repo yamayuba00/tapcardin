@@ -20,9 +20,11 @@ const route = useRoute()
 const state = ref(null)
 const failed = ref(false)
 const activationCode = ref('')
+// domain sendiri (Pro+): `/` tanpa parameter → token dari shell
+const token = route.params.token || config.bioDomain?.token
 const chipKey = /^[0-9a-f]{12}$/.test(String(route.query.k || '')) ? String(route.query.k) : null
 const ownerLogin = computed(() => chipKey && ['profile', 'inactive'].includes(state.value?.state)
-  ? `${config.appUrl}/login/kartu?card=${route.params.token}&k=${chipKey}` : null)
+  ? `${config.appUrl}/login/kartu?card=${token}&k=${chipKey}` : null)
 
 /** A2 — kode dibawa lewat fragment (#code=…): tidak dikirim ke server/log, bertahan melewati login. */
 function goActivate() {
@@ -60,7 +62,7 @@ onMounted(async () => {
   try {
     // Kunjungan dari chip/QR: server sudah menyisipkan data & mencatat tap → tidak perlu panggilan API kedua.
     const initial = takeInitial('card')
-    state.value = initial?.token === route.params.token ? initial : (await publicApi.resolve(route.params.token, route.query.src)).data
+    state.value = initial?.token === token ? initial : (await publicApi.resolve(token, route.query.src)).data
   } catch (e) {
     state.value = e.data?.data ?? { state: 'unknown' }
     failed.value = e.status !== 404
