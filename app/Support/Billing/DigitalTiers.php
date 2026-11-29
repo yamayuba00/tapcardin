@@ -54,11 +54,11 @@ final class DigitalTiers
             'subdomain' => false, 'teams' => false, 'custom_roles' => false, 'custom_stages' => false,
             'lead_fields' => false, 'auto_assign' => false, 'webhooks' => false, 'dynamic_qr' => false,
             'events_checkin' => false, 'custom_domain' => false, 'event_mode' => true, 'pipeline' => true,
-            'reminders' => false, 'lead_summary' => false, 'custom_handle' => false, 'priority_support' => false,
+            'reminders' => false, 'lead_summary' => true, 'custom_handle' => false, 'priority_support' => false,
             ...array_fill_keys(self::PRO_PLUS, false),
         ];
         $base = ['members' => 1, 'cards_active' => 1, 'profiles_per_user' => 1, 'audit_days' => 0];
-        $pro = ['reminders' => true, 'lead_summary' => true, 'custom_handle' => true, 'dynamic_qr' => true];
+        $pro = ['reminders' => true, 'custom_handle' => true, 'dynamic_qr' => true];
 
         return [
             self::FREE => ['Gratis', 0,
