@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Orders\CreateOrder;
+use App\Exceptions\ApiError;
 use App\Models\Design;
 use App\Models\Order;
 use App\Models\ShippingZoneRate;
@@ -90,12 +92,12 @@ class ShippingDummyTest extends TestCase
         $tenant = $user->personalTenant;
         $this->app['env'] = 'production';
         try {
-            app(\App\Actions\Orders\CreateOrder::class)->quote($tenant, $user, [['kind' => 'card', 'design' => $card, 'product' => 'pvc_ntag215', 'quantity' => 2]],
+            app(CreateOrder::class)->quote($tenant, $user, [['kind' => 'card', 'design' => $card, 'product' => 'pvc_ntag215', 'quantity' => 2]],
                 'kurir', null, ['province' => 'Jawa Barat', 'courier' => 'JNE', 'service' => 'REG']);
             $this->fail('harus ditolak di produksi');
-        } catch (\App\Exceptions\ApiError $e) {
+        } catch (ApiError $e) {
             $this->assertSame(503, $e->status);
-            $this->assertSame("shipping_unavailable", $e->errorCode);
+            $this->assertSame('shipping_unavailable', $e->errorCode);
         } finally {
             $this->app['env'] = 'testing';
         }

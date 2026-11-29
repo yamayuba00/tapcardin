@@ -96,7 +96,7 @@ class TeamFollowupsEventsTest extends TestCase
 
         $this->actingAs($this->owner);
         $res = $this->api('GET', '/reminders?due=overdue')->assertOk();
-                $this->assertCount(2, $res->json('data'), 'owner melihat pengingat seluruh tim');
+        $this->assertCount(2, $res->json('data'), 'owner melihat pengingat seluruh tim');
         $members = collect($res->json('meta.members'))->keyBy('name');
         $this->assertSame(1, $members['Budi']['overdue']);
         $this->assertSame(1, $members['Belum ditugaskan']['overdue']);
