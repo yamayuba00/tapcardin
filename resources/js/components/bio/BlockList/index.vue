@@ -2,10 +2,12 @@
 // Daftar ringkas blok halaman bio: satu baris per blok (ikon, nama, ringkasan isi, tampil/sembunyi, hapus, pegangan seret).
 // Urutan bisa diubah dengan seret ATAU lewat menu baris (Naikkan / Turunkan) agar tetap bisa dengan keyboard.
 import { ref } from 'vue'
-import { ArrowDown, ArrowUp, CopyPlus, Eye, EyeOff, GripVertical, Trash2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Clock, CopyPlus, Eye, EyeOff, GripVertical, Trash2 } from 'lucide-vue-next'
 import AppMenu from '@/components/ui/AppMenu/index.vue'
 import BlockIcon from '@/components/bio/BlockIcon/index.vue'
-import { BLOCK_META, SINGLE } from '@/lib/bioBlocks'
+import { BLOCK_META, SINGLE, scheduleLabel, scheduleState } from '@/lib/bioBlocks'
+
+const SCHEDULE = { upcoming: 'Belum tampil', live: 'Sedang tampil', ended: 'Sudah berakhir' }
 
 const props = defineProps({
   blocks: { type: Array, required: true },
@@ -66,7 +68,11 @@ const menu = (b, i) => [
         <button type="button" class="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1.5 text-left" :aria-pressed="selected === keyOf(b)" @click="emit('select', keyOf(b))">
           <BlockIcon :type="b.type" class="size-4 flex-none text-accent-text" />
           <span class="grid min-w-0">
-            <span class="truncate text-sm font-semibold">{{ BLOCK_META[b.type]?.label ?? b.type }}</span>
+            <span class="flex min-w-0 items-center gap-1.5">
+              <span class="truncate text-sm font-semibold">{{ BLOCK_META[b.type]?.label ?? b.type }}</span>
+              <Clock v-if="scheduleState(b)" :class="['size-3.5 flex-none', scheduleState(b) === 'live' ? 'text-ok' : 'text-warn']"
+                :aria-label="`Terjadwal: ${SCHEDULE[scheduleState(b)]}, ${scheduleLabel(b)}`" role="img" />
+            </span>
             <span :class="['truncate text-xs', errors.includes(i) ? 'text-danger' : 'text-muted']">{{ errors.includes(i) ? 'Perlu diperbaiki' : summary(b) }}</span>
           </span>
         </button>

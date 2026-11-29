@@ -11,6 +11,7 @@ use App\Models\Profile;
 use App\Models\ProfileField;
 use App\Models\Tenant;
 use App\Support\Bio\BioTheme;
+use App\Support\Bio\BlockSchedule;
 use App\Support\CardPeriod;
 use App\Tenancy\TenantScope;
 use Carbon\CarbonImmutable;
@@ -100,7 +101,8 @@ final class CardView
         $blocks = $page
             ? BioBlock::withoutGlobalScope(TenantScope::class)->where('bio_page_id', $page->id)->where('is_visible', true)
                 ->orderBy('sort')->orderBy('id')->get()
-                ->map(fn (BioBlock $b) => ['id' => $b->public_id, 'type' => $b->type, 'data' => $b->data ?? []])->all()
+                ->map(fn (BioBlock $b) => ['id' => $b->public_id, 'type' => $b->type, 'data' => $b->data ?? [],
+                    'from' => $b->show_from?->toIso8601String(), 'until' => $b->show_until?->toIso8601String()])->all()
             : null;
 
         $isCompany = $tenant && $tenant->type !== TenantType::Personal;
@@ -152,6 +154,12 @@ final class CardView
         $card->id = 0;
 
         return self::fromCard($card);
+    }
+
+    /** Blok yang tampil sekarang (jadwal tampil Pro+ ditegakkan di server; null = profil tanpa halaman bio). */
+    public function liveBlocks(): ?array
+    {
+        return BlockSchedule::filter($this->blocks);
     }
 
     /** @return list<array> */

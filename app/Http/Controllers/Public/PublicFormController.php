@@ -11,8 +11,10 @@ use App\Models\BioBlock;
 use App\Models\FormSubmission;
 use App\Models\ProductEvent;
 use App\Models\Tenant;
+use App\Support\Bio\FormAutoReplies;
 use App\Support\Bio\FormStats;
 use App\Support\Phone;
+use App\Support\PublicUrl;
 use App\Tenancy\CurrentTenant;
 use App\Tenancy\TenantScope;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +34,7 @@ class PublicFormController extends Controller
     public function submit(Request $request, string $token, string $block, CurrentTenant $current, CreateConnection $create): JsonResponse
     {
         $view = PublicCardController::activeView($token);
-        $form = collect($view->blocks ?? [])->first(fn ($b) => $b['id'] === $block && $b['type'] === 'form');
+        $form = collect($view->liveBlocks() ?? [])->first(fn ($b) => $b['id'] === $block && $b['type'] === 'form');
         abort_unless($form, 404);
         $f = $form['data'];
 
@@ -105,6 +107,7 @@ class PublicFormController extends Controller
             });
             ProductEvent::record('bio_form_submitted', $tenant->id, null, ['card' => $view->token]);
         });
+        FormAutoReplies::send($tenant, $view, $form, $data['email'] ?? null, $data['name'], (string) $request->ip(), PublicUrl::card($view->token));
 
         return response()->json(['data' => ['status' => 'sent', 'message' => $f['success']]], 201);
     }

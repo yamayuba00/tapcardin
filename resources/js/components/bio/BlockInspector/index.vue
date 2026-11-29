@@ -2,7 +2,7 @@
 // Pengaturan SATU blok bio yang sedang dipilih di builder. Mengubah `block.data` langsung (reaktif); simpan lewat
 // tombol Simpan editor. Pesan galat server per kolom: errors[`blocks.{index}.data.{field}`].
 import { computed } from 'vue'
-import { ArrowDown, ArrowUp, Inbox, Plus, X } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Clock, Inbox, MailCheck, Plus, X } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppCheckbox from '@/components/ui/AppCheckbox/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
@@ -13,9 +13,13 @@ import AppTextarea from '@/components/ui/AppTextarea/index.vue'
 import BlockIcon from '@/components/bio/BlockIcon/index.vue'
 import ImageInput from '@/components/bio/ImageInput/index.vue'
 import ItemsEditor from '@/components/bio/ItemsEditor/index.vue'
+import AppToggle from '@/components/ui/AppToggle/index.vue'
+import PlanLock from '@/components/billing/PlanLock/index.vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   BLOCK_META, COUNTDOWN_ENDED, FIELD_TYPES, FORM_SUCCESS, GRID_ICONS, MAX_FAQ, MAX_FIELDS, MAX_GALLERY, MAX_ITEMS, PRODUCT_BUTTON, PRODUCT_MESSAGE,
-  SAVE_LABEL, SOCIAL_NETWORKS, countdownTarget, hasOptions, newField, newItem, parseVideo, safeLink,
+  AUTOREPLY, AUTOREPLY_BODY, AUTOREPLY_SUBJECT, SAVE_LABEL, SOCIAL_NETWORKS, countdownTarget, hasOptions, newField, newItem, parseVideo, safeLink,
+  scheduleLabel, scheduleState, wibTime,
 } from '@/lib/bioBlocks'
 
 const props = defineProps({
@@ -60,6 +64,16 @@ function moveImage(i, d) {
   ;[list[i], list[j]] = [list[j], list[i]]
   b.value.data.items = list
 }
+// ── fitur Pro+ (terkunci → "Buka di paket Pro+"; isian yang sudah tersimpan tetap terlihat) ──
+const auth = useAuthStore()
+const lockOf = (f) => (auth.workspace?.locked && f in auth.workspace.locked ? (auth.workspace.locked[f] ?? { name: 'Pro+' }) : null)
+const scheduleLock = computed(() => lockOf('block_schedule'))
+const replyLock = computed(() => lockOf('form_autoreply'))
+const schedErr = (f) => props.errors[`blocks.${props.index}.${f}`]?.[0]
+const SCHEDULE_TEXT = { upcoming: 'Belum tampil — menunggu waktu mulai.', live: 'Sedang tampil.', ended: 'Sudah berakhir — tidak tampil lagi.' }
+const scheduleBad = computed(() => (b.value.show_from && wibTime(b.value.show_from) === null) || (b.value.show_until && wibTime(b.value.show_until) === null)
+  || (wibTime(b.value.show_from) !== null && wibTime(b.value.show_until) !== null && wibTime(b.value.show_until) <= wibTime(b.value.show_from)))
+if (b.value.type === 'form') b.value.data.autoreply ??= { ...AUTOREPLY }
 const linkHint = (url) => (url && !safeLink(url) ? 'Pakai alamat web (https://…), mailto:, atau tel:.' : undefined)
 </script>
 
@@ -245,6 +259,33 @@ const linkHint = (url) => (url && !safeLink(url) ? 'Pakai alamat web (https://�
 
       <AppField label="Pesan setelah terkirim (opsional)"><AppInput v-model="b.data.success" maxlength="200" :placeholder="FORM_SUCCESS" /></AppField>
       <AppSegmented v-model="b.data.style" label="Gaya tombol" :options="STYLE" />
+
+      <section class="grid gap-3 rounded-md border border-line p-3" aria-label="Balasan otomatis">
+        <div class="flex items-center gap-2"><MailCheck class="size-4 flex-none text-accent-text" aria-hidden="true" /><span class="font-semibold">Balasan otomatis</span></div>
+        <PlanLock v-if="replyLock" inline text="Email balasan otomatis ke pengisi" :unlock="replyLock" />
+        <AppToggle v-if="!replyLock || b.data.autoreply.enabled" v-model="b.data.autoreply.enabled">Kirim email balasan ke pengisi formulir</AppToggle>
+        <p v-if="err('autoreply.enabled')" class="text-sm text-danger" role="alert">{{ err('autoreply.enabled') }}</p>
+        <p v-if="err('autoreply')" class="text-sm text-danger" role="alert">{{ err('autoreply') }}</p>
+        <template v-if="b.data.autoreply.enabled">
+          <p v-if="b.data.contact === 'whatsapp'" class="text-sm text-warn" role="alert">Balasan dikirim lewat email — pilih "WA atau email" atau "Email" di Kontak pengirim.</p>
+          <AppField label="Subjek email" :error="err('autoreply.subject')"><AppInput v-model="b.data.autoreply.subject" :maxlength="AUTOREPLY_SUBJECT" placeholder="mis. Terima kasih, pesan Anda sudah saya terima" :invalid="!!err('autoreply.subject')" /></AppField>
+          <AppField label="Isi pesan" :hint="`Teks biasa, baris baru dipertahankan · ${(b.data.autoreply.body || '').length}/${AUTOREPLY_BODY}`" :error="err('autoreply.body')">
+            <AppTextarea v-model="b.data.autoreply.body" :maxlength="AUTOREPLY_BODY" rows="6" :invalid="!!err('autoreply.body')" placeholder="Halo! Terima kasih sudah menghubungi saya. Saya akan membalas maks. 1×24 jam." />
+          </AppField>
+          <p class="text-sm text-muted">Hanya dikirim bila pengisi menulis email, maks. sekali per alamat per hari. Pengirim tampil sebagai nama Anda "via TapCard", dengan keterangan bahwa email dikirim karena mengisi formulir ini.</p>
+        </template>
+      </section>
     </template>
+
+    <!-- jadwal tampil (semua jenis blok, Pro+) -->
+    <section class="grid gap-3 border-t border-line pt-4" aria-label="Jadwal tampil">
+      <div class="flex items-center gap-2"><Clock class="size-4 flex-none text-accent-text" aria-hidden="true" /><span class="font-semibold">Jadwal tampil</span></div>
+      <PlanLock v-if="scheduleLock" inline text="Jadwal tampil blok" :unlock="scheduleLock" />
+      <p class="text-sm text-muted">Kosongkan bila blok selalu tampil. Waktu dalam WIB; di luar jadwal, blok tidak dikirim ke pengunjung.</p>
+      <AppField label="Mulai tampil" :error="schedErr('show_from')"><AppInput v-model="b.show_from" type="datetime-local" :disabled="!!scheduleLock" :invalid="!!schedErr('show_from')" /></AppField>
+      <AppField label="Berhenti tampil" :error="schedErr('show_until')" :hint="scheduleBad ? 'Waktu berakhir harus setelah waktu mulai.' : undefined"><AppInput v-model="b.show_until" type="datetime-local" :disabled="!!scheduleLock" :invalid="!!schedErr('show_until') || scheduleBad" /></AppField>
+      <p v-if="scheduleState(b)" :class="['text-sm', scheduleState(b) === 'live' ? 'text-ok' : 'text-warn']">{{ scheduleLabel(b) }} · {{ SCHEDULE_TEXT[scheduleState(b)] }}</p>
+      <AppButton v-if="b.show_from || b.show_until" variant="ghost" class="w-fit" @click="b.show_from = ''; b.show_until = ''"><X class="size-4" /> Hapus jadwal</AppButton>
+    </section>
   </div>
 </template>

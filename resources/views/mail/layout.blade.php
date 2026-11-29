@@ -91,6 +91,10 @@
       @foreach ($m['lines'] as $line)
         <p style="margin:0 0 14px;font-size:15px;line-height:1.65;">{!! EmailContent::html($line) !!}</p>
       @endforeach
+      {{-- teks biasa dari pengguna (mis. balasan otomatis formulir): selalu di-escape, baris baru dipertahankan --}}
+      @foreach ($m['plain'] ?? [] as $para)
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.65;">{!! nl2br(e($para), false) !!}</p>
+      @endforeach
     </td></tr>
 
     @if (! empty($m['facts']))

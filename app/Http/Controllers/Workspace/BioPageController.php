@@ -8,9 +8,12 @@ use App\Models\BioBlock;
 use App\Models\BioPage;
 use App\Models\Card;
 use App\Models\Profile;
+use App\Support\Billing\DigitalTiers;
+use App\Support\Billing\PlanGate;
 use App\Support\Bio\BioBlocks;
 use App\Support\Bio\BioPlan;
 use App\Support\Bio\BioTheme;
+use App\Support\Bio\BlockSchedule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -85,12 +88,17 @@ class BioPageController extends WorkspaceController
             'blocks.*.type' => ['required', Rule::in(BioBlocks::TYPES)],
             'blocks.*.is_visible' => ['boolean'],
             'blocks.*.data' => ['nullable', 'array'],
+            'blocks.*.show_from' => ['nullable', 'string', 'max:16'],
+            'blocks.*.show_until' => ['nullable', 'string', 'max:16'],
         ], ['blocks.max' => 'Maksimal '.BioBlocks::MAX_BLOCKS.' blok per bio link.']);
 
         $rows = [];
         $plan = BioPlan::rules($profile);
         // blok yang sudah tersimpan tetap boleh (paket turun tidak merusak halaman); yang baru mengikuti paket
-        $existing = $page->blocks()->get(['public_id', 'type'])->pluck('type', 'public_id');
+        $stored = $page->blocks()->get(['public_id', 'type', 'show_from', 'show_until', 'data'])->keyBy('public_id');
+        $existing = $stored->map(fn (BioBlock $b) => $b->type);
+        $canSchedule = PlanGate::allows($this->tenant(), 'block_schedule');
+        $canAutoreply = PlanGate::allows($this->tenant(), 'form_autoreply');
         $forms = 0;
         $themeIn = $data['theme'];
         $themeOld = BioTheme::normalize($page->theme);
@@ -120,11 +128,29 @@ class BioPageController extends WorkspaceController
                     ? 'Blok formulir tersedia di paket '.BioPlan::label($plan, 'forms').'.'
                     : 'Paket Anda bisa memakai maksimal '.$plan['forms'].' formulir per bio link.']);
             }
+            $from = BlockSchedule::parse($b['show_from'] ?? null, "blocks.$i.show_from");
+            $until = BlockSchedule::parse($b['show_until'] ?? null, "blocks.$i.show_until");
+            if ($from && $until && $until->lte($from)) {
+                throw ValidationException::withMessages(["blocks.$i.show_until" => 'Waktu berakhir harus setelah waktu mulai.']);
+            }
+            // jadwal yang sudah tersimpan tetap berlaku setelah paket turun; mengubah / menambah jadwal = Pro+
+            $old = $kept ? $stored[$b['id']] : null;
+            $same = BlockSchedule::local($from) === BlockSchedule::local($old?->show_from) && BlockSchedule::local($until) === BlockSchedule::local($old?->show_until);
+            if (($from || $until) && ! $same && ! $canSchedule) {
+                throw ValidationException::withMessages(["blocks.$i.show_from" => 'Jadwal tampil blok tersedia di paket '.(DigitalTiers::unlockFeature('block_schedule')['name'] ?? 'Pro+').'.']);
+            }
+            $blockData = BioBlocks::normalize($b['type'], $b['data'] ?? [], "blocks.$i.data");
+            if ($b['type'] === 'form' && ($blockData['autoreply']['enabled'] ?? false) && ! $canAutoreply
+                && ($old?->data['autoreply'] ?? null) != $blockData['autoreply']) {
+                throw ValidationException::withMessages(["blocks.$i.data.autoreply" => 'Balasan otomatis formulir tersedia di paket '.(DigitalTiers::unlockFeature('form_autoreply')['name'] ?? 'Pro+').'.']);
+            }
             $rows[] = [
                 'id' => $b['id'] ?? null,
                 'type' => $b['type'],
                 'is_visible' => $b['is_visible'] ?? true,
-                'data' => BioBlocks::normalize($b['type'], $b['data'] ?? [], "blocks.$i.data"),
+                'data' => $blockData,
+                'show_from' => $from,
+                'show_until' => $until,
             ];
         }
 
@@ -137,7 +163,7 @@ class BioPageController extends WorkspaceController
             $existing = $page->blocks()->get()->keyBy('public_id');
             $keep = [];
             foreach ($rows as $sort => $r) {
-                $attrs = ['type' => $r['type'], 'data' => $r['data'], 'is_visible' => $r['is_visible'], 'sort' => $sort];
+                $attrs = ['type' => $r['type'], 'data' => $r['data'], 'is_visible' => $r['is_visible'], 'sort' => $sort, 'show_from' => $r['show_from'], 'show_until' => $r['show_until']];
                 $model = $r['id'] ? $existing->get($r['id']) : null;
                 $model ? $model->update($attrs) : $model = $page->blocks()->create($attrs + ['tenant_id' => $page->tenant_id]);
                 $keep[] = $model->id;

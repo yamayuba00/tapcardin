@@ -4,7 +4,7 @@
 // Tema (preset, aksen, tata letak header, bentuk foto, sudut, gaya tombol & tautan, font) dari App\Support\Bio\BioTheme;
 // warna masuk sebagai variabel CSS semantik di subtree ini, jadi tetap memakai token DBD (tanpa hex).
 import { computed, h, onMounted, ref, watch } from 'vue'
-import { EyeOff, Mail, MessageCircle, Phone, Plus, UserPlus, Users } from 'lucide-vue-next'
+import { Clock, EyeOff, Mail, MessageCircle, Phone, Plus, UserPlus, Users } from 'lucide-vue-next'
 import BlockIcon from '@/components/bio/BlockIcon/index.vue'
 import { BLOCK_META } from '@/lib/bioBlocks'
 import BioBlock from '@/components/profile/BioBlock/index.vue'
@@ -24,6 +24,7 @@ const props = defineProps({
   selected: { type: String, default: null },
 })
 const emit = defineEmits(['select', 'insert', 'move', 'drop-type'])
+const SCHEDULE_TITLE = { upcoming: 'Terjadwal · belum tampil', live: 'Terjadwal · sedang tampil', ended: 'Terjadwal · sudah berakhir' }
 
 // ── mode builder ──
 const BLOCK_MIME = 'application/x-tapcard-block'
@@ -189,6 +190,8 @@ const nameCls = computed(() => [
           </SaveContactButton>
           <BioBlock v-else-if="b.type !== 'contacts'" :block="b" :theme="t" :corner="corner" :preview="preview" :owner="profile.display_name" />
           <span v-if="editable && b.hidden" class="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-surface-2 text-muted" title="Disembunyikan"><EyeOff class="size-4" /></span>
+          <span v-if="editable && b.scheduled" :class="['absolute top-2 grid size-7 place-items-center rounded-full bg-surface-2', b.hidden ? 'right-10' : 'right-2', b.scheduled === 'live' ? 'text-ok' : 'text-warn']"
+            :title="SCHEDULE_TITLE[b.scheduled]" :aria-label="SCHEDULE_TITLE[b.scheduled]"><Clock class="size-4" /></span>
           <button v-if="editable && i === blocks.length - 1" type="button" data-insert :class="[insertCls, '-bottom-4']" aria-label="Tambah blok di akhir" @click.stop="emit('insert', i + 1)"><Plus class="size-4" /></button>
           </Wrap>
         </template>

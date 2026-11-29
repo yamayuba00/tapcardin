@@ -33,6 +33,10 @@ final class BioBlocks
 
     public const FORM_SUCCESS = 'Terima kasih! Pesan Anda sudah terkirim.';
 
+    public const AUTOREPLY_SUBJECT = 120;
+
+    public const AUTOREPLY_BODY = 2000;
+
     /** Jenis yang cukup satu per halaman. */
     public const SINGLE = ['save_contact' => 'Simpan kontak', 'contacts' => 'Kontak & tautan'];
 
@@ -259,15 +263,41 @@ final class BioBlocks
             $out[] = $field;
         }
 
+        $contact = in_array($data['contact'] ?? null, ['both', 'whatsapp', 'email'], true) ? $data['contact'] : 'both';
+
         return [
             'label' => $label,
             'style' => in_array($data['style'] ?? null, ['primary', 'secondary'], true) ? $data['style'] : 'primary',
             'title' => $str($data['title'] ?? '', 80) ?: $label,
             'description' => $str($data['description'] ?? '', 300),
             'success' => $str($data['success'] ?? '', 200) ?: self::FORM_SUCCESS,
-            'contact' => in_array($data['contact'] ?? null, ['both', 'whatsapp', 'email'], true) ? $data['contact'] : 'both',
+            'contact' => $contact,
             'fields' => $out,
+            'autoreply' => self::autoreply($data['autoreply'] ?? null, $contact, $key),
         ];
+    }
+
+    /**
+     * Balasan otomatis ke pengisi formulir (Pro+): subjek satu baris + isi teks biasa (baris baru dipertahankan,
+     * karakter kontrol lain dibuang). Selalu dirender sebagai teks (di-escape) — bukan HTML/Markdown.
+     */
+    private static function autoreply(mixed $v, string $contact, string $key): array
+    {
+        $v = is_array($v) ? $v : [];
+        $enabled = (bool) ($v['enabled'] ?? false);
+        $subject = self::clip(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', is_scalar($v['subject'] ?? null) ? (string) $v['subject'] : ''), self::AUTOREPLY_SUBJECT);
+        $body = is_scalar($v['body'] ?? null) ? str_replace(["\r\n", "\r"], "\n", (string) $v['body']) : '';
+        $body = mb_substr(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', $body)), 0, self::AUTOREPLY_BODY);
+        if ($enabled) {
+            $fail = fn (string $f, string $m) => throw ValidationException::withMessages(["$key.autoreply.$f" => $m]);
+            if ($contact === 'whatsapp') {
+                $fail('enabled', 'Balasan otomatis dikirim lewat email — ubah "Kontak pengirim" agar email bisa diisi.');
+            }
+            $subject === '' && $fail('subject', 'Isi subjek email balasan.');
+            $body === '' && $fail('body', 'Isi pesan balasan.');
+        }
+
+        return ['enabled' => $enabled, 'subject' => $subject, 'body' => $body];
     }
 
     private static function clip(mixed $v, int $max): string
@@ -460,6 +490,8 @@ final class BioBlocks
             ], $data['items'] ?? [])],
             'map' => ['address' => $data['address'], 'label' => $data['label'] ?? ''] + self::mapUrls($data['address']),
             'social' => ['items' => array_map(fn ($i) => ['network' => $i['network'], 'url' => $i['url']], $data['items'] ?? [])],
+            // balasan otomatis hanya untuk server (tidak dikirim ke pengunjung)
+            'form' => array_diff_key($data, ['autoreply' => true]),
             'countdown' => ['label' => $data['label'] ?? '', 'ended' => $data['ended'] ?? self::COUNTDOWN_ENDED,
                 'target' => (new \DateTimeImmutable($data['target'], new \DateTimeZone(self::TIMEZONE)))->format(DATE_ATOM)],
             default => $data,

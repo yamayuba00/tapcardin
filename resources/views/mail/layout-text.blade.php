@@ -10,6 +10,10 @@ Halo {!! $m['name'] !!},
 {!! EmailContent::plain($line) !!}
 
 @endforeach
+@foreach ($m['plain'] ?? [] as $para)
+{!! $para !!}
+
+@endforeach
 @if (! empty($m['facts']))
 RINGKASAN
 @foreach ($m['facts'] as [$label, $value])

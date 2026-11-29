@@ -98,7 +98,7 @@ export function newBlock(type) {
     divider: { style: 'line' },
     contacts: {},
     save_contact: { label: SAVE_LABEL },
-    form: { label: '', style: 'primary', title: '', description: '', success: '', contact: 'both', fields: [] },
+    form: { label: '', style: 'primary', title: '', description: '', success: '', contact: 'both', fields: [], autoreply: { ...AUTOREPLY } },
     heading: { text: '', size: 'lg', align: 'left' },
     grid: { columns: 2, items: [ITEM.grid, ITEM.grid] },
     image: { image: null, alt: '', url: '' },
@@ -112,7 +112,40 @@ export function newBlock(type) {
   }[type]
   const d = structuredClone(data)
   if (Array.isArray(d.items)) d.items = d.items.map((it) => ({ ...it, key: key() }))
-  return { id: null, key: key(), type, is_visible: true, data: d }
+  return { id: null, key: key(), type, is_visible: true, show_from: '', show_until: '', data: d }
+}
+
+/** Balasan otomatis formulir (Pro+): subjek + isi teks biasa. */
+export const AUTOREPLY = { enabled: false, subject: '', body: '' }
+export const AUTOREPLY_SUBJECT = 120
+export const AUTOREPLY_BODY = 2000
+
+/** Isian jadwal (`YYYY-MM-DDTHH:mm`, WIB) → milidetik, atau null. */
+export function wibTime(v) {
+  if (!v || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return null
+  const t = Date.parse(`${v}:00+07:00`)
+  return Number.isNaN(t) ? null : t
+}
+
+/** Status jadwal tampil blok: null (tanpa jadwal) | 'upcoming' | 'live' | 'ended' — sama dengan App\Support\Bio\BlockSchedule. */
+export function scheduleState(b, now = Date.now()) {
+  const from = wibTime(b.show_from)
+  const until = wibTime(b.show_until)
+  if (from === null && until === null) return null
+  if (from !== null && now < from) return 'upcoming'
+  if (until !== null && now >= until) return 'ended'
+  return 'live'
+}
+
+/** Ringkasan jadwal untuk badge, mis. "Tampil 1 Des 09.00 – 31 Des 23.59". */
+export function scheduleLabel(b) {
+  const fmt = (v) => new Date(wibTime(v)).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
+  const from = wibTime(b.show_from) !== null ? fmt(b.show_from) : null
+  const until = wibTime(b.show_until) !== null ? fmt(b.show_until) : null
+  if (from && until) return `${from} – ${until} WIB`
+  if (from) return `Mulai ${from} WIB`
+  if (until) return `Sampai ${until} WIB`
+  return ''
 }
 
 /** Blok baru dengan isi awal (templat bagian). */
@@ -253,6 +286,7 @@ export function editableData(type, data) {
   if (type === 'form') {
     d.fields = (d.fields ?? []).map((f) => ({ key: f.id, placeholder: '', ...f, options: f.options ?? [] }))
     for (const k of ['title', 'description', 'success']) d[k] ??= ''
+    d.autoreply = { ...AUTOREPLY, ...(d.autoreply ?? {}) }
   }
   if (Array.isArray(d.items)) d.items = d.items.map((it) => ({ ...(ITEM[type] ?? {}), ...it, key: key() }))
   if (type === 'product') {
@@ -347,5 +381,5 @@ export function blockPayload(b) {
   } else if (b.type === 'image') {
     data = { ...b.data, image: stripImage(b.data.image) }
   }
-  return { id: b.id || undefined, type: b.type, is_visible: b.is_visible, data }
+  return { id: b.id || undefined, type: b.type, is_visible: b.is_visible, show_from: b.show_from || null, show_until: b.show_until || null, data }
 }

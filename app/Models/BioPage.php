@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Bio\BioBlocks;
 use App\Support\Bio\BioTheme;
+use App\Support\Bio\BlockSchedule;
 use App\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -78,7 +79,8 @@ class BioPage extends Model
             'is_active' => $active, 'theme' => BioTheme::normalize($this->theme),
         ]);
         foreach (BioBlock::acrossTenants()->where('bio_page_id', $this->id)->orderBy('sort')->orderBy('id')->get() as $b) {
-            $copy->blocks()->create(['tenant_id' => $to->tenant_id, 'type' => $b->type, 'data' => $b->data, 'is_visible' => $b->is_visible, 'sort' => $b->sort]);
+            $copy->blocks()->create(['tenant_id' => $to->tenant_id, 'type' => $b->type, 'data' => $b->data, 'is_visible' => $b->is_visible, 'sort' => $b->sort,
+                'show_from' => $b->show_from, 'show_until' => $b->show_until]);
         }
 
         return $copy;
@@ -96,6 +98,8 @@ class BioPage extends Model
                 'id' => $b->public_id,
                 'type' => $b->type,
                 'is_visible' => $b->is_visible,
+                'show_from' => BlockSchedule::local($b->show_from),
+                'show_until' => BlockSchedule::local($b->show_until),
                 'data' => BioBlocks::editor($b->type, $b->data ?? []),
             ])->values()->all(),
             'updated_at' => $this->updated_at?->toIso8601String(),

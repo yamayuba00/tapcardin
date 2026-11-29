@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockPayload, editableData, embedOf, newBlock, newField, parseVideo, presentBlock } from '../bioBlocks.js'
+import { blockPayload, editableData, embedOf, newBlock, newField, parseVideo, presentBlock, scheduleState, wibTime } from '../bioBlocks.js'
 
 test('parseVideo mengenali penyedia yang sama dengan server', () => {
   const cases = {
@@ -53,8 +53,18 @@ test('newBlock tidak berbagi objek data antar blok', () => {
 
 test('blockPayload membuang kunci lokal', () => {
   const t = { ...newBlock('text'), id: '01ABC' }
-  assert.deepEqual(blockPayload(t), { id: '01ABC', type: 'text', is_visible: true, data: { title: '', body: '', align: 'left' } })
+  assert.deepEqual(blockPayload(t), { id: '01ABC', type: 'text', is_visible: true, show_from: null, show_until: null, data: { title: '', body: '', align: 'left' } })
   assert.equal(blockPayload(newBlock('text')).id, undefined)
+})
+
+test('jadwal tampil blok: status dihitung dalam WIB, sama dengan server', () => {
+  const at = Date.parse('2026-12-10T17:00:00+07:00')
+  assert.equal(scheduleState({ show_from: '', show_until: '' }, at), null)
+  assert.equal(scheduleState({ show_from: '2026-12-12T09:00', show_until: '' }, at), 'upcoming')
+  assert.equal(scheduleState({ show_from: '2026-12-10T16:00', show_until: '2026-12-10T18:00' }, at), 'live')
+  assert.equal(scheduleState({ show_from: '', show_until: '2026-12-10T17:00' }, at), 'ended', 'batas akhir eksklusif')
+  assert.equal(wibTime('2026-13-40T99:00'), null)
+  assert.deepEqual(blockPayload({ ...newBlock('divider'), show_from: '2026-12-12T09:00' }).show_from, '2026-12-12T09:00')
 })
 
 test('formulir: pratinjau memakai judul bawaan, pertanyaan kosong & pilihan kosong dibuang', () => {

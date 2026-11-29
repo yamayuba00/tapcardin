@@ -13,6 +13,7 @@ import AppInput from '@/components/ui/AppInput/index.vue'
 import AppModal from '@/components/ui/AppModal/index.vue'
 import AppSelect from '@/components/ui/AppSelect/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
+import AppToggle from '@/components/ui/AppToggle/index.vue'
 import LeaveConfirm from '@/components/common/LeaveConfirm/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import BioPageSettings from '@/components/bio/BioPageSettings/index.vue'
@@ -23,7 +24,7 @@ import PublicProfileView from '@/components/profile/PublicProfileView/index.vue'
 import { bioPagesApi, cardsApi, profilesApi } from '@/api/workspace'
 import { useAction } from '@/composables/useAsync'
 import { useLeaveGuard } from '@/composables/useLeaveGuard'
-import { BLOCK_META, MAX_BLOCKS, MAX_PAGES, SINGLE, blockPayload, editableData, newBlock, presentBlock, templateBlocks } from '@/lib/bioBlocks'
+import { BLOCK_META, MAX_BLOCKS, MAX_PAGES, SINGLE, blockPayload, editableData, newBlock, presentBlock, scheduleState, templateBlocks } from '@/lib/bioBlocks'
 import { BIO_DEFAULTS, resolveTheme, themeChoice } from '@/lib/bioTheme'
 import { previewLinks } from '@/lib/contacts'
 import { createHistory } from '@/lib/history'
@@ -59,7 +60,7 @@ const toLocal = (p) => ({
   name: p.name,
   is_active: p.is_active,
   theme: { ...BIO_DEFAULTS, accent: null, ...themeChoice(p.theme) },
-  blocks: p.blocks.map((b) => ({ ...b, key: b.id, data: editableData(b.type, b.data) })),
+  blocks: p.blocks.map((b) => ({ ...b, key: b.id, show_from: b.show_from ?? '', show_until: b.show_until ?? '', data: editableData(b.type, b.data) })),
 })
 const payload = (p) => ({ name: p.name.trim(), theme: { ...p.theme }, blocks: p.blocks.map(blockPayload) })
 const snapshot = (p) => JSON.stringify(payload(p))
@@ -235,6 +236,11 @@ function onKey(e) {
 }
 
 // ── Preview langsung ───────────────────────────────────────
+const asNow = ref(false) // pratinjau seperti yang dilihat pengunjung saat ini (jadwal tampil & blok tersembunyi diterapkan)
+const clock = ref(Date.now())
+let clockTimer = null
+onMounted(() => { clockTimer = setInterval(() => (clock.value = Date.now()), 30_000) })
+onBeforeUnmount(() => clearInterval(clockTimer))
 const visible = computed(() => fields.value.filter((f) => f.is_visible && String(f.value ?? '').trim()))
 const typesByKey = computed(() => Object.fromEntries((contactCatalog.value?.types ?? []).map((t) => [t.key, t])))
 const live = computed(() => {
@@ -251,7 +257,9 @@ const live = computed(() => {
     quick: Object.fromEntries(['whatsapp', 'phone', 'email'].filter(first).map((k) => [k, '#'])),
     links: previewLinks(fields.value, typesByKey.value, quickIdx),
     // builder: semua blok tampil (yang belum lengkap = placeholder, yang disembunyikan = redup)
-    blocks: page.value.blocks.map((b) => ({ ...(presentBlock(b) ?? { type: b.type, placeholder: true }), id: keyOf(b), hidden: !b.is_visible })),
+    // "Lihat seperti sekarang": blok di luar jadwal tampil disembunyikan seperti di halaman publik
+    blocks: page.value.blocks.filter((b) => !asNow.value || (b.is_visible && scheduleState(b, clock.value) !== 'upcoming' && scheduleState(b, clock.value) !== 'ended'))
+      .map((b) => ({ ...(presentBlock(b) ?? { type: b.type, placeholder: true }), id: keyOf(b), hidden: !b.is_visible, scheduled: scheduleState(b, clock.value) })),
     exchange: form.show_exchange_form ? { url: null, t: null } : null,
   }
 })
@@ -469,10 +477,13 @@ const libraryTitle = computed(() => (insertAt.value !== null ? `Sisipkan di posi
 
       <!-- tengah: preview yang bisa diklik -->
       <section class="grid min-w-0 gap-2 xl:sticky xl:top-4" aria-label="Preview bio link">
-        <span class="label hidden xl:block">Preview · klik blok untuk mengatur<template v-if="!page.is_active"> · belum aktif</template></span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="label hidden xl:block">Preview · klik blok untuk mengatur<template v-if="!page.is_active"> · belum aktif</template></span>
+          <AppToggle v-model="asNow" class="text-sm">Lihat seperti sekarang</AppToggle>
+        </div>
         <div class="mx-auto w-full max-w-[420px] rounded-[28px] border border-line-strong bg-surface p-2">
           <div class="overflow-y-auto overscroll-contain rounded-[20px] scrollbar-none xl:h-[calc(100dvh-9rem)] xl:max-h-[780px]" tabindex="0" aria-label="Preview bio link (bisa di-scroll)">
-            <PublicProfileView :profile="live" preview editable :selected="selected" @select="select" @insert="openInsert" @move="move" @drop-type="({ type, index }) => addType(type, index)" />
+            <PublicProfileView :profile="live" preview :editable="!asNow" :selected="selected" @select="select" @insert="openInsert" @move="move" @drop-type="({ type, index }) => addType(type, index)" />
           </div>
         </div>
       </section>

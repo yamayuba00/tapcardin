@@ -6,6 +6,7 @@ use App\Actions\Cards\CardView;
 use App\Support\Bio\BioBlocks;
 use App\Support\Contacts\ContactTypes;
 use App\Support\Contacts\ContactValue;
+use App\Support\PublicUrl;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 
@@ -15,7 +16,8 @@ final class PublicProfile
     public static function from(CardView $view, bool $preview = false, ?string $event = null): array
     {
         $p = $view->profile;
-        $base = config('tapcard.resolver_url').'/c/'.$view->token;
+        $base = PublicUrl::cardBase($view->token);
+        $api = PublicUrl::apiBase($view->token);
         $link = fn (?array $f) => $f ? ($preview ? null : "$base/l/{$f['id']}") : null;
 
         $wa = $view->primary('whatsapp');
@@ -65,14 +67,15 @@ final class PublicProfile
                     'image' => $type['action'] === 'image' ? Storage::disk('public')->url($f['value']) : null,
                 ];
             }, $view->fields))),
+            // blok di luar jadwal tampil tidak dikirim sama sekali
             'blocks' => $view->blocks === null ? null : array_map(fn ($b) => BioBlocks::present($b['id'], $b['type'], $b['data']) + ($b['type'] === 'form' ? [
                 // alamat kirim & waktu render terenkripsi (anti-bot) per formulir
-                'url' => $preview ? null : config('tapcard.resolver_url')."/api/c/{$view->token}/forms/{$b['id']}",
+                'url' => $preview ? null : "$api/forms/{$b['id']}",
                 't' => $preview ? null : Crypt::encryptString((string) time()),
-            ] : []), $view->blocks),
+            ] : []), $view->liveBlocks()),
             'vcard_url' => $preview ? null : "$base/vcard",
             'exchange' => $p['show_exchange_form'] ? [
-                'url' => $preview ? null : config('tapcard.resolver_url')."/api/c/{$view->token}/connect",
+                'url' => $preview ? null : "$api/connect",
                 // waktu render terenkripsi: kiriman < 2 detik dianggap bot (TRD §11)
                 't' => $preview ? null : Crypt::encryptString((string) time()),
             ] : null,

@@ -15,7 +15,7 @@ class BioBlock extends Model
 
     protected function casts(): array
     {
-        return ['data' => 'array', 'is_visible' => 'boolean', 'sort' => 'integer'];
+        return ['data' => 'array', 'is_visible' => 'boolean', 'sort' => 'integer', 'show_from' => 'datetime', 'show_until' => 'datetime'];
     }
 
     public function page(): BelongsTo
