@@ -64,6 +64,7 @@ class FormResponseController extends WorkspaceController
             'card' => $card ? ['token' => $card->card_token, 'label' => $card->label ?: 'Kartu '.$card->formattedShortCode()] : null,
             'columns' => $this->columns($block),
             'can_export' => $this->access()->has('leads.export.*') && BioPlan::rules($profile)['form_export'],
+            'upgrade' => BioPlan::rules($profile)['upgrade'],
             'summary' => FormStats::summary($block->public_id),
         ]]);
     }

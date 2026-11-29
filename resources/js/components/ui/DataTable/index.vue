@@ -51,7 +51,7 @@ function pickSort(v) {
 </script>
 
 <template>
-  <div class="grid gap-3">
+  <div class="grid grid-cols-1 gap-3"><!-- kolom minmax(0,1fr): tabel lebar menggulir di dalam AppTable, bukan melebarkan halaman -->
     <!-- muat pertama: kerangka berbentuk baris tabel (tinggi mirip hasil akhir → tidak ada lompatan tata letak) -->
     <div v-if="!rows" class="grid gap-1.5" aria-busy="true" aria-label="Memuat data">
       <AppSkeleton class="!h-10" />

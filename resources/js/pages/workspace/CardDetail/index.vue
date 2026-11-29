@@ -4,7 +4,7 @@
 // Kartu fisik: pemegang mengatur kode akun 6 angka agar kartu bisa dipakai masuk (kartu NFC + kode akun).
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CalendarDays, Check, CircleAlert, Copy, Eye, KeyRound, Nfc, Pause, Pencil, Play, QrCode, RefreshCw, Share2, Smartphone } from 'lucide-vue-next'
+import { CalendarDays, Check, CircleAlert, ClipboardList, Copy, Eye, KeyRound, Nfc, Pause, Pencil, Play, QrCode, RefreshCw, Share2, Smartphone } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
@@ -15,7 +15,7 @@ import AppSelect from '@/components/ui/AppSelect/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
 import CardVisual from '@/components/cards/CardVisual/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
-import { cardsApi } from '@/api/workspace'
+import { bioFormsApi, cardsApi } from '@/api/workspace'
 import { useRouter } from 'vue-router'
 import { useAction, useAsync } from '@/composables/useAsync'
 import { date, dateTime, num, relative, rupiah } from '@/lib/format'
@@ -24,6 +24,9 @@ import { useToastStore } from '@/stores/toast'
 const route = useRoute()
 const toast = useToastStore()
 const { data: card } = useAsync(() => cardsApi.get(route.params.token))
+// formulir di bio link kartu ini + jumlah jawaban (ringkasan server); gagal/tanpa akses = tidak ditampilkan
+const forms = ref([])
+bioFormsApi.forCard(route.params.token).then((r) => (forms.value = r.data)).catch(() => {})
 const router = useRouter()
 const renewing = ref(false)
 async function renew() {
@@ -149,6 +152,14 @@ async function copy() {
             <span class="font-medium text-fg">{{ card.profile.display_name }}</span>
             <span class="text-sm text-muted">Setiap kartu punya bio sendiri. Ubah kapan saja — {{ card.form === 'digital' ? 'tautan & QR tetap sama' : 'URL di chip & QR tetap sama, tidak perlu cetak ulang' }}.</span>
             <div><AppButton :to="`/cards/${card.token}/bio`"><Pencil class="size-5" /> Atur bio link</AppButton></div>
+            <div v-if="forms.length" class="grid gap-1 border-t border-line pt-3">
+              <span class="label">Jawaban formulir</span>
+              <RouterLink v-for="f in forms" :key="f.id" :to="`/forms/${f.id}/responses`" class="flex min-h-11 items-center gap-2 rounded-md px-2 no-underline hover:bg-surface">
+                <ClipboardList class="size-4 flex-none text-accent-text" aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate text-fg">{{ f.title }} <span class="text-sm text-muted">· {{ f.page.name }}</span></span>
+                <span class="font-mono text-sm">{{ f.total }}</span>
+              </RouterLink>
+            </div>
           </div>
           <div class="flex flex-wrap gap-2">
             <AppButton v-if="can('paused')" variant="secondary" :disabled="busy" @click="confirm = 'paused'"><Pause class="size-5" /> Jeda profil</AppButton>
