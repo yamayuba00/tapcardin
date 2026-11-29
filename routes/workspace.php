@@ -152,6 +152,8 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::get('/pipeline/stages', [ConnectionController::class, 'stages'])->name('stages');
 
     Route::get('/analytics/cards', [AnalyticsController::class, 'cards'])->name('analytics.cards');
+    Route::get('/analytics/advanced', [AnalyticsController::class, 'advanced'])->name('analytics.advanced');
+    Route::get('/analytics/advanced.csv', [AnalyticsController::class, 'advancedExport'])->middleware('throttle:10,1')->name('analytics.advanced.export');
     Route::get('/reports/cards', [CardReportController::class, 'index'])->name('reports.cards');
 
     // Design Studio (PRD §10.3)

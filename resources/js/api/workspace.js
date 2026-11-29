@@ -1,4 +1,4 @@
-import { http } from './client'
+import { http, toQuery } from './client'
 
 /** Endpoint workspace di app.{base} & {slug}.{base} (BSD §8.4). */
 export const meApi = {
@@ -160,6 +160,9 @@ export const scansApi = {
 
 export const analyticsApi = {
   cards: (days) => http.get('/api/analytics/cards', { days }),
+  /** Analitik lanjutan (Pro+): { from, to, card } → ringkasan harian per dimensi */
+  advanced: (params) => http.get('/api/analytics/advanced', params),
+  advancedExportUrl: (params) => `/api/analytics/advanced.csv?${toQuery(params)}`,
 }
 
 export const notificationsApi = {

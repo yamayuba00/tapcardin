@@ -1,6 +1,7 @@
 <script setup>
 // Satu blok bio link versi publik (lihat App\Support\Bio\BioBlocks::present). Blok "contacts" dirender oleh
 // PublicProfileView karena memakai daftar kontak profil. Iframe hanya dari asal yang diizinkan server (CSP frame-src).
+// Tautan memakai `go` (redirect pencatat klik di server, analitik lanjutan) bila ada; `url` asli untuk ikon & target.
 // Keamanan: semua isi pengguna dirender sebagai teks ({{ }}); tautan sudah disaring server (http/https/mailto/tel),
 // tautan WhatsApp produk & embed peta dibangun server. Gambar memakai width/height asli agar tidak ada lompatan tata letak.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -63,7 +64,7 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
 </script>
 
 <template>
-  <a v-if="block.type === 'button'" :href="link(block.url)" v-bind="linkAttrs(block.url)" :class="buttonCls">
+  <a v-if="block.type === 'button'" :href="link(block.go || block.url)" v-bind="linkAttrs(block.url)" :class="buttonCls">
     <span class="[overflow-wrap:anywhere]">{{ block.label }}</span>
     <ArrowUpRight v-if="external" class="size-5 flex-none" aria-hidden="true" />
   </a>
@@ -103,7 +104,7 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
   <ul v-else-if="block.type === 'grid'" :class="['grid gap-3', block.columns === 3 ? 'grid-cols-3' : 'grid-cols-2']">
     <li v-for="(it, i) in block.items" :key="i" class="min-w-0">
       <a
-        :href="link(it.url)"
+        :href="link(it.go || it.url)"
         v-bind="linkAttrs(it.url)"
         :class="['grid min-h-24 content-center justify-items-center gap-2 border border-line-strong bg-surface p-3 text-center text-fg no-underline hover:bg-surface-2', box, preview ? 'pointer-events-none' : '']"
       >
@@ -116,7 +117,7 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
   <component
     :is="block.url && !preview ? 'a' : 'figure'"
     v-else-if="block.type === 'image'"
-    :href="block.url && !preview ? block.url : undefined"
+    :href="block.url && !preview ? (block.go || block.url) : undefined"
     v-bind="block.url && !preview ? linkAttrs(block.url) : {}"
     :class="['block overflow-hidden border border-line bg-surface-2', box]"
   >
@@ -154,7 +155,7 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
 
   <ul v-else-if="block.type === 'social'" class="flex flex-wrap justify-center gap-3" aria-label="Media sosial">
     <li v-for="(s, i) in block.items" :key="i">
-      <a :href="link(s.url)" v-bind="linkAttrs(s.url)" :aria-label="NETWORK[s.network] ?? s.network" :title="NETWORK[s.network]"
+      <a :href="link(s.go || s.url)" v-bind="linkAttrs(s.url)" :aria-label="NETWORK[s.network] ?? s.network" :title="NETWORK[s.network]"
         :class="['grid size-12 place-items-center rounded-full border border-line-strong bg-surface text-fg hover:bg-surface-2', preview ? 'pointer-events-none' : '']">
         <BlockIcon :social="s.network" class="size-5" />
       </a>
@@ -168,7 +169,7 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
         <span class="font-semibold leading-tight [overflow-wrap:anywhere]">{{ p.name }}</span>
         <span v-if="p.price !== null" class="text-sm font-semibold text-accent-text">{{ rupiah(p.price) }}</span>
         <span v-if="p.note" class="text-sm text-muted [overflow-wrap:anywhere]">{{ p.note }}</span>
-        <a :href="link(p.order_url)" target="_blank" rel="noopener nofollow"
+        <a :href="link(p.go || p.order_url)" target="_blank" rel="noopener nofollow"
           :class="['mt-2 flex min-h-11 items-center justify-center gap-1.5 bg-accent px-3 text-sm font-semibold text-accent-ink no-underline hover:opacity-90', corner, preview ? 'pointer-events-none' : '']">
           <MessageCircle class="size-4 flex-none" aria-hidden="true" /> <span class="truncate">{{ block.button }}</span>
         </a>
@@ -190,7 +191,7 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
       <div class="grid min-w-0 flex-1 gap-0.5">
         <span v-if="block.label" class="font-semibold [overflow-wrap:anywhere]">{{ block.label }}</span>
         <span class="text-sm text-muted [overflow-wrap:anywhere]">{{ block.address }}</span>
-        <a :href="link(block.open_url)" target="_blank" rel="noopener" :class="['w-fit text-sm font-semibold text-accent-text', preview ? 'pointer-events-none' : '']">Buka di Google Maps</a>
+        <a :href="link(block.go || block.open_url)" target="_blank" rel="noopener" :class="['w-fit text-sm font-semibold text-accent-text', preview ? 'pointer-events-none' : '']">Buka di Google Maps</a>
       </div>
     </div>
   </section>

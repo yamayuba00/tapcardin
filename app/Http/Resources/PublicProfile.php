@@ -13,6 +13,26 @@ use Illuminate\Support\Facades\Storage;
 /** Bentuk JSON profil publik (P-01) — dipakai resolver dan preview editor profil. */
 final class PublicProfile
 {
+    /**
+     * Tautan blok lewat redirect pencatat klik `/c/{token}/b/{blok}/{butir}` (`go`), tujuan asli tetap di `url`
+     * (untuk ikon & target _blank). Tanpa JS pihak ketiga; tujuan diambil server dari blok tersimpan.
+     */
+    private static function tracked(array $b, ?string $base): array
+    {
+        if ($base === null) {
+            return $b;
+        }
+        $go = "$base/b/{$b['id']}";
+        match ($b['type']) {
+            'button', 'image' => ($b['url'] ?? null) ? $b['go'] = $go : null,
+            'map' => $b['go'] = $go,
+            'grid', 'social', 'product' => $b['items'] = array_map(fn ($it, $i) => $it + ['go' => "$go/$i"], $b['items'] ?? [], array_keys($b['items'] ?? [])),
+            default => null,
+        };
+
+        return $b;
+    }
+
     public static function from(CardView $view, bool $preview = false, ?string $event = null): array
     {
         $p = $view->profile;
@@ -70,7 +90,7 @@ final class PublicProfile
                 ];
             }, $view->fields))),
             // blok di luar jadwal tampil tidak dikirim sama sekali
-            'blocks' => $view->blocks === null ? null : array_map(fn ($b) => BioBlocks::present($b['id'], $b['type'], $b['data']) + ($b['type'] === 'form' ? [
+            'blocks' => $view->blocks === null ? null : array_map(fn ($b) => self::tracked(BioBlocks::present($b['id'], $b['type'], $b['data']), $preview ? null : $base) + ($b['type'] === 'form' ? [
                 // alamat kirim & waktu render terenkripsi (anti-bot) per formulir
                 'url' => $preview ? null : "$api/forms/{$b['id']}",
                 't' => $preview ? null : Crypt::encryptString((string) time()),

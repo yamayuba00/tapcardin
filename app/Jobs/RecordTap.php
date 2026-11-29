@@ -7,6 +7,7 @@ use App\Enums\CardStatus;
 use App\Models\Card;
 use App\Models\Tap;
 use App\Models\TeamMember;
+use App\Support\Analytics\CardDims;
 use App\Support\Notify;
 use App\Support\Queues;
 use App\Support\Webhooks\WebhookPayload;
@@ -71,6 +72,10 @@ class RecordTap implements ShouldQueue
                 'city' => $this->ctx->city,
                 'device' => $this->ctx->device,
                 'browser' => $this->ctx->browser,
+                'channel' => $channel = $this->ctx->channel ?? CardDims::channel($this->ctx->source, false, $card->isDigital()),
+                'utm_source' => $this->ctx->utmSource ?? null,
+                'utm_medium' => $this->ctx->utmMedium ?? null,
+                'utm_campaign' => $this->ctx->utmCampaign ?? null,
                 'created_at' => $at,
             ]);
         } catch (UniqueConstraintViolationException) {
@@ -78,6 +83,11 @@ class RecordTap implements ShouldQueue
         }
 
         Card::whereKey($card->id)->update(['last_tap_at' => $at]);
+        // analitik lanjutan: ringkasan harian per dimensi (hanya tap yang lolos filter bot & dedupe sampai ke sini)
+        CardDims::add($this->tenantId, $card->id, $at, [
+            'channel' => $channel, 'device' => $this->ctx->device, 'city' => $this->ctx->city,
+            'utm_source' => $this->ctx->utmSource ?? null, 'utm_medium' => $this->ctx->utmMedium ?? null, 'utm_campaign' => $this->ctx->utmCampaign ?? null,
+        ]);
         Webhooks::emit($this->tenantId, 'tap.recorded', fn () => ['card' => WebhookPayload::cardRef($card), 'holder' => WebhookPayload::user($card->loadMissing('holder')->holder),
             'source' => $this->ctx->source, 'city' => $this->ctx->city, 'country' => $this->ctx->country,
             'device' => $this->ctx->device, 'browser' => $this->ctx->browser, 'at' => $at->toIso8601String()]);

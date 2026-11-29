@@ -11,12 +11,14 @@ use App\Enums\LeadSource;
 use App\Exceptions\ApiError;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\SpaController;
+use App\Jobs\RecordBioClick;
 use App\Models\Card;
 use App\Models\ProductEvent;
 use App\Models\ProfileField;
 use App\Models\Tap;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Bio\BioBlocks;
 use App\Support\CardPeriod;
 use App\Support\Contacts\ContactTypes;
 use App\Support\Contacts\ContactValue;
@@ -24,6 +26,7 @@ use App\Support\Crockford;
 use App\Support\Hasher;
 use App\Support\Phone;
 use App\Support\Qr\SvgRenderer;
+use App\Support\UserAgent;
 use App\Support\VCard;
 use App\Tenancy\CurrentTenant;
 use App\Tenancy\TenantScope;
@@ -135,19 +138,56 @@ class PublicCardController extends Controller
     }
 
     /** GET /c/{token}/l/{field} — redirect tautan + hitung klik. */
-    public function link(string $token, string $field): RedirectResponse
+    public function link(Request $request, string $token, string $field): RedirectResponse
     {
         $view = self::activeView($token);
         $f = collect($view->fields)->firstWhere('id', $field);
         abort_if($f === null, 404);
 
         ProfileField::withoutGlobalScope(TenantScope::class)->where('public_id', $field)->increment('click_count');
+        self::recordClick($request, $view, 'f:'.$field);
 
         $type = ContactTypes::get($f['type']);
         $target = $type ? ContactValue::href($type, $f['value'], $f['meta'] ?? []) : null;
         abort_if($target === null, 404); // salin/teks saja: tidak ada tujuan
 
         return redirect()->away($target);
+    }
+
+    /**
+     * GET /c/{token}/b/{block}/{item?} — klik tombol / petak / ikon sosial / produk / peta di bio link → tujuan blok itu
+     * (dibaca dari blok tersimpan yang sedang tampil, bukan dari parameter) + catat klik untuk analitik lanjutan.
+     */
+    public function block(Request $request, string $token, string $block, ?string $item = null): RedirectResponse
+    {
+        $view = self::activeView($token);
+        $b = collect($view->liveBlocks() ?? [])->firstWhere('id', $block);
+        abort_if($b === null, 404);
+        $p = BioBlocks::present($b['id'], $b['type'], $b['data']);
+        $i = $item === null ? null : (int) $item;
+        $target = match ($b['type']) {
+            'button', 'image' => $i === null ? ($p['url'] ?? null) : null,
+            'map' => $i === null ? ($p['open_url'] ?? null) : null,
+            'grid', 'social' => $i === null ? null : ($p['items'][$i]['url'] ?? null),
+            'product' => $i === null ? null : ($p['items'][$i]['order_url'] ?? null),
+            default => null,
+        };
+        abort_if(! is_string($target) || ! preg_match('#^(https?://|mailto:|tel:)#i', $target), 404);
+        self::recordClick($request, $view, $i === null ? $block : "$block:$i");
+
+        return redirect()->away($target);
+    }
+
+    /** Klik dihitung sekali per pengunjung per tujuan per 30 menit; bot & pratinjau link diabaikan (sama dengan tap). */
+    private static function recordClick(Request $request, CardView $view, string $target): void
+    {
+        if (! $view->tenantId || UserAgent::isBot($request->userAgent())) {
+            return;
+        }
+        $seen = 'click:seen:'.$view->cardId.':'.$target.':'.Hasher::ip($request->ip().'|'.$request->userAgent());
+        if (Cache::add($seen, 1, now()->addMinutes(30))) {
+            RecordBioClick::dispatch($view->tenantId, $view->cardId, $target, now()->toIso8601String());
+        }
     }
 
     /** SVG QR kartu (dipakai layar QC & preview). Kartu digital Free: QR periode berjalan, jadi cache singkat. */

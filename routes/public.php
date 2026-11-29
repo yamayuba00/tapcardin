@@ -28,5 +28,6 @@ Route::controller(PublicCardController::class)->where(['token' => '[0-9A-Za-z]{1
 
     Route::get('/c/{token}/vcard', 'vcard')->middleware('throttle:vcard')->name('card.vcard');
     Route::get('/c/{token}/l/{field}', 'link')->name('card.link');
+    Route::get('/c/{token}/b/{block}/{item?}', 'block')->where(['block' => '[0-9A-Z]{26}', 'item' => '[0-9]{1,2}'])->middleware('throttle:tap')->name('card.block');
     Route::get('/c/{token}/qr.svg', 'qr')->name('card.qr');
 });

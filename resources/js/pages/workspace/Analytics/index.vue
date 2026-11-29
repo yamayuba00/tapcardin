@@ -2,6 +2,7 @@
 // U-08 / AN-01 — tap per hari (total vs unik), sumber, perangkat, kota, per kartu, klik tautan.
 // Dimuat ulang otomatis tiap 1 menit tanpa mengosongkan tampilan (angka diganti di tempat).
 import { computed, ref, watch } from 'vue'
+import AdvancedAnalytics from '@/components/analytics/AdvancedAnalytics/index.vue'
 import AppMeter from '@/components/ui/AppMeter/index.vue'
 import AppPanel from '@/components/ui/AppPanel/index.vue'
 import AppSegmented from '@/components/ui/AppSegmented/index.vue'
@@ -86,4 +87,6 @@ watch(days, () => load(), { immediate: true })
       </AppPanel>
     </div>
   </template>
+
+  <AdvancedAnalytics />
 </template>

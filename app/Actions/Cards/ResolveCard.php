@@ -35,7 +35,7 @@ final class ResolveCard
         // & per jaringan, AppServiceProvider), bot & kunjungan ulang tidak dihitung (countable).
         if ($view->tenantId && in_array($view->status, ['active', 'lost', 'paused'], true) && ! $view->expired()
             && self::countable($request, $view->cardId)) {
-            RecordTap::dispatch($view->tenantId, $view->cardId, TapContext::fromRequest($request));
+            RecordTap::dispatch($view->tenantId, $view->cardId, TapContext::fromRequest($request, digital: $view->digital));
         }
 
         $inactive = fn (string $reason) => ['state' => 'inactive', 'reason' => $reason, 'brand' => $this->brand($view)];
