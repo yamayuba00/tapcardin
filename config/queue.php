@@ -73,6 +73,29 @@ return [
             'after_commit' => false,
         ],
 
+        // Job panjang (antrean low & mail: impor CSV, render batch, blast, pengumuman) — driver sama dengan
+        // QUEUE_CONNECTION tetapi retry_after > timeout job terpanjang (900 dtk), agar job yang masih berjalan tidak
+        // diambil ulang worker lain. Worker: `queue:work long --queue=low,...` (deploy/supervisor/tapcard.conf).
+        'long' => match (env('QUEUE_CONNECTION', 'database')) {
+            'redis' => [
+                'driver' => 'redis',
+                'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+                'queue' => 'low',
+                'retry_after' => (int) env('QUEUE_LONG_RETRY_AFTER', 1000),
+                'block_for' => null,
+                'after_commit' => false,
+            ],
+            'sync' => ['driver' => 'sync'],
+            default => [
+                'driver' => 'database',
+                'connection' => env('DB_QUEUE_CONNECTION'),
+                'table' => env('DB_QUEUE_TABLE', 'jobs'),
+                'queue' => 'low',
+                'retry_after' => (int) env('QUEUE_LONG_RETRY_AFTER', 1000),
+                'after_commit' => false,
+            ],
+        },
+
         'deferred' => [
             'driver' => 'deferred',
         ],

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Events\NotificationCreated;
 use App\Models\Notification;
+use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -24,7 +25,7 @@ class BroadcastNotification implements ShouldQueue
 
     public function __construct(public int $notificationId, public string $userPublicId, public ?string $tenantPublicId)
     {
-        $this->onQueue('broadcast');
+        $this->onQueue(Queues::BROADCAST);
     }
 
     public function handle(): void

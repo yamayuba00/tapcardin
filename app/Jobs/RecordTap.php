@@ -8,6 +8,7 @@ use App\Models\Card;
 use App\Models\Tap;
 use App\Models\TeamMember;
 use App\Support\Notify;
+use App\Support\Queues;
 use App\Support\Webhooks\WebhookPayload;
 use App\Support\Webhooks\Webhooks;
 use App\Tenancy\TenantAwareJob;
@@ -30,7 +31,7 @@ class RecordTap implements ShouldQueue
         public int $cardId,
         public TapContext $ctx,
     ) {
-        $this->onQueue('taps');
+        $this->onQueue(Queues::TAPS);
     }
 
     public function handle(): void

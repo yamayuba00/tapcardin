@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Support\Mail\EmailContent;
 use App\Support\Mail\MailLayout;
+use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -12,13 +13,16 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Email untuk satu notifikasi (lihat EmailContent). Dikirim lewat antrean `notify` setelah transaksi selesai, jadi
+ * Email untuk satu notifikasi (lihat EmailContent). Dikirim lewat antrean `notify` (jenis keamanan & uang: `critical`) setelah transaksi selesai, jadi
  * SMTP lambat/gagal tidak memperlambat atau menggagalkan aksi pengguna. Data sudah ikut di payload (tanpa query ulang).
  * Tampilan: resources/views/mail/layout(.text).blade.php — sama dengan email undangan.
  */
 class NotificationMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+
+    /** Jenis yang tidak boleh tertahan di belakang email notifikasi biasa → antrean `critical`. */
+    public const CRITICAL = ['password_reset', 'account_deleted', 'lost_card_tapped', 'invoice_paid', 'subscription_past_due', 'order_unpaid'];
 
     public int $tries = 3;
 
@@ -30,7 +34,7 @@ class NotificationMail extends Mailable implements ShouldQueue
      */
     public function __construct(public string $type, public array $data, public string $recipientName, public string $baseUrl, public ?string $workspace = null)
     {
-        $this->onQueue('notify');
+        $this->onQueue(in_array($type, self::CRITICAL, true) ? Queues::CRITICAL : Queues::NOTIFY);
         $this->afterCommit();
     }
 

@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\Notification;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -20,7 +21,8 @@ class SendAnnouncement implements ShouldQueue
 
     public function __construct(public int $announcementId)
     {
-        $this->onQueue('notify');
+        // pengumuman ke semua pengguna = massal → low (koneksi long: bisa > 90 dtk)
+        $this->onConnection(Queues::LONG)->onQueue(Queues::LOW);
     }
 
     public function handle(): void

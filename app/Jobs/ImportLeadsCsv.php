@@ -8,6 +8,7 @@ use App\Exceptions\ApiError;
 use App\Models\LeadImport;
 use App\Support\Csv\CsvReader;
 use App\Support\Notify;
+use App\Support\Queues;
 use App\Tenancy\TenantAwareJob;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -34,7 +35,7 @@ class ImportLeadsCsv implements ShouldQueue
 
     public function __construct(public int $tenantId, public int $importId)
     {
-        $this->onQueue('leads');
+        $this->onConnection(Queues::LONG)->onQueue(Queues::LOW);
     }
 
     public function handle(CreateConnection $create): void

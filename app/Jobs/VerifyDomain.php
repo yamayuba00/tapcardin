@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\TenantDomain;
 use App\Support\Audit;
 use App\Support\Dns\DnsResolver;
+use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -21,7 +22,7 @@ class VerifyDomain implements ShouldQueue
 
     public function __construct(public int $domainId)
     {
-        $this->onQueue('default');
+        $this->onQueue(Queues::DEFAULT);
     }
 
     public static function checkingKey(int $domainId): string

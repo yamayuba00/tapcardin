@@ -7,6 +7,7 @@ use App\Models\EmailBlast;
 use App\Models\EmailBlastRecipient;
 use App\Models\EmailUnsubscribe;
 use App\Models\User;
+use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -31,7 +32,7 @@ class SendBlastBatch implements ShouldQueue
     /** @param  list<int>  $recipientIds */
     public function __construct(public int $blastId, public array $recipientIds)
     {
-        $this->onQueue('mail');
+        $this->onConnection(Queues::LONG)->onQueue(Queues::MAIL);
     }
 
     public function handle(): void

@@ -55,7 +55,7 @@ class BatchGenerationTest extends TestCase
         $this->api('POST', "/batches/{$b->public_id}/generate")->assertOk()
             ->assertJsonPath('data.status', 'draft')->assertJsonPath('data.generation.running', true)->assertJsonPath('data.counts.tokens', 0);
 
-        Queue::assertPushedOn('render', GenerateBatchChunk::class, fn ($j) => [$j->from, $j->to] === [1, 50]);
+        Queue::assertPushedOn('low', GenerateBatchChunk::class, fn ($j) => [$j->from, $j->to] === [1, 50]);
         Queue::assertPushedWithChain(GenerateBatchChunk::class, [
             new GenerateBatchChunk($b->id, 51, 100), new GenerateBatchChunk($b->id, 101, 120), new FinalizeBatchBundle($b->id),
         ]);

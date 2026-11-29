@@ -7,6 +7,7 @@ use App\Exceptions\ApiError;
 use App\Jobs\FinalizeBatchBundle;
 use App\Jobs\GenerateBatchChunk;
 use App\Models\Batch;
+use App\Support\Queues;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 
@@ -42,7 +43,7 @@ final class GenerateBatchTokens
             $batch->update(['tokens_started_at' => now(), 'tokens_error' => null]);
 
             // berurutan: bagian CSV tersusun rapi & satu kegagalan menghentikan sisanya (dilanjutkan lewat tombol)
-            DB::afterCommit(fn () => Bus::chain($jobs)->onQueue('render')->dispatch());
+            DB::afterCommit(fn () => Bus::chain($jobs)->onConnection(Queues::LONG)->onQueue(Queues::LOW)->dispatch());
         });
     }
 

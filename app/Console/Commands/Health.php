@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\Payment\PaymentService;
 use App\Support\ErrorRate;
+use App\Support\Queues;
 use App\Support\Shipping\ShippingProvider;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -16,8 +17,6 @@ use Throwable;
 class Health extends Command
 {
     /** Antrean yang dikerjakan worker (deploy/supervisor/tapcard.conf). */
-    private const QUEUES = ['taps', 'notify', 'leads', 'default', 'render', 'broadcast', 'webhooks'];
-
     protected $signature = 'tapcard:health {--json}';
 
     protected $description = 'Periksa kesehatan sistem dan ambang pemasangan Redis';
@@ -59,7 +58,7 @@ class Health extends Command
         $pending = 0;
         try {
             $queue = Queue::connection();
-            foreach (self::QUEUES as $name) {
+            foreach (Queues::all() as $name) {
                 $pending += $queue->size($name);
                 $created = $queue->creationTimeOfOldestPendingJob($name);
                 $lag = max($lag, $created ? time() - (int) $created : 0);

@@ -7,6 +7,7 @@ use App\Jobs\DeliverWebhook;
 use App\Models\Tenant;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
+use App\Support\Queues;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ use Throwable;
  */
 final class Webhooks
 {
-    public const QUEUE = 'webhooks';
+    public const QUEUE = Queues::WEBHOOKS;
 
     /** Jeda percobaan ulang setelah gagal ke-1..6 (detik): 1m, 5m, 30m, 2j, 6j, 12j. */
     public const BACKOFF = [60, 300, 1800, 7200, 21600, 43200];

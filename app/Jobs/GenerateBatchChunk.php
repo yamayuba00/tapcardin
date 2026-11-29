@@ -8,6 +8,7 @@ use App\Models\Batch;
 use App\Models\Card;
 use App\Support\Base62;
 use App\Support\Crockford;
+use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -33,7 +34,10 @@ class GenerateBatchChunk implements ShouldQueue
 
     public array $backoff = [10, 60];
 
-    public function __construct(public int $batchId, public int $from, public int $to) {}
+    public function __construct(public int $batchId, public int $from, public int $to)
+    {
+        $this->onConnection(Queues::LONG)->onQueue(Queues::LOW);
+    }
 
     public static function partPath(Batch $batch, int $from): string
     {

@@ -137,4 +137,17 @@ return [
         'per_minute' => max(1, (int) env('BLAST_PER_MINUTE', 60)),
         'address' => env('MAIL_COMPANY_ADDRESS', 'TapCard · Indonesia'),
     ],
+
+    // Prioritas antrean (App\Support\Queues). Kunci = program supervisor (deploy/supervisor/tapcard.conf), isi = urutan
+    // --queue worker itu (kiri = didahulukan). Antrean massal punya worker sendiri agar blast/impor tidak menahan notifikasi.
+    // `leads` & `render` = nama lama, ikut dikuras worker low sampai kosong.
+    'queues' => [
+        'workers' => [
+            'tapcard-queue' => ['critical', 'taps', 'notify', 'default'],
+            'tapcard-broadcast' => ['broadcast'],
+            'tapcard-webhooks' => ['webhooks'],
+            'tapcard-mail' => ['mail'],
+            'tapcard-low' => ['low', 'leads', 'render'],
+        ],
+    ],
 ];

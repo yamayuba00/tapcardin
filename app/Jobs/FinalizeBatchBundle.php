@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\BatchStatus;
 use App\Models\Batch;
 use App\Support\Audit;
+use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -19,7 +20,10 @@ class FinalizeBatchBundle implements ShouldQueue
 
     public int $tries = 3;
 
-    public function __construct(public int $batchId) {}
+    public function __construct(public int $batchId)
+    {
+        $this->onConnection(Queues::LONG)->onQueue(Queues::LOW);
+    }
 
     public function handle(): void
     {

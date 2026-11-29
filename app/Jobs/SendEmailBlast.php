@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\EmailBlast;
 use App\Models\EmailBlastRecipient;
 use App\Support\Blast\BlastAudience;
+use App\Support\Queues;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -28,7 +29,7 @@ class SendEmailBlast implements ShouldQueue
 
     public function __construct(public int $blastId)
     {
-        $this->onQueue('mail');
+        $this->onConnection(Queues::LONG)->onQueue(Queues::MAIL);
     }
 
     public function handle(): void

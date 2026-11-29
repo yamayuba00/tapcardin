@@ -133,9 +133,17 @@ php artisan storage:link
 npm run build                                       # atau `npm run dev` untuk hot reload
 
 php artisan serve --port=8000
-php artisan queue:work --queue=taps,notify,leads,default,render,broadcast,webhooks,mail   # wajib: tap, notifikasi, siaran realtime, webhook & email blast lewat antrean
+php artisan queue:work --queue=critical,taps,notify,default,broadcast,webhooks   # wajib: tap, notifikasi, siaran realtime & webhook
+php artisan queue:work long --queue=mail,low       # email blast, impor CSV, render batch, pengumuman, ringkasan formulir
 php artisan schedule:work                                          # pengingat, statistik, langganan
 ```
+
+**Prioritas antrean** (`App\Support\Queues`, `config('tapcard.queues.workers')`, `deploy/supervisor/tapcard.conf`):
+`critical` (email reset password, akun dihapus, kartu hilang di-tap, pembayaran) → `taps` → `notify` (notifikasi & email
+lain) → `default` dikerjakan satu worker berurutan; `broadcast`, `webhooks`, `mail` (blast) dan `low` (impor CSV, render
+batch, pengumuman massal, hitung ulang ringkasan formulir) punya worker sendiri sehingga pekerjaan massal tidak pernah menahan
+notifikasi. `mail` & `low` memakai koneksi `long` (`QUEUE_LONG_RETRY_AFTER`, bawaan 1000 dtk) agar job panjang tidak diambil
+ulang di tengah jalan. Antrean lama `leads`/`render` ikut dikuras worker `tapcard-low`.
 
 Host lokal memakai `*.localhost` (otomatis ke 127.0.0.1, tanpa edit file hosts): `localhost:8000` (landing),
 `app.localhost:8000`, `tap.localhost:8000`, `panel.localhost:8000`, `wbh.localhost:8000` (dokumentasi webhook untuk developer;
