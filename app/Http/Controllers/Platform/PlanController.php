@@ -30,6 +30,8 @@ class PlanController extends PlatformController
         'custom_stages' => 'Tahap pipeline kustom (segera hadir)', 'lead_fields' => 'Field lead kustom (segera hadir)', 'auto_assign' => 'Penugasan otomatis (segera hadir)',
         'webhooks' => 'Webhook keluar (hanya workspace perusahaan)', 'events_checkin' => 'Check-in event',
         'lead_summary' => 'Ringkasan lead', 'custom_handle' => 'Tautan @nama sendiri', 'priority_support' => 'Dukungan prioritas',
+        'bio_domain' => 'Domain sendiri bio link (Pro+)', 'advanced_analytics' => 'Analitik lanjutan (Pro+)', 'pixel_seo' => 'Pixel & SEO (Pro+)',
+        'form_autoreply' => 'Balasan otomatis formulir (Pro+)', 'block_schedule' => 'Jadwal tampil blok (Pro+)',
     ];
 
     public function index(): JsonResponse

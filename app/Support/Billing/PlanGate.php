@@ -17,6 +17,11 @@ final class PlanGate
         'reminders' => 'Follow-up & pengingat',
         'lead_summary' => 'Ringkasan lead',
         'custom_handle' => 'Tautan @nama sendiri',
+        'bio_domain' => 'Domain sendiri',
+        'advanced_analytics' => 'Analitik lanjutan',
+        'pixel_seo' => 'Pixel & SEO',
+        'form_autoreply' => 'Balasan otomatis formulir',
+        'block_schedule' => 'Jadwal tampil blok',
     ];
 
     public static function allows(Tenant $tenant, string $feature): bool

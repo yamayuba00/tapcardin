@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
  * Untuk semua paket digital: 1 bio link (tapcard.digital_card.bio_pages), label "Dibuat dengan TapCard" selalu tampil,
  * tanpa kuota tap, dan 1 profil per akun (`profiles_per_user` = 1; setiap kartu tetap punya bio sendiri, lihat
  * ProvisionCardProfile). Webhook & integrasi bukan bagian paket digital (webhook hanya di workspace perusahaan).
+ * Fitur Pro+ (PRO_PLUS) dikunci lewat PlanGate (`plans.features`).
  */
 final class DigitalTiers
 {
@@ -29,6 +30,12 @@ final class DigitalTiers
 
     /** Potongan tahunan dibanding 4× harga 3 bulan. */
     public const YEARLY_DISCOUNT = 30000;
+
+    /**
+     * Fitur khusus Pro+: domain sendiri untuk bio link, analitik lanjutan (klik per blok, sumber, UTM, kota, perangkat,
+     * CSV), Meta Pixel/GA4 + SEO pratinjau tautan, balasan otomatis formulir, dan jadwal tampil blok.
+     */
+    public const PRO_PLUS = ['bio_domain', 'advanced_analytics', 'pixel_seo', 'form_autoreply', 'block_schedule'];
 
     public const BLOCKS_FREE = ['save_contact', 'contacts', 'button', 'text', 'video', 'divider'];
 
@@ -48,6 +55,7 @@ final class DigitalTiers
             'lead_fields' => false, 'auto_assign' => false, 'webhooks' => false, 'dynamic_qr' => false,
             'events_checkin' => false, 'custom_domain' => false, 'event_mode' => true, 'pipeline' => true,
             'reminders' => false, 'lead_summary' => false, 'custom_handle' => false, 'priority_support' => false,
+            ...array_fill_keys(self::PRO_PLUS, false),
         ];
         $base = ['members' => 1, 'cards_active' => 1, 'profiles_per_user' => 1, 'audit_days' => 0];
         $pro = ['reminders' => true, 'lead_summary' => true, 'custom_handle' => true, 'dynamic_qr' => true];
@@ -81,8 +89,9 @@ final class DigitalTiers
                 $base + ['connections' => null, 'analytics_days' => 365,
                     'bio_blocks' => null, 'bio_forms' => null, 'bio_form_export' => true, 'bio_theme_custom' => true,
                     'bio_theme_presets' => true, 'bio_upgrade_label' => 'Pro+'],
-                [...$none, ...$pro, 'priority_support' => true], 'Dilayani lebih dulu',
-                ['Semua fitur Pro', 'Dukungan prioritas: pertanyaan Anda dijawab lebih dulu']],
+                [...$none, ...$pro, 'priority_support' => true, ...array_fill_keys(self::PRO_PLUS, true)], 'Merek & data sendiri',
+                ['Semua fitur Pro + dukungan prioritas', 'Domain sendiri, mis. kartu.namaanda.com', 'Analitik lanjutan: klik per tombol, sumber & UTM',
+                    'Meta Pixel, Google Analytics & SEO tautan', 'Balasan otomatis formulir & jadwal tampil blok']],
         ];
     }
 
@@ -124,6 +133,7 @@ final class DigitalTiers
         $num = fn ($n) => number_format((int) $n, 0, ',', '.');
         $blocks = fn (array $types) => fn (Plan $p) => ($p->limits['bio_blocks'] ?? null) === null
             || ! array_diff($types, (array) $p->limits['bio_blocks']);
+        $feature = fn (string $f) => fn (Plan $p) => (bool) ($p->features[$f] ?? false);
         $rows = [
             ['Bio link', 'Kartu digital & 1 bio link', fn () => true],
             ['Bio link', 'Tombol, teks, kontak, video, pembatas', $blocks(['button', 'text', 'contacts', 'video'])],
@@ -131,6 +141,9 @@ final class DigitalTiers
             ['Bio link', 'Produk, FAQ, testimoni, peta, hitung mundur', $blocks(['product', 'faq', 'testimonial', 'map', 'countdown'])],
             ['Bio link', 'Tema siap pakai', fn (Plan $p) => ($p->limits['bio_theme_presets'] ?? true) !== false],
             ['Bio link', 'Warna & font bebas', fn (Plan $p) => ($p->limits['bio_theme_custom'] ?? true) !== false],
+            ['Bio link', 'Jadwal tampil blok (mulai & berakhir)', $feature('block_schedule')],
+            ['Bio link', 'Domain sendiri (kartu.namaanda.com)', $feature('bio_domain')],
+            ['Bio link', 'Meta Pixel, Google Analytics 4 & SEO tautan', $feature('pixel_seo')],
             ['Bio link', 'Label "Dibuat dengan TapCard"', fn () => 'Selalu tampil'],
             ['Formulir', 'Formulir di bio link', fn (Plan $p) => match (true) {
                 ! array_key_exists('bio_forms', $p->limits ?? []) || $p->limits['bio_forms'] === null => 'Tanpa batas',
@@ -138,9 +151,11 @@ final class DigitalTiers
                 default => $num($p->limits['bio_forms']),
             }],
             ['Formulir', 'Unduh jawaban (CSV)', fn (Plan $p) => ($p->limits['bio_form_export'] ?? true) !== false],
+            ['Formulir', 'Balasan otomatis ke pengisi', $feature('form_autoreply')],
             ['Koneksi & lead', 'Koneksi tersimpan', fn (Plan $p) => ($p->limits['connections'] ?? null) === null ? 'Tanpa batas' : $num($p->limits['connections'])],
             ['Koneksi & lead', 'Follow-up & pengingat', fn (Plan $p) => (bool) ($p->features['reminders'] ?? false)],
             ['Koneksi & lead', 'Ringkasan lead', fn (Plan $p) => (bool) ($p->features['lead_summary'] ?? false)],
+            ['Koneksi & lead', 'Analitik lanjutan: klik per tombol, sumber, UTM, kota, perangkat', $feature('advanced_analytics')],
             ['Koneksi & lead', 'Riwayat analitik', fn (Plan $p) => ($p->limits['analytics_days'] ?? null) === null ? 'Tanpa batas' : $num($p->limits['analytics_days']).' hari'],
             ['Akun', 'QR aman (dinamis) sekali pakai', fn (Plan $p) => (bool) ($p->features['dynamic_qr'] ?? false)],
             ['Akun', 'Tautan @nama sendiri', fn (Plan $p) => (bool) ($p->features['custom_handle'] ?? false)],

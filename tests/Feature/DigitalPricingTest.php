@@ -64,7 +64,7 @@ class DigitalPricingTest extends TestCase
         $show = $this->getJson('http://localhost/api/showcase')->assertOk()->json('data');
         $this->assertSame(array_keys($expect), array_column($show['plans'], 'key'));
         $this->assertSame('digital_pro', collect($show['plans'])->firstWhere('recommended', true)['key']);
-        $this->assertSame(['Tampil profesional', 'Jualan & promosi', 'Kejar prospek', 'Dilayani lebih dulu'], array_slice(array_column($show['plans'], 'tagline'), 1));
+        $this->assertSame(['Tampil profesional', 'Jualan & promosi', 'Kejar prospek', 'Merek & data sendiri'], array_slice(array_column($show['plans'], 'tagline'), 1));
         $this->assertArrayNotHasKey('tap_quota', $show['digital_card']);
         $row = collect($show['comparison'])->firstWhere('label', 'Label "Dibuat dengan TapCard"');
         $this->assertSame(array_fill_keys(array_keys($expect), 'Selalu tampil'), $row['values']);
@@ -139,7 +139,7 @@ class DigitalPricingTest extends TestCase
 
         // Pro: semua blok, follow-up, ringkasan lead, @nama
         $this->onPlan($rina, 'digital_pro');
-        $this->assertSame([], (array) $this->api('GET', '/me')->json('data.workspace.locked'));
+        $this->assertSame(['bio_domain', 'advanced_analytics', 'pixel_seo', 'form_autoreply', 'block_schedule'], array_keys((array) $this->api('GET', '/me')->json('data.workspace.locked')), 'Pro: hanya fitur Pro+ yang terkunci');
         $this->api('POST', "/leads/{$lead['id']}/reminders", ['due_at' => now()->addDay()->toIso8601String()])->assertCreated();
         $this->api('GET', '/leads/dashboard')->assertOk();
         $this->api('PATCH', '/me', ['handle' => 'rina'])->assertOk()->assertJsonPath('data.handle', 'rina');
