@@ -45,7 +45,7 @@ onMounted(() => {
 
 const rupiah = (n) => (n == null ? '—' : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n))
 const num = (n) => new Intl.NumberFormat('id-ID').format(n ?? 0)
-const digital = computed(() => show.value.digital_card ?? { tap_quota: 1500, bio_pages: 1, topup_taps: 2000, topup_price: 70000 })
+const digital = computed(() => show.value.digital_card ?? { bio_pages: 1 })
 // Katalog kartu (card_products, CardProduct): ID badge dipisah dari kartu fisik NFC biasa
 const isIdBadge = (c) => /ID Badge/i.test(c.name)
 const physicalCards = computed(() => (show.value.card_products ?? []).filter((c) => !isIdBadge(c)))
@@ -53,7 +53,8 @@ const idBadge = computed(() => (show.value.card_products ?? []).find(isIdBadge) 
 const cardFrom = computed(() => (physicalCards.value.length ? Math.min(...physicalCards.value.map((c) => c.price)) : null))
 const pvc = computed(() => physicalCards.value.find((c) => c.chip === 'ntag215') ?? physicalCards.value[0] ?? null)
 const secure = computed(() => physicalCards.value.find((c) => c.chip === 'ntag424') ?? null)
-const personalPro = computed(() => (show.value.plans ?? []).find((p) => p.key === 'personal_pro') ?? null)
+// paket termurah dengan follow-up (Pro) & termurah berbayar (Basic) — dari tabel paket, bukan angka tetap
+const proPlan = computed(() => (show.value.plans ?? []).find((p) => p.key === 'digital_pro') ?? null)
 const companyPlans = computed(() => show.value.company_plans ?? [])
 const trialDays = computed(() => companyPlans.value[0]?.trial_days ?? 14)
 const companyFrom = computed(() => (companyPlans.value.length ? Math.min(...companyPlans.value.map((p) => p.price_semiannual)) : null))
@@ -77,12 +78,12 @@ const wa = (place) => salesWhatsAppUrl(config.salesWhatsapp, place)
 const cta = (location) => track('cta_click', { location })
 
 // Sembilan produk untuk bagian "Produk". Setiap fakta bersumber dari katalog/config/seeder:
-// - digital: config/tapcard.php digital_card.tap_quota (show.digital_card)
+// - digital: tanpa kuota tap; config/tapcard.php digital_card.bio_pages (show.digital_card)
 // - kartu fisik & ID badge: tabel card_products (migrasi 2026_11_15 & 2026_11_25) lewat show.card_products
 // - lanyard: tabel lanyard_widths (migrasi 2026_11_08: 15/20/25 mm, harga single mulai show.lanyard_from)
 // - event & check-in: PlanSeeder (event_mode di semua paket personal; events_checkin di paket perusahaan)
 // - bio link: show.physical_bio_pages (BioBlocks::MAX_PAGES) dan digital_card.bio_pages
-// - pengingat follow-up: PlanSeeder (reminders false di Personal Free, true di Personal Pro)
+// - pengingat follow-up: DigitalTiers (reminders mulai paket Pro)
 // - webhook: PlanSeeder (webhooks true hanya di paket Business)
 // - merchandise: merch_products (migrasi 2026_11_23) status coming_soon → show.merch
 const PRODUCTS = computed(() => [
@@ -90,7 +91,7 @@ const PRODUCTS = computed(() => [
     key: 'digital', icon: Smartphone, name: 'Kartu digital',
     what: 'Profil di ponsel, dibagikan lewat QR atau tautan pendek. Tanpa cetak.',
     who: 'Siapa saja yang ingin mulai hari ini.',
-    fact: `Gratis, ${num(digital.value.tap_quota)} tap`,
+    fact: 'Gratis, tap tanpa batas',
   },
   {
     key: 'pvc', icon: Nfc, name: 'Kartu fisik NFC',
@@ -126,7 +127,7 @@ const PRODUCTS = computed(() => [
     key: 'lead', icon: Users, name: 'Lead & follow-up',
     what: 'Setiap koneksi tercatat sebagai lead, dengan tahap dan catatan.',
     who: 'Sales dan tim yang perlu menindaklanjuti pertemuan.',
-    fact: personalPro.value ? `Pengingat follow-up mulai Personal Pro, ${rupiah(personalPro.value.price_monthly)} per bulan` : 'Tahap & catatan lead di semua paket',
+    fact: proPlan.value ? `Pengingat follow-up mulai paket ${proPlan.value.name}, ${rupiah(proPlan.value.price_quarterly)} per 3 bulan` : 'Tahap & catatan lead di semua paket',
   },
   {
     key: 'webhook', icon: Webhook, name: 'Webhook untuk perusahaan',
@@ -201,7 +202,7 @@ const RELIABLE = [
           <AppButton type="submit" class="cta-lift !rounded-full whitespace-nowrap" data-event="cta_click" data-location="hero" @click="cta('hero')">Mulai gratis <ArrowRight class="size-5" /></AppButton>
         </form>
         <div class="hero-in flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-muted hd-700">
-          <span class="flex items-center gap-2"><Check class="size-4 text-ok" aria-hidden="true" /> Gratis {{ num(digital.tap_quota) }} tap, tanpa kartu kredit</span>
+          <span class="flex items-center gap-2"><Check class="size-4 text-ok" aria-hidden="true" /> Gratis, tap tanpa batas, tanpa kartu kredit</span>
           <span class="flex items-center gap-2"><Nfc class="size-4 text-accent-text" aria-hidden="true" /> NFC + QR di setiap kartu</span>
           <span class="flex items-center gap-2"><Smartphone class="size-4 text-accent-text" aria-hidden="true" /> iPhone & Android</span>
           <AppButton variant="ghost" href="#cara-kerja" class="max-sm:hidden">Lihat cara kerja</AppButton>
@@ -274,9 +275,8 @@ const RELIABLE = [
               <p class="font-display text-[32px] font-bold">Gratis <span class="text-base font-normal text-muted">untuk setiap akun</span></p>
               <ul class="grid gap-2 text-sm">
                 <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> QR di layar ponsel & tautan pendek @nama</li>
-                <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> {{ num(digital.tap_quota) }} tap — tidak di-reset bulanan</li>
-                <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> {{ digital.bio_pages }} bio link dengan semua blok & tema</li>
-                <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> Tambah {{ num(digital.topup_taps) }} tap seharga {{ rupiah(digital.topup_price) }} bila habis</li>
+                <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> Tap tanpa batas</li>
+                <li class="flex gap-2"><Check class="size-5 flex-none text-ok" aria-hidden="true" /> {{ digital.bio_pages }} bio link — blok & tema lengkap mulai paket Basic</li>
               </ul>
             </article>
             <article v-reveal class="st-1 lift-card grid content-start gap-4 rounded-lg border border-accent bg-bg p-6">
@@ -426,7 +426,7 @@ const RELIABLE = [
       <section id="harga" v-reveal class="mx-auto grid max-w-[1200px] scroll-mt-20 gap-10 px-4 py-16 sm:px-6 lg:py-20">
         <SectionHeading eyebrow="Harga" title="Mulai gratis, upgrade saat jaringan Anda tumbuh" text="Kartu digital gratis termasuk di semua paket; kartu fisik & lanyard dipesan terpisah sesuai desain Anda." />
         <PricingTable
-          v-if="show.plans" :plans="show.plans" :company-plans="companyPlans" :physical-bio-pages="show.physical_bio_pages"
+          v-if="show.plans" :plans="show.plans" :comparison="show.comparison ?? []" :company-plans="companyPlans" :physical-bio-pages="show.physical_bio_pages"
           :template-count="show.template_count" :sales-whatsapp="config.salesWhatsapp"
         />
         <div class="flex flex-wrap items-center gap-4 rounded-md border border-line bg-surface px-5 py-4">

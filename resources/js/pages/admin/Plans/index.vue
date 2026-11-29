@@ -32,20 +32,21 @@ function open(p) {
   Object.assign(form, p
     ? { ...p, limits: { ...p.limits }, features: { ...p.features } }
     : {
-        key: '', name: '', tenant_type: type.value, price_monthly: 0, price_yearly: 0, price_semiannual: 0, trial_days: type.value === 'company' ? 14 : 0, is_public: false, sort: 99,
+        key: '', name: '', tenant_type: type.value, price_monthly: 0, price_quarterly: 0, price_yearly: 0, price_semiannual: 0, trial_days: type.value === 'company' ? 14 : 0, is_public: false, sort: 99,
         limits: Object.fromEntries(Object.keys(limits).map((k) => [k, null])), features: Object.fromEntries(Object.keys(features).map((k) => [k, false])),
       })
   for (const k of Object.keys(form.limits)) form.limits[k] = form.limits[k] ?? ''
   editing.value = p ?? 'new'
 }
 const intOrNull = (v) => (v === '' || v == null ? null : Number(v))
+// paket kartu digital: tahunan = 4 × per 3 bulan − Rp30.000; paket bulanan lama: 10 × bulanan
 function suggestYearly() {
-  form.price_yearly = Number(form.price_monthly || 0) * 10
+  form.price_yearly = Number(form.price_quarterly) > 0 ? Math.max(0, Number(form.price_quarterly) * 4 - 30000) : Number(form.price_monthly || 0) * 10
 }
 async function save() {
   errors.value = {}
   const body = {
-    name: form.name, price_monthly: Number(form.price_monthly), price_yearly: Number(form.price_yearly), price_semiannual: Number(form.price_semiannual),
+    name: form.name, price_monthly: Number(form.price_monthly), price_quarterly: Number(form.price_quarterly || 0), price_yearly: Number(form.price_yearly), price_semiannual: Number(form.price_semiannual),
     trial_days: Number(form.trial_days), is_public: form.is_public, sort: Number(form.sort),
     limits: Object.fromEntries(Object.entries(form.limits).map(([k, v]) => [k, intOrNull(v)])), features: form.features,
   }
@@ -95,10 +96,14 @@ const limitText = (v) => (v === null || v === undefined ? '∞' : num(v))
         </tr>
         <template v-else>
           <tr class="border-b border-line">
-            <th scope="row" class="sticky left-0 bg-surface px-4 py-3 text-left font-normal text-muted">Bulanan</th>
+            <th scope="row" class="sticky left-0 bg-surface px-4 py-3 text-left font-normal text-muted">Per 3 bulan</th>
             <td v-for="p in shown" :key="p.key" class="px-4 py-3">
-              <span class="font-display text-lg">{{ p.price_monthly ? rupiah(p.price_monthly) : 'Gratis' }}</span>
+              <span class="font-display text-lg">{{ p.price_quarterly ? rupiah(p.price_quarterly) : (p.price_monthly ? '—' : 'Gratis') }}</span>
             </td>
+          </tr>
+          <tr class="border-b border-line">
+            <th scope="row" class="sticky left-0 bg-surface px-4 py-3 text-left font-normal text-muted">Bulanan (paket lama)</th>
+            <td v-for="p in shown" :key="p.key" class="px-4 py-3 font-mono">{{ p.price_monthly ? rupiah(p.price_monthly) : '—' }}</td>
           </tr>
           <tr class="border-b border-line">
             <th scope="row" class="sticky left-0 bg-surface px-4 py-3 text-left font-normal text-muted">Tahunan</th>
@@ -148,10 +153,11 @@ const limitText = (v) => (v === null || v === undefined ? '∞' : num(v))
         <AppField label="Masa uji coba (hari)"><AppInput v-model="form.trial_days" type="number" min="0" max="90" /></AppField>
       </div>
       <div v-else class="grid gap-4 sm:grid-cols-3">
-        <AppField label="Harga bulanan (Rp)" :error="errors.price_monthly?.[0]"><AppInput v-model="form.price_monthly" type="number" min="0" @change="!form.price_yearly && suggestYearly()" /></AppField>
+        <AppField label="Harga per 3 bulan (Rp)" hint="Paket kartu digital" :error="errors.price_quarterly?.[0]"><AppInput v-model="form.price_quarterly" type="number" min="0" @change="!form.price_yearly && suggestYearly()" /></AppField>
         <AppField label="Harga tahunan (Rp)" :error="errors.price_yearly?.[0]">
-          <div class="flex gap-2"><AppInput v-model="form.price_yearly" type="number" min="0" /><AppButton type="button" variant="secondary" title="10 × bulanan (hemat 2 bulan)" @click="suggestYearly">×10</AppButton></div>
+          <div class="flex gap-2"><AppInput v-model="form.price_yearly" type="number" min="0" /><AppButton type="button" variant="secondary" title="4 × per 3 bulan − Rp30.000" @click="suggestYearly">Hitung</AppButton></div>
         </AppField>
+        <AppField label="Harga bulanan lama (Rp)" hint="0 = tidak dijual bulanan" :error="errors.price_monthly?.[0]"><AppInput v-model="form.price_monthly" type="number" min="0" /></AppField>
         <AppField label="Masa uji coba (hari)"><AppInput v-model="form.trial_days" type="number" min="0" max="90" /></AppField>
       </div>
       <AppToggle v-model="form.is_public" label="Tampil di halaman harga & bisa dibeli" />

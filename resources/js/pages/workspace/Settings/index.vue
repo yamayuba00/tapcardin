@@ -2,7 +2,8 @@
 import { download } from '@/api/client'
 // U-15 — akun, tautan @handle, preferensi notifikasi (NT-02), paket & pemakaian, izin (RL-09), ekspor & hapus akun (PV-02).
 import { computed, reactive, ref, watch } from 'vue'
-import { CircleCheck, CreditCard, Download, LogOut, Moon, Plus, ShieldCheck, Smartphone, Trash2 } from 'lucide-vue-next'
+import { CircleCheck, CreditCard, Download, LogOut, Moon, ShieldCheck, Smartphone, Trash2 } from 'lucide-vue-next'
+import PlanLock from '@/components/billing/PlanLock/index.vue'
 import InstallApp from '@/components/common/InstallApp/index.vue'
 import OrgIdentityPanel from '@/components/common/OrgIdentityPanel/index.vue'
 import { useTheme } from '@/composables/useTheme'
@@ -18,7 +19,7 @@ import AppTable from '@/components/ui/AppTable/index.vue'
 import AppToggle from '@/components/ui/AppToggle/index.vue'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
-import { billingApi, meApi } from '@/api/workspace'
+import { meApi } from '@/api/workspace'
 import { config } from '@/config'
 import { useAction, useAsync } from '@/composables/useAsync'
 import { useAuthStore } from '@/stores/auth'
@@ -55,11 +56,11 @@ const confirmEmail = ref('')
 const deleteError = ref('')
 const showPerms = ref(false)
 const USAGE = { cards_active: 'Kartu fisik aktif', profiles_per_user: 'Profil', connections: 'Koneksi' }
-const rupiah = (n) => 'Rp' + Number(n).toLocaleString('id-ID')
-const num = (n) => Number(n).toLocaleString('id-ID')
 const digital = computed(() => settings.value?.digital_card ?? null)
 const deletion = computed(() => settings.value?.deletion ?? null)
-const topping = ref(false)
+// @nama sendiri mulai paket Pro; @nama yang sudah ada tetap jalan & boleh dihapus
+const handleUnlock = computed(() => settings.value?.handle_unlock ?? null)
+const handleLocked = computed(() => !!handleUnlock.value && !user.handle)
 
 watch(settings, (s) => s && Object.assign(prefs, structuredClone(s.prefs)), { immediate: true })
 
@@ -70,20 +71,6 @@ async function save(body, message) {
     await auth.load(true)
   } catch (e) {
     errors.value = e.fields || {}
-  }
-}
-/** Beli tambahan tap kartu digital → halaman bayar (simulator = rute SPA, gateway asli = halaman luar). */
-async function topup() {
-  topping.value = true
-  try {
-    const res = await billingApi.tapTopup()
-    const u = new URL(res.data.payment_url, window.location.href)
-    if (u.origin === window.location.origin) router.push(u.pathname + u.search)
-    else window.location.assign(res.data.payment_url)
-  } catch (e) {
-    toast.push(e.message)
-  } finally {
-    topping.value = false
   }
 }
 async function destroy() {
@@ -109,8 +96,9 @@ async function destroy() {
         <AppField label="Email"><AppInput :model-value="user.email" disabled /></AppField>
         <AppField label="Telepon"><AppInput v-model="form.phone" inputmode="tel" /></AppField>
         <AppField label="Nama pengguna (tautan profil)" :error="errors.handle?.[0]" :hint="form.handle ? `${config.resolverUrl}/@${form.handle}` : ''">
-          <AppInput v-model="form.handle" maxlength="30" placeholder="namaanda" autocapitalize="off" :invalid="!!errors.handle" />
+          <AppInput v-model="form.handle" maxlength="30" placeholder="namaanda" autocapitalize="off" :disabled="handleLocked" :invalid="!!errors.handle" />
         </AppField>
+        <PlanLock v-if="handleLocked" inline text="Tautan @nama sendiri" :unlock="handleUnlock" />
         <AppField label="Bahasa"><AppSelect v-model="form.locale" :options="[{ value: 'id', label: 'Indonesia' }, { value: 'en', label: 'English' }]" /></AppField>
         <div><AppButton type="submit" :loading="busy">Simpan</AppButton></div>
       </form>
@@ -166,24 +154,16 @@ async function destroy() {
       </div>
     </AppPanel>
 
-    <!-- Paket kartu digital: terpisah dari paket workspace — kuota tap kumulatif + 1 bio link -->
-    <AppPanel v-if="digital" title="Paket kartu digital">
-      <template #actions><AppBadge :tone="digital.taps.exhausted ? 'danger' : 'outline'">{{ digital.taps.exhausted ? 'Kuota habis' : 'Aktif' }}</AppBadge></template>
+    <!-- Kartu digital: tap tanpa batas, 1 bio link; blok & fitur mengikuti paket workspace -->
+    <AppPanel v-if="digital" title="Kartu digital">
+      <template #actions><AppBadge tone="outline">Aktif</AppBadge></template>
       <div class="grid gap-4">
-        <AppMeter label="Tap terpakai" :value="digital.taps.used" :max="digital.taps.quota">{{ num(digital.taps.used) }} / {{ num(digital.taps.quota) }}</AppMeter>
-        <p v-if="digital.taps.exhausted" class="rounded-md border border-danger p-3 text-sm text-danger" role="alert">
-          Kuota tap habis — profil kartu digital Anda tidak bisa dibuka pengunjung sampai Anda menambah tap.
-        </p>
-        <p v-else class="text-sm text-muted">Sisa {{ num(digital.taps.remaining) }} tap. Kuota tidak di-reset bulanan; kunjungan ulang orang yang sama dalam 30 menit dan bot tidak dihitung.</p>
         <AppMeter label="Bio link" :value="digital.bio_pages.used" :max="digital.bio_pages.limit" />
+        <p class="text-sm text-muted">Tap kartu digital tanpa batas. Blok bio, formulir, dan fitur follow-up mengikuti paket {{ settings.plan.name }}.</p>
         <div class="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-          <AppButton :loading="topping" @click="topup"><Plus class="size-5" /> Tambah {{ num(digital.topup.taps) }} tap — {{ rupiah(digital.topup.price) }}</AppButton>
-          <AppButton variant="ghost" :to="`/cards/${digital.token}`"><Smartphone class="size-5" /> Kartu digital</AppButton>
+          <AppButton variant="secondary" :to="`/cards/${digital.token}`"><Smartphone class="size-5" /> Kartu digital</AppButton>
+          <AppButton variant="ghost" to="/billing">Lihat paket</AppButton>
         </div>
-        <p v-if="digital.open_invoice" class="text-sm text-muted">
-          Ada pembayaran tambahan tap yang belum selesai.
-          <RouterLink class="font-semibold text-accent underline" :to="`/billing/invoices/${digital.open_invoice}`">Lanjutkan bayar</RouterLink>
-        </p>
       </div>
     </AppPanel>
 

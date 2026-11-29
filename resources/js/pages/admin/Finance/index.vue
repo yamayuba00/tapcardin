@@ -52,7 +52,7 @@ const growth = computed(() => (m.value ? delta(m.value.revenue_month, m.value.re
 // beri paket
 const { busy, run } = useAction()
 const granting = ref(false)
-const grant = reactive({ tenant: '', plan: 'personal_pro', months: 1, reason: '', reference: '' })
+const grant = reactive({ tenant: '', plan: 'digital_pro', months: 3, reason: '', reference: '' })
 const { data: plans } = useAsync(() => (auth.can('plans.manage') ? adminApi.plans() : Promise.resolve({ data: [] })))
 const planOptions = computed(() => (plans.value ?? []).map((p) => ({ value: p.key, label: `${p.name} (${p.tenant_type === 'personal' ? 'personal' : 'perusahaan'})` })))
 const grantErrors = ref({})

@@ -13,7 +13,7 @@ const props = defineProps({
   title: { type: String, required: true },
   text: { type: String, required: true },
   benefits: { type: Array, default: () => [] },
-  plan: { type: String, default: 'personal_pro' },
+  plan: { type: String, default: 'digital_pro' },
 })
 const auth = useAuthStore()
 const { data: billing } = useAsync(() => billingApi.get())
@@ -53,7 +53,7 @@ const cells = Array.from({ length: 81 }, (_, i) => ((i * 37 + (i % 7) * 11) % 5 
       </p>
       <template v-else>
         <p>
-          <span class="font-display text-[32px] font-bold">{{ rupiah(target.price_monthly) }}</span><span class="text-muted"> /bulan</span>
+          <span class="font-display text-[32px] font-bold">{{ rupiah(target.price_quarterly || target.price_monthly) }}</span><span class="text-muted"> /{{ target.price_quarterly ? '3 bulan' : 'bulan' }}</span>
         </p>
         <p class="text-sm text-muted">atau {{ rupiah(target.price_yearly) }}/tahun — hemat {{ rupiah(target.yearly_saving) }}</p>
       </template>
@@ -65,7 +65,7 @@ const cells = Array.from({ length: 81 }, (_, i) => ((i * 37 + (i % 7) * 11) % 5 
     </div>
 
     <div class="grid gap-2">
-      <AppButton v-if="canBuy" size="lg" block :to="{ path: '/billing', query: { plan, cycle: semiannual ? 'semiannual' : 'monthly' } }">Upgrade ke {{ target?.name ?? 'Pro' }} <ArrowRight class="size-5" /></AppButton>
+      <AppButton v-if="canBuy" size="lg" block :to="{ path: '/billing', query: { plan, cycle: semiannual ? 'semiannual' : 'quarterly', checkout: 1 } }">Upgrade ke {{ target?.name ?? 'Pro' }} <ArrowRight class="size-5" /></AppButton>
       <p v-else class="text-center text-sm text-muted">Minta pemilik workspace meng-upgrade paket.</p>
       <AppButton variant="ghost" block to="/billing">Bandingkan semua paket</AppButton>
     </div>

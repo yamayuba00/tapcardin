@@ -6,7 +6,7 @@ const tz = 'Asia/Jakarta'
 export const num = (n) => (n == null ? '—' : new Intl.NumberFormat('id-ID').format(n))
 
 /** Siklus langganan: personal bulanan/tahunan, perusahaan per 6 bulan. */
-export const cycleLabel = (c) => ({ monthly: 'bulanan', yearly: 'tahunan', semiannual: 'per 6 bulan' })[c] ?? c ?? '—'
+export const cycleLabel = (c) => ({ monthly: 'bulanan', quarterly: 'per 3 bulan', yearly: 'tahunan', semiannual: 'per 6 bulan' })[c] ?? c ?? '—'
 
 /** @param {number|null|undefined} n */
 export const rupiah =(n) => (n == null ? '—' : 'Rp ' + new Intl.NumberFormat('id-ID').format(n))

@@ -1,9 +1,11 @@
 <script setup>
-// OR-05 — Paket & tagihan: paket aktif + pemakaian, perbandingan paket bulanan/tahunan, checkout (ringkasan → halaman
-// bayar gateway), tagihan terbuka / masa tenggang, batal/lanjutkan langganan, riwayat invoice (server-side).
-import { computed, ref, watch } from 'vue'
+// OR-05 — Paket & tagihan: paket aktif + pemakaian, pilihan paket (personal: kartu digital per 3 bulan / 1 tahun +
+// tabel perbandingan; perusahaan: per 6 bulan), checkout (ringkasan → halaman bayar gateway), tagihan terbuka / masa
+// tenggang, batal/lanjutkan langganan, riwayat invoice (server-side). ?plan=X memilih paket (dari "Buka di paket X"),
+// ?plan=X&checkout=1 langsung membuka ringkasan checkout.
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, Check, CircleCheck, Lock, QrCode, Receipt, Smartphone, TriangleAlert, X } from 'lucide-vue-next'
+import { ArrowRight, Check, CircleCheck, Info, Lock, QrCode, Receipt, Smartphone, TriangleAlert, X } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppMeter from '@/components/ui/AppMeter/index.vue'
@@ -12,6 +14,8 @@ import AppModal from '@/components/ui/AppModal/index.vue'
 import AppPanel from '@/components/ui/AppPanel/index.vue'
 import AppSegmented from '@/components/ui/AppSegmented/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
+import DigitalPlanCards from '@/components/billing/DigitalPlanCards/index.vue'
+import PlanCompare from '@/components/billing/PlanCompare/index.vue'
 import DataTable from '@/components/ui/DataTable/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import { billingApi, receiptsApi } from '@/api/workspace'
@@ -31,11 +35,19 @@ const { data: b, reload } = useAsync(() => billingApi.get())
 const { data: receipts } = useAsync(() => receiptsApi.list().then((r) => r.data ?? []))
 const invoices = usePagedList(billingApi.invoices, {}, { url: false, sort: '-created_at', perPage: 10 })
 const { busy, run } = useAction()
-const CYCLE = { monthly: ['Bulanan', 'bulan', '1 bulan'], yearly: ['Tahunan · hemat 2 bulan', 'tahun', '12 bulan'], semiannual: ['Per 6 bulan', '6 bulan', '6 bulan'] }
-const cycle = ref(CYCLE[route.query.cycle] ? route.query.cycle : 'monthly')
+// [label pilihan, satuan harga, label periode]
+const CYCLE = {
+  monthly: ['Bulanan', 'bulan', '1 bulan'], quarterly: ['3 bulan', '3 bulan', '3 bulan'],
+  yearly: ['1 tahun', 'tahun', '1 tahun'], semiannual: ['Per 6 bulan', '6 bulan', '6 bulan'],
+}
+const cycle = ref(CYCLE[route.query.cycle] ? route.query.cycle : 'quarterly')
+const selected = ref(null) // paket yang dipilih lewat ?plan= (disorot di kartu harga)
 // perusahaan hanya per 6 bulan; personal bulanan/tahunan
 const salesUrl = config.salesWhatsappWorkspace ? `https://wa.me/${config.salesWhatsappWorkspace}` : null
 const cycles = computed(() => [...new Set((b.value?.plans ?? []).flatMap((p) => p.cycles))])
+// hemat tahunan terbesar (paket digital: 4 × per 3 bulan − Rp30.000) untuk label pilihan "1 tahun"
+const maxSaving = computed(() => Math.max(0, ...(b.value?.plans ?? []).map((p) => p.yearly_saving ?? 0)))
+const cycleOptions = (list) => list.map((c) => ({ value: c, label: c === 'yearly' && maxSaving.value ? `1 tahun · Hemat ${rupiah(maxSaving.value)}` : CYCLE[c][0] }))
 watch(cycles, (c) => { if (c.length && !c.includes(cycle.value)) cycle.value = c[0] }, { immediate: true })
 const cycleLabel = (c) => CYCLE[c]?.[2] ?? c
 const choosing = ref(null) // plan yang sedang di-checkout
@@ -55,12 +67,16 @@ const STATUS = { issued: ['warn', 'Belum dibayar'], overdue: ['danger', 'Terlamb
 const SUB = { active: ['ok', 'Aktif'], trialing: ['info', 'Uji coba'], past_due: ['danger', 'Menunggu pembayaran'], cancelled: ['muted', 'Berhenti'], expired: ['muted', 'Berakhir'] }
 const gateway = computed(() => b.value?.gateway ?? null) // { code, name, method, simulator } atau null bila belum dikonfigurasi
 
-// tombol "Upgrade" dari layar fitur terkunci membawa ?plan= → langsung buka ringkasan checkout
+// "Buka di paket X" membawa ?plan= → paket itu disorot & digulir ke tengah; ?checkout=1 → langsung ringkasan checkout
 watch(b, (v) => {
   if (!v || !route.query.plan) return
   const p = v.plans.find((x) => x.key === route.query.plan && !x.free)
-  if (p && p.key !== current.value?.key) choosing.value = p
-  router.replace({ query: { ...route.query, plan: undefined, cycle: undefined } })
+  if (p) {
+    selected.value = p.key
+    if (route.query.checkout && p.key !== current.value?.key) choosing.value = p
+    else nextTick(() => document.getElementById(`paket-${p.key}`)?.scrollIntoView({ block: 'center' }))
+  }
+  router.replace({ query: { ...route.query, plan: undefined, cycle: undefined, checkout: undefined } })
 }, { once: true })
 if (route.query.paid) {
   toast.ok('Terima kasih! Pembayaran sedang dikonfirmasi — paket aktif begitu gateway memberi kabar.')
@@ -78,6 +94,8 @@ function cta(p) {
 }
 const periodNote = computed(() => {
   if (!choosing.value || !current.value) return ''
+  // paket lama (Personal Pro) → penerusnya (Pro): masa aktif disambung dari akhir periode sekarang
+  if (b.value?.successor?.key === choosing.value.key) return 'Masa aktif disambung dari tanggal berakhir paket Anda sekarang.'
   if (choosing.value.key !== current.value.key) return 'Paket baru aktif hari ini. Sisa masa paket lama tidak dihitung.'
   return 'Masa aktif ditambah dari tanggal berakhir paket Anda sekarang. Jika sudah berakhir, dihitung mulai hari ini.'
 })
@@ -176,15 +194,35 @@ const COLUMNS = [
       </AppPanel>
     </div>
 
-    <!-- perbandingan paket -->
-    <section class="grid gap-4">
+    <!-- paket lama yang tidak dijual lagi -->
+    <div v-if="b.successor && sub" class="flex items-start gap-3 rounded-md border border-line bg-surface p-4 text-sm">
+      <Info class="mt-0.5 size-5 flex-none text-info" aria-hidden="true" />
+      <span>Paket {{ current?.name }} tidak dijual lagi. Fitur Anda sama dengan paket <strong>{{ b.successor.name }}</strong> sampai {{ date(sub.current_period_end) }}; perpanjangan berikutnya memakai paket {{ b.successor.name }} dengan harga baru. Tagihan yang sudah terbit tidak berubah.</span>
+    </div>
+
+    <!-- pilih paket: personal = kartu digital -->
+    <section v-if="!b.company" class="grid gap-5">
+      <div class="grid gap-3 sm:flex sm:flex-wrap sm:items-end sm:justify-between">
+        <div class="grid gap-1">
+          <h2 class="text-xl">Pilih paket</h2>
+          <p class="text-sm text-muted">Bayar per 3 bulan atau per tahun. Tap kartu digital tanpa batas di semua paket.</p>
+        </div>
+        <AppSegmented v-model="cycle" label="Periode tagihan" :options="cycleOptions(['quarterly', 'yearly'])" class="w-full sm:w-auto" />
+      </div>
+      <DigitalPlanCards :plans="b.plans" :cycle="cycle" :current="current?.key" :selected="selected">
+        <template #cta="{ plan: p }">
+          <AppButton v-if="cta(p) && canManage" :variant="p.key !== current?.key && (p.key === selected || (!selected && p.recommended)) ? 'primary' : 'secondary'" block @click="choosing = p">{{ cta(p) }}</AppButton>
+        </template>
+      </DigitalPlanCards>
+      <PlanCompare v-if="b.comparison" :plans="b.plans" :rows="b.comparison" :selected="selected" />
+      <p class="flex items-center gap-2 text-sm text-muted"><Lock class="size-4" /> <template v-if="gateway">Pembayaran aman lewat {{ gateway.simulator ? 'gateway simulasi (mode pengembangan)' : gateway.name }}.</template><template v-else>Pembayaran online sedang disiapkan.</template></p>
+    </section>
+
+    <!-- perbandingan paket perusahaan -->
+    <section v-else class="grid gap-4">
       <div class="grid gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
         <h2 class="text-xl">Pilih paket</h2>
-        <div v-if="cycles.length > 1" class="grid gap-1.5">
-          <span class="label">Periode tagihan</span>
-          <AppSegmented v-model="cycle" label="Periode tagihan" :options="cycles.map((c) => ({ value: c, label: CYCLE[c][0] }))" class="w-full sm:w-auto" />
-        </div>
-        <p v-else-if="b.company" class="text-sm text-muted">Langganan workspace dibayar per 6 bulan. Kartu fisik dipesan terpisah.</p>
+        <p class="text-sm text-muted">Langganan workspace dibayar per 6 bulan. Kartu fisik dipesan terpisah.</p>
       </div>
       <p class="text-xs text-muted">✓ termasuk · <span class="line-through">dicoret</span> = tidak termasuk di paket ini.</p>
       <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -199,7 +237,6 @@ const COLUMNS = [
           <p>
             <span class="font-display text-[34px] leading-none font-bold">{{ p.free ? 'Gratis' : rupiah(price(p)) }}</span>
             <span v-if="!p.free" class="text-muted"> /{{ CYCLE[cycle][1] }}</span>
-            <span v-if="!p.free && cycle === 'yearly' && p.yearly_saving" class="mt-1 block text-sm text-ok">Hemat {{ rupiah(p.yearly_saving) }} per tahun</span>
           </p>
           <ul class="grid gap-2 text-sm">
             <li v-for="c in p.compare" :key="c.label" class="flex items-start gap-2">
@@ -257,10 +294,11 @@ const COLUMNS = [
 
   <!-- ringkasan checkout -->
   <AppModal v-if="choosing" :title="`Checkout ${choosing.name}`" description="Periksa ringkasan, lalu lanjut ke halaman pembayaran aman." @close="choosing = null">
-    <AppSegmented v-if="choosing.cycles.length > 1" v-model="cycle" label="Siklus" :options="choosing.cycles.map((c) => ({ value: c, label: CYCLE[c][0] }))" />
+    <AppSegmented v-if="choosing.cycles.length > 1" v-model="cycle" label="Periode" :options="cycleOptions(choosing.cycles)" />
     <dl class="grid gap-2 rounded-md bg-surface-2 p-4 text-sm">
       <div class="flex justify-between gap-3"><dt>Paket {{ choosing.name }} · {{ cycleLabel(cycle) }}</dt><dd class="font-mono">{{ rupiah(price(choosing)) }}</dd></div>
-      <div v-if="cycle === 'yearly' && choosing.yearly_saving" class="flex justify-between gap-3 text-ok"><dt>Hemat dibanding bulanan</dt><dd class="font-mono">−{{ rupiah(choosing.yearly_saving) }}</dd></div>
+      <div v-if="cycle === 'yearly' && choosing.yearly_saving" class="flex justify-between gap-3 text-ok"><dt>Sudah hemat dibanding {{ choosing.price_quarterly ? '4 × per 3 bulan' : 'bulanan' }}</dt><dd class="font-mono">{{ rupiah(choosing.yearly_saving) }}</dd></div>
+      <div class="flex justify-between gap-3 text-muted"><dt>Masa aktif</dt><dd>{{ cycleLabel(cycle) }}</dd></div>
       <div v-if="voucher" class="flex justify-between gap-3 text-ok"><dt>Voucher {{ voucher.code }}</dt><dd class="font-mono">−{{ rupiah(voucher.discount) }}</dd></div>
       <div class="flex justify-between gap-3 border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd class="font-display text-xl">{{ rupiah(total) }}</dd></div>
     </dl>

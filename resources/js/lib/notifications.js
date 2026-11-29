@@ -12,12 +12,11 @@ export const messages = {
   domain_unverified: (d) => `Record verifikasi ${d.domain} tidak lagi ditemukan — domain perlu diperiksa`,
   saved_back: (d) => `${d.name} menyimpan Anda sebagai koneksi. Buka Scan untuk simpan balik.`,
   reminder_due: (d) => `Waktunya follow-up ${d.name}${d.note ? ' · ' + d.note : ''}`,
-  invoice_paid: (d) => (d.label ? `Pembayaran ${d.number} berhasil — ${d.label} aktif` : `Pembayaran ${d.number} berhasil — paket ${d.plan} aktif`),
-  tap_quota: (d) => (d.level >= 100
-    ? `Kuota tap kartu digital habis (${d.used}/${d.quota}) — profil tidak bisa dibuka. Tambah tap di Pengaturan.`
-    : `Kuota tap kartu digital tinggal sedikit (${d.used}/${d.quota}). Tambah tap di Pengaturan.`),
-  invoice_due: (d) => `Tagihan perpanjangan ${d.number} sudah terbit`,
-  plan_changed: (d) => `Paket workspace kini ${d.plan}`,
+  invoice_paid: (d) => (d.label ? `Pembayaran ${d.number} berhasil — ${d.label} aktif` : `Pembayaran ${d.number} berhasil — paket ${d.plan}${d.period ? ` (${d.period})` : ''} aktif`),
+  // notifikasi lama (kuota tap kartu digital sudah dihapus — kini tanpa batas)
+  tap_quota: () => 'Kartu digital kini tanpa batas tap — profil Anda selalu bisa dibuka.',
+  invoice_due: (d) => `Tagihan perpanjangan ${d.number}${d.plan && d.period ? ` (${d.plan} · ${d.period})` : ''} sudah terbit`,
+  plan_changed: (d) => `Paket workspace kini ${d.plan}${d.period ? ` (per ${d.period})` : ''}`,
   subscription_past_due: (d) => `Paket ${d.plan} masuk masa tenggang — bayar tagihan agar fitur tidak terkunci`,
   grace_ending: (d) => (d.company
     ? `Masa tenggang paket ${d.plan} hampir berakhir — bayar sekarang agar dashboard tidak terkunci`
