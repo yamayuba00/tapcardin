@@ -18,6 +18,7 @@ final class EmailContent
         'invoice_due' => true, 'invoice_paid' => true, 'plan_changed' => true, 'workspace_expired' => true, 'subscription_past_due' => true,
         'grace_ending' => true, 'subscription_reminder' => true, 'trial_ending' => true, 'order_status' => true, 'order_unpaid' => true, 'lost_card_tapped' => true,
         'webhook_disabled' => true, 'domain_unverified' => true, 'card_period' => true, 'card_renewed' => true,
+        'ticket_created' => true, 'ticket_status_changed' => true, 'ticket_reply_from_staff' => true, 'ticket_reply_from_user' => true,
     ];
 
     /** Selalu dikirim, tidak bisa dimatikan (tidak tampil di daftar preferensi). */
@@ -335,6 +336,34 @@ final class EmailContent
                 'action' => ['label' => 'Buka Sistem di panel', 'url' => $d['url']],
                 'tone' => 'ok',
             ],
+            'ticket_created' => [
+                'subject' => 'Tiket baru: '.$d['ticket_subject'],
+                'title' => 'Tiket dukungan baru',
+                'lines' => ["**{$d['user_name']}** (**{$d['user_email']}**) baru saja membuat tiket dukungan: **{$d['ticket_subject']}**. Segera tangani tiket ini."],
+                'action' => ['label' => 'Lihat tiket', 'path' => '/admin/tickets?id='.($d['ticket_id'] ?? '')],
+                'tone' => 'warn',
+            ],
+            'ticket_status_changed' => [
+                'subject' => 'Tiket Anda: '.$d['ticket_subject'].' → '.ucfirst(str_replace('_', ' ', $d['new_status'])),
+                'title' => 'Status tiket berubah',
+                'lines' => ["Status tiket **{$d['ticket_subject']}** berubah dari **{$d['old_status']}** menjadi **{$d['new_status']}**."],
+                'action' => ['label' => 'Lihat tiket', 'path' => '/support/tickets/'.($d['ticket_id'] ?? '')],
+                'tone' => 'default',
+            ],
+            'ticket_reply_from_staff' => [
+                'subject' => 'Balasan baru: '.$d['ticket_subject'],
+                'title' => 'Tim dukungan membalas tiket Anda',
+                'lines' => ["**{$d['staff_name']}** dari tim dukungan membalas tiket Anda **{$d['ticket_subject']**: ".substr($d['message_body'], 0, 100).'...'],
+                'action' => ['label' => 'Lihat tiket', 'path' => '/support/tickets/'.($d['ticket_id'] ?? '')],
+                'tone' => 'default',
+            ],
+            'ticket_reply_from_user' => [
+                'subject' => 'Balasan user: '.$d['ticket_subject'],
+                'title' => 'User membalas tiket',
+                'lines' => ["**{$d['user_name']}** membalas tiket **{$d['ticket_subject']}**: ".substr($d['message_body'], 0, 100).'...'],
+                'action' => ['label' => 'Lihat tiket', 'path' => '/admin/tickets?id='.($d['ticket_id'] ?? '')],
+                'tone' => 'default',
+            ],
             default => null,
         };
 
@@ -476,6 +505,22 @@ final class EmailContent
             'system_recovered' => [
                 'Sudah pulih: '.implode(', ', $d['labels']).'.',
                 [['Pulih', implode(', ', $d['labels'])], ['Status', 'Normal'], ['Waktu', $now]],
+            ],
+            'ticket_created' => [
+                'Tiket baru dari '.($d['user_name'] ?? 'user').': '.$d['ticket_subject'],
+                [['User', $d['user_name'] ?? null], ['Email', $d['user_email'] ?? null], ['Tiket', $d['ticket_subject'] ?? null], ['Waktu', $now]],
+            ],
+            'ticket_status_changed' => [
+                'Tiket '.($d['ticket_subject'] ?? '').' diubah dari '.$d['old_status'].' menjadi '.$d['new_status'].'.',
+                [['Tiket', $d['ticket_subject'] ?? null], ['Status lama', $d['old_status'] ?? null], ['Status baru', $d['new_status'] ?? null], ['Waktu', $now]],
+            ],
+            'ticket_reply_from_staff' => [
+                ($d['staff_name'] ?? 'Staff').' membalas tiket '.($d['ticket_subject'] ?? '').'.',
+                [['Tiket', $d['ticket_subject'] ?? null], ['Dari', $d['staff_name'] ?? null], ['Waktu', $now]],
+            ],
+            'ticket_reply_from_user' => [
+                ($d['user_name'] ?? 'User').' membalas tiket '.($d['ticket_subject'] ?? '').'.',
+                [['Tiket', $d['ticket_subject'] ?? null], ['Dari', $d['user_name'] ?? null], ['Waktu', $now]],
             ],
             default => ['', []],
         };
