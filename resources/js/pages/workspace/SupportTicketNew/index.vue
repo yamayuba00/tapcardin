@@ -1,8 +1,9 @@
 <script setup>
 // Form tiket baru: kategori, topik, penjelasan, referensi (opsional), dan seberapa mendesak. Panel samping memberi tips & estimasi balasan.
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Clock, Lightbulb, Send } from 'lucide-vue-next'
+import AttachmentInput from '@/components/tickets/AttachmentInput/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
 import AppInput from '@/components/ui/AppInput/index.vue'
@@ -13,13 +14,16 @@ import AppTextarea from '@/components/ui/AppTextarea/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import { ticketsApi } from '@/api/workspace'
 import { useToastStore } from '@/stores/toast'
-import { CATEGORY_OPTIONS, PRIORITY_OPTIONS } from '@/lib/tickets'
+import { CATEGORY_OPTIONS, PRIORITY_OPTIONS, toForm } from '@/lib/tickets'
 
 const router = useRouter()
 const toast = useToastStore()
 const form = reactive({ category: '', subject: '', description: '', reference: '', priority: 'medium' })
 const errors = reactive({ category: '', subject: '', description: '' })
 const busy = ref(false)
+const files = ref([])
+const refs = ref([])
+onMounted(async () => { refs.value = (await ticketsApi.references().catch(() => ({ data: [] }))).data })
 const MAX = 5000
 
 async function submit() {
@@ -29,7 +33,7 @@ async function submit() {
   if (errors.category || errors.subject || errors.description) return
   busy.value = true
   try {
-    const res = await ticketsApi.create({ ...form, reference: form.reference.trim() || null })
+    const res = await ticketsApi.create(toForm({ ...form, reference: form.reference.trim(), attachments: files.value }))
     toast.ok(`Tiket ${res.data.number} terkirim. Kami akan membalas secepatnya.`)
     router.replace(`/tickets/${res.data.id}`)
   } catch (e) {
@@ -52,8 +56,9 @@ async function submit() {
             <AppField label="Kategori" :error="errors.category">
               <AppSelect v-model="form.category" :options="CATEGORY_OPTIONS" placeholder="Pilih kategori" :invalid="!!errors.category" />
             </AppField>
-            <AppField label="Referensi (opsional)" hint="Nomor pesanan, nama kartu, atau domain terkait.">
-              <AppInput v-model="form.reference" maxlength="60" autocomplete="off" placeholder="mis. ORD-2026-0142" />
+            <AppField label="Referensi (opsional)" hint="Pilih pesanan/kartu Anda, atau ketik domain / nomor lain.">
+              <AppInput v-model="form.reference" list="ticket-refs" maxlength="60" autocomplete="off" placeholder="mis. nomor pesanan atau kartu" />
+              <datalist id="ticket-refs"><option v-for="r in refs" :key="r.value" :value="r.value">{{ r.label }}</option></datalist>
             </AppField>
           </div>
 
@@ -64,6 +69,11 @@ async function submit() {
           <AppField label="Penjelasan" :error="errors.description" :hint="`${form.description.length}/${MAX}`">
             <AppTextarea v-model="form.description" rows="8" :maxlength="MAX" :invalid="!!errors.description" placeholder="Apa yang terjadi, kapan mulai terjadi, dan apa yang sudah Anda coba?" />
           </AppField>
+
+          <div class="grid gap-2">
+            <span class="text-sm font-medium text-muted">Lampiran (opsional)</span>
+            <AttachmentInput v-model="files" />
+          </div>
 
           <div class="grid gap-2">
             <span class="text-sm font-medium text-muted">Seberapa mendesak?</span>

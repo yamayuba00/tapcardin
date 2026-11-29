@@ -259,7 +259,10 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::controller(TicketController::class)->prefix('tickets')->name('tickets.')->group(function () {
         Route::post('/', 'create')->name('create');
         Route::get('/', 'list')->name('list');
+        Route::get('/references', 'references')->name('references');
         Route::get('/{ticket}', 'show')->name('show');
+        Route::post('/{ticket}/rating', 'rate')->name('rate');
+        Route::get('/{ticket}/attachments/{attachment}', 'attachment')->name('attachment');
         Route::post('/{ticket}/messages', 'addMessage')->name('messages.create');
         Route::patch('/{ticket}', 'update')->name('update');
     });

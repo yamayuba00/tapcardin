@@ -13,6 +13,16 @@ return [
     // Subdomain panel pemilik & produksi (panel.domain.com). Host lama `admin.` dialihkan ke sini.
     'panel_subdomain' => env('TAPCARD_PANEL_SUBDOMAIN', 'panel'),
 
+// Tiket dukungan: target respons pertama (jam) per prioritas — pelanggan paket dengan dukungan prioritas dihitung separuhnya;
+// lampiran maksimal 1 MB per file; tiket yang menunggu pengguna ditutup otomatis setelah `autoclose_days` hari.
+'tickets' => [
+    'sla_hours' => ['high' => 4, 'medium' => 24, 'low' => 48],
+    'attachment_max_kb' => 1024,
+    'attachment_max_files' => 3,
+    'attachment_mimes' => ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+    'autoclose_days' => 7,
+],
+
     'admin_session_cookie' => env('ADMIN_SESSION_COOKIE', 'tapcard_admin'),
     'admin_reverify_hours' => 12,
 

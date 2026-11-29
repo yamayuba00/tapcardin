@@ -47,6 +47,8 @@ class MeController extends WorkspaceController
         'order_unpaid' => 'Pengingat pesanan belum dibayar',
         'webhook_disabled' => 'Webhook dinonaktifkan otomatis karena terus gagal',
         'lead_assigned' => 'Lead ditugaskan ke Anda',
+        'ticket_reply_from_staff' => 'Balasan tim dukungan pada tiket Anda',
+        'ticket_closed' => 'Tiket bantuan selesai',
     ];
 
     /** Data halaman pengaturan: preferensi notifikasi, paket & pemakaian, izin efektif. */

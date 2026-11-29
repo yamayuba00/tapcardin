@@ -153,6 +153,11 @@ export const adminApi = {
   tickets: (params) => http.get('/api/tickets', params),
   ticketCounts: () => http.get('/api/tickets/counts'),
   ticket: (id) => http.get(`/api/tickets/${id}`),
-  replyTicket: (id, body) => http.post(`/api/tickets/${id}/replies`, { body }),
+  ticketStaff: () => http.get('/api/tickets/staff'),
+  replyTicket: (id, body) => http.post(`/api/tickets/${id}/replies`, body), // FormData
+  ticketAttachmentUrl: (id, file) => `/api/tickets/${id}/attachments/${file}`,
+  ticketMacros: () => http.get('/api/tickets/macros'),
+  saveTicketMacro: (body, id) => (id ? http.put(`/api/tickets/macros/${id}`, body) : http.post('/api/tickets/macros', body)),
+  deleteTicketMacro: (id) => http.del(`/api/tickets/macros/${id}`),
   updateTicket: (id, body) => http.patch(`/api/tickets/${id}`, body),
 }

@@ -4,10 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TicketMessage extends Model
 {
     protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['internal' => 'boolean'];
+    }
 
     public function ticket(): BelongsTo
     {
@@ -22,5 +28,10 @@ class TicketMessage extends Model
     public function staff(): BelongsTo
     {
         return $this->belongsTo(StaffAccount::class, 'staff_id');
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(TicketAttachment::class, 'message_id');
     }
 }

@@ -1,6 +1,6 @@
 // Notifikasi: teks manusiawi & tautan tujuan per tipe — dipakai toast, lonceng, dan halaman Notifikasi.
 
-export const TYPES = ['tap', 'lead_new', 'lost_card_tapped', 'domain_unverified', 'saved_back', 'reminder_due', 'import_done', 'invoice_paid', 'invoice_due', 'plan_changed', 'workspace_expired', 'order_status', 'announcement', 'tap_quota', 'subscription_past_due', 'grace_ending', 'subscription_reminder', 'trial_ending', 'order_unpaid', 'webhook_disabled', 'lead_assigned']
+export const TYPES = ['tap', 'lead_new', 'lost_card_tapped', 'domain_unverified', 'saved_back', 'reminder_due', 'import_done', 'invoice_paid', 'invoice_due', 'plan_changed', 'workspace_expired', 'order_status', 'announcement', 'tap_quota', 'subscription_past_due', 'grace_ending', 'subscription_reminder', 'trial_ending', 'order_unpaid', 'webhook_disabled', 'lead_assigned', 'ticket_reply_from_staff', 'ticket_closed']
 
 export const messages = {
   tap: (d) => ((d.count ?? 1) > 1
@@ -27,6 +27,8 @@ export const messages = {
   webhook_disabled: (d) => `Webhook ke ${d.url} dinonaktifkan otomatis setelah ${d.failures ?? 20} kali gagal — periksa penerimanya`,
   order_unpaid: (d) => `Pesanan ${d.number} belum dibayar — batal otomatis bila tidak dibayar tepat waktu`,
   order_status: (d) => `Pesanan ${d.number}: ${d.label}${d.tracking ? ' · resi ' + d.tracking : ''}`,
+  ticket_reply_from_staff: (d) => `Tim dukungan membalas tiket ${d.number ?? ''} · ${d.ticket_subject}`,
+  ticket_closed: (d) => `Tiket ${d.number ?? ''} selesai — beri nilai layanan kami`,
   announcement: (d) => `${d.title} — ${d.body}`,
   import_done: (d) => `Impor ${d.filename} selesai: ${d.created} baru, ${d.merged} digabung, ${d.failed} gagal`,
 }
@@ -67,6 +69,9 @@ export function link(type, d = {}) {
       return d.id ? `/orders/${d.id}` : '/orders'
     case 'webhook_disabled':
       return '/webhooks'
+    case 'ticket_reply_from_staff':
+    case 'ticket_closed':
+      return d.ticket_id ? `/tickets/${d.ticket_id}` : '/tickets'
     default:
       return null
   }

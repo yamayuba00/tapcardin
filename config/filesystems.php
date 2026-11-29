@@ -63,6 +63,26 @@ return [
             'report' => false,
         ],
 
+        // Lampiran tiket dukungan — privat (tanpa URL publik), diunduh lewat rute yang memeriksa pemilik/staf.
+        // TICKET_DISK_DRIVER=s3 → bucket AWS_BUCKET, folder tickets/; selain itu storage/app/private/tickets.
+        'ticket' => env('TICKET_DISK_DRIVER', 'local') === 's3' ? [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('AWS_BUCKET'),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'root' => 'tickets',
+            'visibility' => 'private',
+            'throw' => true,
+        ] : [
+            'driver' => 'local',
+            'root' => storage_path('app/private/tickets'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         // Gambar email blast (promo). BLAST_DISK_DRIVER=s3 → bucket S3 yang sama, folder blast/ (bucket policy harus
         // mengizinkan baca publik untuk blast/*, kalau tidak gambar tidak tampil di email); selain itu storage/app/public/blast.
         'blast' => env('BLAST_DISK_DRIVER', 'local') === 's3' ? [

@@ -277,8 +277,11 @@ export const webhooksApi = {
 
 export const ticketsApi = {
   list: (params) => http.get('/api/tickets', params),
-  create: (body) => http.post('/api/tickets', body),
+  create: (body) => http.post('/api/tickets', body), // body boleh FormData (lampiran)
+  references: () => http.get('/api/tickets/references'),
+  rate: (id, rating, comment) => http.post(`/api/tickets/${id}/rating`, { rating, comment }),
+  attachmentUrl: (id, file) => `/api/tickets/${id}/attachments/${file}`,
   get: (id) => http.get(`/api/tickets/${id}`),
-  reply: (id, body) => http.post(`/api/tickets/${id}/messages`, { body }),
+  reply: (id, body) => http.post(`/api/tickets/${id}/messages`, body), // FormData
   setStatus: (id, status) => http.patch(`/api/tickets/${id}`, { status }),
 }

@@ -1,26 +1,34 @@
 <script setup>
-// Percakapan satu tiket: balas, tutup bila sudah beres, atau buka kembali. Kolom samping: rincian & progres.
+// Percakapan satu tiket: balas (dengan lampiran), tutup bila sudah beres, buka kembali, dan beri nilai layanan.
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { CircleCheck, RotateCcw, Send } from 'lucide-vue-next'
+import { CircleCheck, RotateCcw, Send, Star } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppPanel from '@/components/ui/AppPanel/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
 import AppTextarea from '@/components/ui/AppTextarea/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
+import AttachmentInput from '@/components/tickets/AttachmentInput/index.vue'
 import TicketInfo from '@/components/tickets/TicketInfo/index.vue'
 import TicketThread from '@/components/tickets/TicketThread/index.vue'
 import { ticketsApi } from '@/api/workspace'
 import { useToastStore } from '@/stores/toast'
+import { toForm } from '@/lib/tickets'
 
 const route = useRoute()
 const toast = useToastStore()
 const ticket = ref(null)
 const failed = ref(false)
 const body = ref('')
+const files = ref([])
 const busy = ref(false)
 const bottom = ref(null)
 const closed = computed(() => ticket.value?.status === 'closed')
+const fileUrl = (id) => ticketsApi.attachmentUrl(ticket.value.id, id)
+
+const stars = ref(0)
+const comment = ref('')
+const canRate = computed(() => closed.value && !ticket.value?.rating)
 
 onMounted(async () => {
   try {
@@ -39,13 +47,19 @@ async function run(fn, okMsg) {
     await nextTick()
     bottom.value?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   } catch (e) {
-    toast.error(e.message || 'Gagal memproses.')
+    toast.error(e.fields ? Object.values(e.fields).flat()[0] ?? e.message : e.message || 'Gagal memproses.')
   } finally {
     busy.value = false
   }
 }
-const send = () => body.value.trim() && run(async () => { const r = await ticketsApi.reply(ticket.value.id, body.value); body.value = ''; return r })
+const send = () => body.value.trim() && run(async () => {
+  const r = await ticketsApi.reply(ticket.value.id, toForm({ body: body.value, attachments: files.value }))
+  body.value = ''
+  files.value = []
+  return r
+})
 const setStatus = (s, msg) => run(() => ticketsApi.setStatus(ticket.value.id, s), msg)
+const rate = () => stars.value && run(() => ticketsApi.rate(ticket.value.id, stars.value, comment.value.trim() || null), 'Terima kasih atas penilaian Anda!')
 </script>
 
 <template>
@@ -61,8 +75,20 @@ const setStatus = (s, msg) => run(() => ticketsApi.setStatus(ticket.value.id, s)
   <div v-else class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
     <div class="grid gap-5">
       <AppPanel title="Percakapan">
-        <TicketThread :ticket="ticket" viewer="user" />
+        <TicketThread :ticket="ticket" viewer="user" :attachment-url="fileUrl" />
         <div ref="bottom"></div>
+      </AppPanel>
+
+      <AppPanel v-if="canRate" title="Bagaimana layanan kami?">
+        <div class="grid gap-3">
+          <div class="flex gap-1" role="radiogroup" aria-label="Penilaian">
+            <button v-for="n in 5" :key="n" type="button" role="radio" :aria-checked="stars === n" :aria-label="`${n} bintang`" class="cursor-pointer rounded-md p-1 text-accent-text hover:bg-surface-2" @click="stars = n">
+              <Star :class="['size-7', n <= stars ? 'fill-current' : 'opacity-40']" aria-hidden="true" />
+            </button>
+          </div>
+          <AppTextarea v-model="comment" rows="2" maxlength="500" placeholder="Komentar (opsional)" />
+          <div><AppButton :loading="busy" :disabled="!stars" @click="rate">Kirim penilaian</AppButton></div>
+        </div>
       </AppPanel>
 
       <AppPanel v-if="closed">
@@ -75,6 +101,7 @@ const setStatus = (s, msg) => run(() => ticketsApi.setStatus(ticket.value.id, s)
       <form v-else class="grid gap-3" @submit.prevent="send">
         <label class="text-sm font-medium text-muted" for="ticket-reply">Balas</label>
         <AppTextarea id="ticket-reply" v-model="body" rows="4" maxlength="5000" placeholder="Tulis balasan Anda…" @keydown.ctrl.enter="send" @keydown.meta.enter="send" />
+        <AttachmentInput v-model="files" />
         <div class="flex flex-wrap items-center justify-between gap-3">
           <span class="text-sm text-muted">Ctrl + Enter untuk kirim. Balasan tim juga dikirim ke email Anda.</span>
           <AppButton type="submit" :loading="busy" :disabled="!body.trim()"><Send class="size-5" aria-hidden="true" /> Kirim balasan</AppButton>

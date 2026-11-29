@@ -18,7 +18,7 @@ final class EmailContent
         'invoice_due' => true, 'invoice_paid' => true, 'plan_changed' => true, 'workspace_expired' => true, 'subscription_past_due' => true,
         'grace_ending' => true, 'subscription_reminder' => true, 'trial_ending' => true, 'order_status' => true, 'order_unpaid' => true, 'lost_card_tapped' => true,
         'webhook_disabled' => true, 'domain_unverified' => true, 'card_period' => true, 'card_renewed' => true,
-        'ticket_created' => true, 'ticket_status_changed' => true, 'ticket_reply_from_staff' => true, 'ticket_reply_from_user' => true,
+        'ticket_created' => true, 'ticket_status_changed' => true, 'ticket_reply_from_staff' => true, 'ticket_reply_from_user' => true, 'ticket_closed' => true,
     ];
 
     /** Selalu dikirim, tidak bisa dimatikan (tidak tampil di daftar preferensi). */
@@ -340,7 +340,7 @@ final class EmailContent
                 'subject' => 'Tiket baru: '.$d['ticket_subject'],
                 'title' => 'Tiket dukungan baru',
                 'lines' => ["**{$d['user_name']}** (**{$d['user_email']}**) baru saja membuat tiket dukungan: **{$d['ticket_subject']}**. Segera tangani tiket ini."],
-                'action' => ['label' => 'Lihat tiket', 'path' => '/admin/tickets?id='.($d['ticket_id'] ?? '')],
+                'action' => ['label' => 'Lihat tiket', 'path' => '/tickets/'.($d['ticket_id'] ?? '')],
                 'tone' => 'warn',
             ],
             'ticket_status_changed' => [
@@ -361,8 +361,20 @@ final class EmailContent
                 'subject' => 'Balasan user: '.$d['ticket_subject'],
                 'title' => 'User membalas tiket',
                 'lines' => ["**{$d['user_name']}** membalas tiket **{$d['ticket_subject']}**: ".substr($d['message_body'], 0, 100).'...'],
-                'action' => ['label' => 'Lihat tiket', 'path' => '/admin/tickets?id='.($d['ticket_id'] ?? '')],
+                'action' => ['label' => 'Lihat tiket', 'path' => '/tickets/'.($d['ticket_id'] ?? '')],
                 'tone' => 'default',
+            ],
+            'ticket_closed' => [
+                'subject' => 'Tiket selesai: '.$d['ticket_subject'],
+                'title' => 'Tiket Anda sudah selesai',
+                'lines' => [
+                    ($d['auto'] ?? false)
+                        ? "Tiket **{$d['ticket_subject']}** kami tutup otomatis karena tidak ada balasan dari Anda. Bila kendalanya belum beres, buka kembali dari halaman tiket."
+                        : "Tiket **{$d['ticket_subject']}** sudah ditandai selesai oleh tim dukungan.",
+                    'Beri nilai layanan kami di halaman tiket — cukup satu klik.',
+                ],
+                'action' => ['label' => 'Lihat & beri nilai', 'path' => '/tickets/'.($d['ticket_id'] ?? '')],
+                'tone' => 'ok',
             ],
             default => null,
         };

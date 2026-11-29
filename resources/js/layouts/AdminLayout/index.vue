@@ -3,7 +3,7 @@
 // Desain sama dengan app shell beranda (WorkspaceLayout): sidebar berkelompok, pil aktif solid, lipat ke ikon.
 // Lebar: ponsel <768 = bilah bawah + lembar "Menu"; tablet 768–1279 = sidebar ikon (76px); ≥1280 = sidebar penuh (248px).
 // Hanya <main> yang scroll; sidebar diam. Topbar (lokasi · cari · lonceng · peringatan) tampil mulai 768px.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Activity, BadgeCheck, BadgePercent, Bell, Boxes, Building2, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, CircleUser, ClipboardList, Cpu, CreditCard, Gem, Globe, HeartPulse, House, LogOut, Mail, Megaphone, Moon, Package, PanelLeft, Search, ShieldCheck, ShoppingCart, Stamp, Ticket, User, Users, Wallet,
@@ -12,6 +12,7 @@ import BrandLogo from '@/components/common/BrandLogo/index.vue'
 import InstallApp from '@/components/common/InstallApp/index.vue'
 import MobileNav from '@/components/common/MobileNav/index.vue'
 import PullIndicator from '@/components/common/PullIndicator/index.vue'
+import { adminApi } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { usePullToRefresh } from '@/composables/usePullToRefresh'
@@ -66,7 +67,18 @@ const groups = [
     { key: 'uptime', label: 'Uptime', icon: HeartPulse, to: '/uptime', perm: 'dashboard.ops' },
   ] },
 ]
-const nav = computed(() => groups.map((g) => ({ ...g, items: g.items.filter((i) => auth.can(i.perm)) })).filter((g) => g.items.length))
+// lencana tiket: menunggu + terlambat, disegarkan saat pindah halaman (paling cepat tiap 30 dtk)
+const ticketBadge = ref(0)
+let badgeAt = 0
+async function loadBadge() {
+  if (!auth.can('tickets.manage') || Date.now() - badgeAt < 30_000) return
+  badgeAt = Date.now()
+  const c = (await adminApi.ticketCounts().catch(() => null))?.data
+  ticketBadge.value = c ? c.open + c.overdue : 0
+}
+onMounted(loadBadge)
+watch(() => route.path, loadBadge)
+const nav = computed(() => groups.map((g) => ({ ...g, items: g.items.filter((i) => auth.can(i.perm)).map((i) => (i.key === 'tickets' ? { ...i, badge: ticketBadge.value } : i)) })).filter((g) => g.items.length))
 // tab ponsel: 3 menu terpenting yang diizinkan peran staf ini (urutan prioritas), sisanya di "Menu"
 const PRIMARY = ['dashboard', 'field', 'encode', 'orders', 'cards', 'qc', 'finance', 'tenants', 'users']
 const SHORT = { dashboard: 'Dashboard', field: 'Jual', encode: 'Encode', orders: 'Pesanan', cards: 'Kartu', qc: 'QC', finance: 'Keuangan', tenants: 'Workspace', users: 'Pengguna' }
@@ -133,6 +145,7 @@ const link = 'group flex min-h-10 cursor-pointer items-center gap-3 rounded-md p
           <RouterLink v-for="item in g.items" :key="item.key" :to="item.to" :title="item.label" :aria-label="item.label" :aria-current="active === item.key ? 'page' : undefined" :class="[link, 'justify-center', collapsed ? '' : 'xl:justify-start']">
             <component :is="item.icon" class="size-[18px] flex-none group-aria-[current=page]:text-accent-text" aria-hidden="true" />
             <span :class="['truncate', labelCls]">{{ item.label }}</span>
+            <span v-if="item.badge" :class="['ml-auto rounded-full bg-accent px-2 py-0.5 font-mono text-[11px] font-semibold text-accent-ink', labelCls]" :aria-label="`${item.badge} perlu ditangani`">{{ item.badge > 99 ? '99+' : item.badge }}</span>
           </RouterLink>
         </div>
       </nav>

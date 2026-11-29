@@ -187,7 +187,13 @@ Route::middleware(['auth:staff', 'platform'])->prefix('api')->name('api.')->grou
 
     Route::get('/tickets', [TicketController::class, 'index'])->name('tickets');
     Route::get('/tickets/counts', [TicketController::class, 'counts'])->name('tickets.counts');
+    Route::get('/tickets/staff', [TicketController::class, 'staff'])->name('tickets.staff');
+    Route::get('/tickets/macros', [TicketController::class, 'macros'])->name('tickets.macros');
+    Route::post('/tickets/macros', [TicketController::class, 'saveMacro'])->name('tickets.macros.create');
+    Route::put('/tickets/macros/{macro}', [TicketController::class, 'saveMacro'])->name('tickets.macros.update');
+    Route::delete('/tickets/macros/{macro}', [TicketController::class, 'deleteMacro'])->name('tickets.macros.delete');
     Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
+    Route::get('/tickets/{ticket}/attachments/{attachment}', [TicketController::class, 'attachment'])->name('tickets.attachment');
     Route::post('/tickets/{ticket}/replies', [TicketController::class, 'reply'])->name('tickets.reply');
     Route::patch('/tickets/{ticket}', [TicketController::class, 'update'])->name('tickets.update');
     Route::get('/system', [SystemController::class, 'show'])->name('system');

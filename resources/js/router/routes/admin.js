@@ -22,6 +22,7 @@ export default [
       { path: 'aktivasi-kartu', name: 'card-activation', component: page('FieldActivation'), meta: { title: 'Jual kartu', nav: 'field', perm: 'cards.manage' } },
       { path: 'field-activation', redirect: '/aktivasi-kartu' },
       { path: 'tickets', name: 'admin-tickets', component: page('Tickets'), meta: { title: 'Tiket dukungan', nav: 'tickets', perm: 'tickets.manage' } },
+      { path: 'tickets/macros', name: 'admin-ticket-macros', component: page('TicketMacros'), meta: { title: 'Balasan cepat', nav: 'tickets', perm: 'tickets.manage' } },
       { path: 'tickets/:id', name: 'admin-ticket-detail', component: page('TicketDetail'), meta: { title: 'Tiket dukungan', nav: 'tickets', perm: 'tickets.manage' } },
       { path: 'cards/:token', name: 'card-detail', component: page('CardDetail'), meta: { title: 'Kartu', nav: 'cards', perm: 'cards.view' } },
       { path: 'batches', name: 'batches', component: page('Batches'), meta: { title: 'Produksi', nav: 'batches', perm: 'production.manage' } },
