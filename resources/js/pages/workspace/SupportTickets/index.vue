@@ -3,6 +3,9 @@ import { ref } from 'vue'
 import { AlertCircle, MessageSquare, Plus } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
+import AppInput from '@/components/ui/AppInput/index.vue'
+import AppTextarea from '@/components/ui/AppTextarea/index.vue'
+import AppSelect from '@/components/ui/AppSelect/index.vue'
 import DataTable from '@/components/ui/DataTable/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import { ticketsApi } from '@/api/workspace'
@@ -34,6 +37,12 @@ const PRIORITY_BADGE = {
   medium: { tone: 'warn' },
   high: { tone: 'error' },
 }
+
+const PRIORITY_OPTIONS = [
+  { value: 'low', label: 'Rendah' },
+  { value: 'medium', label: 'Sedang' },
+  { value: 'high', label: 'Tinggi' },
+]
 
 const list = usePagedList(ticketsApi.list, { status: '' }, { sort: '-created_at', perPage: 10 })
 
@@ -90,20 +99,16 @@ async function sendReply() {
       <h2 class="text-lg font-semibold mb-4">Buat Tiket Baru</h2>
       <form @submit.prevent="createTicket" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium mb-1">Topik</label>
-          <input v-model="formData.subject" type="text" class="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg dark:bg-slate-800" placeholder="Apa yang bisa kami bantu?" />
+          <label class="block text-sm font-medium mb-2">Topik</label>
+          <AppInput v-model="formData.subject" type="text" placeholder="Apa yang bisa kami bantu?" />
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Deskripsi</label>
-          <textarea v-model="formData.description" class="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg dark:bg-slate-800 h-32" placeholder="Jelaskan masalah Anda..."></textarea>
+          <label class="block text-sm font-medium mb-2">Deskripsi</label>
+          <AppTextarea v-model="formData.description" placeholder="Jelaskan masalah Anda..." />
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Prioritas</label>
-          <select v-model="formData.priority" class="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg dark:bg-slate-800">
-            <option value="low">Rendah</option>
-            <option value="medium">Sedang</option>
-            <option value="high">Tinggi</option>
-          </select>
+          <label class="block text-sm font-medium mb-2">Prioritas</label>
+          <AppSelect v-model="formData.priority" :options="PRIORITY_OPTIONS" placeholder="Pilih prioritas" />
         </div>
         <div v-if="error" class="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-400 flex items-center gap-2">
           <AlertCircle class="size-4" /> {{ error }}
@@ -150,9 +155,9 @@ async function sendReply() {
       <!-- Reply Form -->
       <div class="pt-4 border-t border-gray-200 dark:border-slate-700">
         <form @submit.prevent="sendReply" class="flex gap-2">
-          <textarea v-model="replyText" class="flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg dark:bg-slate-800 text-sm h-20" placeholder="Ketik balasan Anda..." />
+          <AppTextarea v-model="replyText" placeholder="Ketik balasan Anda..." class="flex-1 text-sm" />
           <div class="flex flex-col gap-2">
-            <button type="submit" :disabled="loading || !replyText.trim()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 h-10"><MessageSquare class="size-4" /></button>
+            <AppButton type="submit" :disabled="loading || !replyText.trim()" :icon="MessageSquare" :loading="loading" />
           </div>
         </form>
       </div>
