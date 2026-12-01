@@ -19,7 +19,7 @@ class Invoice extends Model
         return [
             'lines' => 'array', 'billing_snapshot' => 'array',
             'issued_at' => 'datetime', 'due_at' => 'datetime', 'paid_at' => 'datetime', 'expires_at' => 'datetime',
-            'payment_url_expires_at' => 'datetime', 'payment_attempts' => 'integer',
+            'payment_url_expires_at' => 'datetime', 'payment_attempts' => 'integer', 'payment_returned_at' => 'datetime',
         ];
     }
 
@@ -54,6 +54,24 @@ class Invoice extends Model
     public function events(): HasMany
     {
         return $this->hasMany(PaymentEvent::class);
+    }
+
+    /**
+     * Pengguna sudah kembali dari halaman bayar gateway tetapi kabar lunas belum masuk: jangan bayar ulang, batalkan, atau
+     * kedaluwarsakan invoice ini. Jendela dibatasi (payment.confirm_window_minutes) agar tidak menggantung selamanya.
+     */
+    public function awaitingConfirmation(): bool
+    {
+        return $this->payment_returned_at !== null && $this->status !== 'paid'
+            && $this->payment_returned_at->gt(now()->subMinutes((int) config('payment.confirm_window_minutes', 60)));
+    }
+
+    /** Tandai kembali dari gateway (hanya bila pembayaran memang pernah dimulai & belum lunas). */
+    public function markReturned(): void
+    {
+        if ($this->payment_ref && in_array($this->status, ['issued', 'overdue'], true) && ! $this->awaitingConfirmation()) {
+            $this->update(['payment_returned_at' => now()]);
+        }
     }
 
     public function isPayable(): bool

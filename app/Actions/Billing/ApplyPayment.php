@@ -82,6 +82,7 @@ final class ApplyPayment
             }
             if ($e->status === PaymentNotification::FAILED) {
                 $event->update(['processed_at' => now()]);
+                $invoice->update(['payment_returned_at' => null]); // gagal/kedaluwarsa: kunci dilepas, pengguna boleh mencoba lagi
 
                 return 'failed'; // invoice tetap terbuka; pengguna bisa mencoba metode lain
             }

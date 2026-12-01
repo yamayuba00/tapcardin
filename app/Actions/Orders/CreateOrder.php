@@ -213,6 +213,10 @@ final class CreateOrder
     public static function payUrl(Order $order, User $user, string $origin): string
     {
         $inv = Invoice::withoutGlobalScopes()->where('order_id', $order->id)->latest('id')->first();
+        // pembayaran sudah dilaporkan gateway tetapi belum terkonfirmasi: jangan terbitkan invoice baru (bayar dua kali)
+        if (Invoice::withoutGlobalScopes()->where('order_id', $order->id)->whereNotNull('payment_returned_at')->get()->contains->awaitingConfirmation()) {
+            throw new ApiError('payment_processing', 'Pembayaran Anda sedang dikonfirmasi. Tunggu beberapa saat dan jangan membayar lagi.', 409);
+        }
         if (! $inv || ! $inv->isPayable() || $inv->due_at?->isPast()) {
             if ($inv?->isPayable()) {
                 $inv->update(['status' => 'void']);

@@ -14,6 +14,10 @@ return [
     // Batas waktu bayar invoice checkout / pesanan / tambahan tap. Lewat → dibatalkan otomatis (tapcard:expire-invoices).
     'invoice_ttl_minutes' => (int) env('PAYMENT_INVOICE_TTL_MINUTES', 30),
 
+    // Setelah pengguna kembali dari halaman bayar gateway, invoice dikunci (bayar ulang/batal/kedaluwarsa ditahan) selama ini
+    // sambil menunggu webhook lunas. Lewat dari itu kunci dilepas.
+    'confirm_window_minutes' => (int) env('PAYMENT_CONFIRM_WINDOW_MINUTES', 60),
+
     'driver' => env('PAYMENT_DRIVER', 'simulator'),
 
     'gateway' => [

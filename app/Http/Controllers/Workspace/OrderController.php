@@ -155,10 +155,14 @@ class OrderController extends WorkspaceController
     }
 
     /** POST /api/orders/{id}/check — tanyakan status pembayaran ke gateway (setelah kembali dari halaman bayar). */
-    public function check(Order $order, ApplyPayment $apply): JsonResponse
+    public function check(Request $request, Order $order, ApplyPayment $apply): JsonResponse
     {
         $this->own($order);
         $inv = Invoice::withoutGlobalScopes()->where('order_id', $order->id)->latest('id')->first();
+        // halaman kembali dari gateway (?paid=1): kunci invoice sampai kabar lunas datang
+        if ($request->boolean('returned') && $order->status === 'pending_payment') {
+            $inv?->markReturned();
+        }
         if ($order->status === 'pending_payment' && $inv?->isPayable() && ($gw = PaymentService::gatewayFor($inv->payment_provider)) && ($n = $gw->fetchStatus($inv))) {
             $apply->handle($n);
         }
@@ -171,6 +175,9 @@ class OrderController extends WorkspaceController
         $this->own($order);
         if ($order->status !== 'pending_payment') {
             throw new ApiError('order_not_cancellable', 'Pesanan yang sudah dibayar tidak bisa dibatalkan sendiri. Hubungi kami untuk bantuan.');
+        }
+        if (Invoice::withoutGlobalScopes()->where('order_id', $order->id)->whereNotNull('payment_returned_at')->get()->contains->awaitingConfirmation()) {
+            throw new ApiError('payment_processing', 'Pembayaran Anda sedang dikonfirmasi, pesanan tidak bisa dibatalkan sekarang. Hubungi kami bila ada kendala.', 409);
         }
         Invoice::withoutGlobalScopes()->where('order_id', $order->id)->whereIn('status', ['issued', 'overdue'])->update(['status' => 'void']);
         $order->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancel_reason' => 'Dibatalkan pemesan']);
@@ -250,6 +257,8 @@ class OrderController extends WorkspaceController
             ])->map(fn ($t) => ['key' => $t[0], 'label' => $t[1], 'at' => $t[2]?->toIso8601String()])->values(),
             'cancel_reason' => $o->cancel_reason,
             'invoice' => $inv ? ['id' => $inv->public_id, 'number' => $inv->number, 'status' => $inv->status, 'due_at' => $inv->due_at?->toIso8601String()] : null,
+            // pembayaran sudah dilaporkan gateway, menunggu konfirmasi: tombol bayar & batal disembunyikan
+            'payment_pending' => $o->status === 'pending_payment' && Invoice::withoutGlobalScopes()->where('order_id', $o->id)->whereNotNull('payment_returned_at')->get()->contains->awaitingConfirmation(),
         ];
     }
 }

@@ -237,6 +237,49 @@ class OrderTest extends TestCase
         $this->app_('POST', "/orders/{$o['order']['id']}/check")->assertOk()->assertJsonPath('data.status', 'paid');
     }
 
+    public function test_returning_from_gateway_locks_pay_cancel_and_expiry_until_the_payment_is_confirmed(): void
+    {
+        config(['payment.driver' => 'link', 'payment.gateway' => [
+            'name' => 'QRIS', 'code' => 'qris', 'api_url' => 'https://pay.test/api/v1', 'api_key' => 'k', 'api_key_header' => 'X-Api-Key',
+            'create_path' => '/payments', 'status_path' => '/payments/{id}', 'method' => 'QRIS', 'expires_hours' => 1, 'timeout' => 5,
+            'webhook' => ['verify' => 'none'],
+        ]]);
+        Http::fake([
+            'pay.test/api/v1/payments' => Http::sequence()
+                ->push(['payment_id' => 'pay_lock', 'payment_link_url' => 'https://pay.test/link/pay_lock'])
+                ->push(['payment_id' => 'pay_lock2', 'payment_link_url' => 'https://pay.test/link/pay_lock2']),
+            'pay.test/api/v1/payments/pay_lock' => Http::response(['status' => 'pending', 'amount' => 65000]), // webhook belum datang
+        ]);
+        $rina = $this->makeUser();
+        $d = $this->designs($rina);
+        $o = $this->order($d, ['items' => [['kind' => 'card', 'design' => $d['card'], 'product' => 'pvc_ntag215', 'quantity' => 1]], 'shipping' => ['method' => 'pickup']])
+            ->assertCreated()->json('data');
+        $id = $o['order']['id'];
+        $this->app_('GET', "/orders/$id")->assertJsonPath('data.payment_pending', false);
+
+        // tanpa tanda "kembali dari gateway" tidak ada yang terkunci
+        $this->app_('POST', "/orders/$id/check")->assertOk()->assertJsonPath('data.payment_pending', false);
+        // kembali dari gateway (?paid=1) tetapi kabar lunas belum masuk → terkunci
+        $this->app_('POST', "/orders/$id/check", ['returned' => true])->assertOk()
+            ->assertJsonPath('data.status', 'pending_payment')->assertJsonPath('data.payment_pending', true);
+        $this->app_('POST', "/orders/$id/pay")->assertStatus(409)->assertJsonPath('error.code', 'payment_processing');
+        $this->app_('POST', "/orders/$id/cancel")->assertStatus(409)->assertJsonPath('error.code', 'payment_processing');
+
+        // batas bayar kita lewat: invoice yang menunggu konfirmasi tidak dibatalkan otomatis
+        $invoice = Invoice::withoutGlobalScopes()->where('order_id', Order::withoutGlobalScopes()->where('public_id', $id)->value('id'))->firstOrFail();
+        $invoice->update(['expires_at' => now()->subMinute()]);
+        $this->artisan('tapcard:expire-invoices')->assertSuccessful();
+        $this->assertSame('issued', $invoice->fresh()->status);
+        $this->app_('POST', "/orders/$id/pay")->assertStatus(409);
+
+        // jendela konfirmasi habis tanpa kabar lunas → kunci lepas, invoice batal, pengguna boleh membayar lagi
+        $this->travel(61)->minutes();
+        $this->artisan('tapcard:expire-invoices')->assertSuccessful();
+        $this->assertSame('void', $invoice->fresh()->status);
+        $this->app_('GET', "/orders/$id")->assertJsonPath('data.payment_pending', false);
+        $this->app_('POST', "/orders/$id/pay")->assertOk()->assertJsonPath('data.payment_url', 'https://pay.test/link/pay_lock2');
+    }
+
     public function test_panel_catalog_manages_card_products_and_shipping(): void
     {
         $this->actingAs($this->staff('platform_owner'));

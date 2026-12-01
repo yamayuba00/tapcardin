@@ -18,14 +18,23 @@ export function usePaymentWatch(inv, poll = () => true) {
 
   const tick = setInterval(() => (now.value = Date.now()), 1000)
   let busy = false
-  const timer = setInterval(async () => {
-    if (busy || document.hidden || state.value !== 'pending' || !poll()) return
+  // pembayaran sudah dilaporkan gateway → tetap dipantau walau batas bayar kita lewat (kabar lunas bisa terlambat)
+  const watching = () => state.value === 'pending' || !!inv.value?.payment_pending
+  async function check() {
+    if (busy || !inv.value) return
     busy = true
     try {
-      inv.value = { ...inv.value, ...(await billingApi.check(inv.value.id)).data }
+      inv.value = { ...inv.value, ...(await billingApi.check(inv.value.id, true)).data }
     } catch { /* coba lagi di putaran berikutnya */ } finally {
       busy = false
     }
+  }
+  // segera tanya begitu invoice termuat (tidak menunggu 4 detik) — sekaligus menandai invoice "menunggu konfirmasi" di server
+  let stopFirst = null
+  stopFirst = watch(() => inv.value?.id, (id) => { if (id && poll()) { check(); stopFirst?.() } }, { immediate: true })
+  const timer = setInterval(() => {
+    if (document.hidden || !watching() || !poll()) return
+    check()
   }, 4000)
   onBeforeUnmount(() => {
     clearInterval(tick)

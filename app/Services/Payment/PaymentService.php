@@ -75,6 +75,9 @@ final class PaymentService
      */
     public static function startPayment(Invoice $invoice, User $payer, string $returnUrl): string
     {
+        if ($invoice->awaitingConfirmation()) {
+            throw new ApiError('payment_processing', 'Pembayaran Anda sedang dikonfirmasi. Tunggu beberapa saat dan jangan membayar lagi.', 409);
+        }
         $gw = self::gateway();
         $live = $invoice->payment_provider === $gw->code() ? $invoice->livePaymentUrl() : null;
         $old = $invoice->payment_ref && $invoice->payment_provider === $gw->code() ? $gw->fetchStatus($invoice) : null;

@@ -23,6 +23,9 @@ class ExpireInvoices extends Command
         $n = 0;
         Invoice::acrossTenants()->where('status', 'issued')->where('expires_at', '<', now())->orderBy('id')
             ->each(function (Invoice $invoice) use ($apply, &$n) {
+                if ($invoice->awaitingConfirmation()) {
+                    return; // pengguna sudah membayar di gateway; tunggu webhook, jangan dibatalkan
+                }
                 if ($invoice->payment_ref && ($n2 = PaymentService::gatewayFor($invoice->payment_provider)?->fetchStatus($invoice))
                     && $apply->handle($n2) === 'paid') {
                     return;

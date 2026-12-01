@@ -170,9 +170,12 @@ class BillingController extends WorkspaceController
      * POST /api/billing/invoices/{id}/check â€” tanya status pembayaran langsung ke gateway (dipakai saat pengguna kembali
      * dari halaman bayar, sebelum/tanpa menunggu webhook). Hasilnya lewat jalur yang sama: ApplyPayment.
      */
-    public function check(Invoice $invoice, ApplyPayment $apply): JsonResponse
+    public function check(Request $request, Invoice $invoice, ApplyPayment $apply): JsonResponse
     {
         $this->authorizeInvoice($invoice, 'billing.view');
+        if ($request->boolean('returned')) {
+            $invoice->markReturned(); // kembali dari gateway (?paid=1): kunci sampai kabar lunas datang
+        }
         if ($invoice->isPayable() && ($gw = PaymentService::gatewayFor($invoice->payment_provider)) && ($n = $gw->fetchStatus($invoice))) {
             $apply->handle($n);
         }
@@ -243,7 +246,7 @@ class BillingController extends WorkspaceController
             'issued_at' => $i->issued_at?->toIso8601String(), 'due_at' => $i->due_at?->toIso8601String(), 'paid_at' => $i->paid_at?->toIso8601String(),
             // batas bayar untuk hitung mundur; server_now = acuan jam (jam perangkat pengguna bisa meleset)
             'expires_at' => $i->status === 'paid' ? null : $i->expires_at?->toIso8601String(), 'server_now' => now()->toIso8601String(),
-            'payment_method' => $i->payment_method, 'payment_url' => $i->livePaymentUrl(),
+            'payment_method' => $i->payment_method, 'payment_url' => $i->livePaymentUrl(), 'payment_pending' => $i->awaitingConfirmation(),
         ];
     }
 }

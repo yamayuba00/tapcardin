@@ -128,6 +128,25 @@ class BillingTest extends TestCase
         $this->assertSame('digital_pro', $inv->tenant->fresh()->plan->key);
     }
 
+    public function test_returning_from_gateway_locks_the_invoice_until_the_signed_webhook_marks_it_paid(): void
+    {
+        $this->useLinkGateway();
+        Http::fake([
+            'pay.test/api/v1/payments' => Http::response(['payment_id' => 'pay_ret', 'payment_link_url' => 'https://pay.test/link/pay_ret']),
+            'pay.test/api/v1/payments/pay_ret' => Http::response(['status' => 'pending']),
+        ]);
+        $this->actingAs($this->makeUser());
+        $c = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertCreated()->json('data');
+        $id = $c['invoice']['id'];
+
+        $this->api('POST', "/billing/invoices/$id/check", ['returned' => true])->assertOk()->assertJsonPath('data.payment_pending', true);
+        $this->api('POST', "/billing/invoices/$id/pay")->assertStatus(409)->assertJsonPath('error.code', 'payment_processing');
+
+        $body = ['type' => 'payment.completed', 'data' => ['payment_id' => 'pay_ret', 'order_id' => $id, 'amount' => 159000, 'status' => 'completed', 'payment_method' => 'QRIS']];
+        $this->signedWebhook($body, 'evt_ret')->assertOk()->assertJsonPath('outcome', 'paid');
+        $this->api('GET', "/billing/invoices/$id")->assertJsonPath('data.status', 'paid')->assertJsonPath('data.payment_pending', false);
+    }
+
     public function test_return_urls_can_be_rebased_to_a_public_https_host_for_local_testing(): void
     {
         $this->useLinkGateway();

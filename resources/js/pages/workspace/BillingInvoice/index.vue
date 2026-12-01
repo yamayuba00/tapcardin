@@ -3,7 +3,7 @@
 // Setelah kembali dari gateway, status ditanyakan langsung ke gateway beberapa saat sampai pembayaran terkonfirmasi.
 import { computed, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CircleCheck, Clock, Download, House, Printer, TimerOff } from 'lucide-vue-next'
+import { CircleCheck, Clock, Download, House, Printer, RefreshCw, TimerOff } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
@@ -24,12 +24,14 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const id = route.params.id
-const { data: inv, reload } = useAsync(() => billingApi.invoice(id))
+const { data: inv, error: loadError, reload } = useAsync(() => billingApi.invoice(id))
 const { busy, run } = useAction()
 const toast = useToastStore()
 const rupiah = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n ?? 0)
 const STATUS = { issued: ['warn', 'Belum dibayar'], overdue: ['danger', 'Terlambat'], paid: ['ok', 'Lunas'], void: ['muted', 'Dibatalkan'], draft: ['muted', 'Draf'] }
-const payable = computed(() => state.value === 'pending')
+// sudah membayar di gateway & menunggu konfirmasi: tombol bayar disembunyikan (cegah bayar dua kali)
+const waiting = computed(() => !!inv.value?.payment_pending || (!!route.query.paid && state.value === 'pending'))
+const payable = computed(() => state.value === 'pending' && !waiting.value)
 
 // hitung mundur batas bayar + cek status ke gateway (tiap 4 dtk) setelah kembali dari halaman bayar (?paid)
 const { left, state } = usePaymentWatch(inv, () => !!route.query.paid)
@@ -61,7 +63,15 @@ async function pay() {
     <AppButton v-if="payable && auth.can('billing.manage')" :loading="busy" @click="pay">Bayar {{ rupiah(inv.total) }}</AppButton>
   </PageHeader></div>
 
-  <AppSkeleton v-if="!inv" class="!h-96" />
+  <section v-if="!inv && loadError" class="mx-auto grid w-full max-w-[560px] justify-items-center gap-4 rounded-lg border border-line-strong bg-surface px-6 py-8 text-center print:hidden" role="alert">
+    <h2 class="text-xl">Invoice tidak bisa dimuat</h2>
+    <p class="text-muted">{{ loadError.message || 'Terjadi gangguan saat memuat invoice.' }} Jika Anda baru saja membayar, pembayaran tetap tercatat — coba muat ulang beberapa saat lagi.</p>
+    <div class="flex flex-wrap justify-center gap-2">
+      <AppButton @click="reload"><RefreshCw class="size-5" /> Muat ulang</AppButton>
+      <AppButton variant="secondary" to="/billing">Ke paket & tagihan</AppButton>
+    </div>
+  </section>
+  <AppSkeleton v-else-if="!inv" class="!h-96" />
   <!-- baru lunas: ringkasan jelas sebelum rincian kuitansi -->
   <section v-if="inv && justPaid" class="mx-auto grid w-full max-w-[760px] justify-items-center gap-4 rounded-lg border border-ok bg-surface px-6 py-8 text-center print:hidden" aria-live="polite">
     <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-ok"><CircleCheck class="size-8" /></span>
@@ -79,13 +89,13 @@ async function pay() {
     </div>
   </section>
   <article v-if="inv" class="mx-auto grid w-full max-w-[760px] gap-8 rounded-lg border border-line bg-surface p-6 sm:p-10 print:border-0 print:p-0">
-    <p v-if="route.query.paid && state === 'pending'" class="flex items-center gap-2 rounded-md bg-surface-2 px-4 py-3 text-sm print:hidden" aria-live="polite">
+    <p v-if="waiting" class="flex items-center gap-2 rounded-md bg-surface-2 px-4 py-3 text-sm print:hidden" aria-live="polite">
       <Clock class="size-5 animate-pulse text-accent-text" /> Menunggu konfirmasi dari gateway pembayaran… halaman ini diperbarui otomatis.
     </p>
     <p v-else-if="state === 'pending' && left !== null" class="flex flex-wrap items-center gap-2 rounded-md bg-surface-2 px-4 py-3 text-sm print:hidden">
       <Clock class="size-5 text-accent-text" /> Bayar dalam <span :class="['font-mono', left < 300 ? 'text-warn' : 'text-fg']">{{ clock(left) }}</span> — setelah itu tagihan batal otomatis.
     </p>
-    <div v-if="state === 'expired' || (state === 'void' && inv.status !== 'draft')" class="flex flex-wrap items-center gap-3 rounded-md border border-warn px-4 py-3 text-sm print:hidden">
+    <div v-if="!waiting && (state === 'expired' || (state === 'void' && inv.status !== 'draft'))" class="flex flex-wrap items-center gap-3 rounded-md border border-warn px-4 py-3 text-sm print:hidden">
       <TimerOff class="size-5 text-warn" /> <span class="flex-1">Tagihan ini sudah tidak berlaku. Tidak ada uang yang ditarik.</span>
       <AppButton v-if="auth.can('billing.manage')" :to="inv.renew_to ?? '/billing'">Buat tagihan baru</AppButton>
     </div>

@@ -1,9 +1,9 @@
 <script setup>
 // Detail pesanan: status & linimasa, item (desain yang diproduksi), pengiriman & resi, bayar ulang / batal sebelum dibayar.
 // Setelah kembali dari halaman bayar (?paid=1), status pembayaran ditanyakan ke gateway beberapa saat.
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Clock, QrCode, Receipt, Truck, X } from 'lucide-vue-next'
+import { CircleCheck, Clock, QrCode, Receipt, RefreshCw, Truck, X } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppModal from '@/components/ui/AppModal/index.vue'
@@ -22,7 +22,7 @@ import { ORDER_STATUS } from '@/lib/orders'
 const route = useRoute()
 const router = useRouter()
 const id = route.params.id
-const { data: o } = useAsync(() => ordersApi.get(id))
+const { data: o, error: loadError, reload } = useAsync(() => ordersApi.get(id))
 const track = ref(null)
 watch(() => o.value?.shipping?.tracking_number, async (no) => { if (no) track.value = (await ordersApi.tracking(id).catch(() => ({ data: null }))).data }, { immediate: true })
 const { busy, run } = useAction()
@@ -30,10 +30,25 @@ const confirmCancel = ref(false)
 
 let timer = null
 let tries = 0
+const gaveUp = ref(false)
 async function check() {
-  try { o.value = (await ordersApi.check(id)).data } catch { /* coba lagi di putaran berikutnya */ }
-  if (o.value?.status !== 'pending_payment' || ++tries > 30) clearInterval(timer)
+  try { o.value = (await ordersApi.check(id, !!route.query.paid)).data } catch { /* coba lagi di putaran berikutnya */ }
+  if (o.value?.status !== 'pending_payment') clearInterval(timer)
+  else if (++tries > 45) { clearInterval(timer); gaveUp.value = true } // ±3 menit tanpa kabar lunas
 }
+function recheck() {
+  tries = 0
+  gaveUp.value = false
+  clearInterval(timer)
+  check()
+  timer = setInterval(check, 4000)
+}
+// baru kembali dari gateway & sudah lunas: tampilkan ringkasan, bukan sekadar halaman pesanan biasa
+// sudah membayar di gateway & menunggu konfirmasi: tombol bayar/batal disembunyikan (cegah bayar dua kali)
+const waiting = computed(() => o.value?.status === 'pending_payment' && (!!o.value.payment_pending || !!route.query.paid))
+const justPaid = computed(() => !!route.query.paid && !!o.value && !['pending_payment', 'cancelled'].includes(o.value.status))
+// gateway menambahkan ?order_id=…&status=… ke alamat kembali — dibuang agar alamat tetap bersih (paid tetap untuk polling)
+onMounted(() => { if (route.query.order_id || route.query.status) router.replace({ query: { paid: route.query.paid } }) })
 watch(o, (v) => {
   if (!v || !route.query.paid || v.status !== 'pending_payment' || timer) return
   check()
@@ -63,11 +78,19 @@ async function cancel() {
 </script>
 
 <template>
-  <AppSkeleton v-if="!o" class="!h-96" />
+  <section v-if="!o && loadError" class="mx-auto grid w-full max-w-[560px] justify-items-center gap-4 rounded-lg border border-line-strong bg-surface px-6 py-8 text-center" role="alert">
+    <h2 class="text-xl">Pesanan tidak bisa dimuat</h2>
+    <p class="text-muted">{{ loadError.message || 'Terjadi gangguan saat memuat pesanan.' }} Jika Anda baru saja membayar, pembayaran tetap tercatat — coba muat ulang beberapa saat lagi.</p>
+    <div class="flex flex-wrap justify-center gap-2">
+      <AppButton @click="reload"><RefreshCw class="size-5" /> Muat ulang</AppButton>
+      <AppButton variant="secondary" to="/orders">Ke daftar pesanan</AppButton>
+    </div>
+  </section>
+  <AppSkeleton v-else-if="!o" class="!h-96" />
   <template v-else>
     <PageHeader :title="o.number" back="/orders" back-label="Pesanan">
       <template #meta><AppBadge :tone="ORDER_STATUS[o.status]?.tone">{{ o.status_label }}</AppBadge></template>
-      <template v-if="o.status === 'pending_payment'">
+      <template v-if="o.status === 'pending_payment' && !waiting">
         <AppButton variant="ghost" @click="confirmCancel = true"><X class="size-5" /> Batalkan</AppButton>
         <AppButton :loading="busy" @click="pay"><QrCode class="size-5" /> Bayar {{ rupiah(o.total) }} dengan QRIS</AppButton>
       </template>
@@ -75,9 +98,22 @@ async function cancel() {
       <AppButton v-if="o.invoice" variant="secondary" :to="`/billing/invoices/${o.invoice.id}`"><Receipt class="size-5" /> {{ o.status === 'pending_payment' ? 'Invoice' : 'Kuitansi' }}</AppButton>
     </PageHeader>
 
-    <p v-if="route.query.paid && o.status === 'pending_payment'" class="flex items-center gap-2 rounded-md bg-surface-2 px-4 py-3 text-sm" aria-live="polite">
-      <Clock class="size-5 animate-pulse text-accent-text" /> Menunggu konfirmasi pembayaran… halaman ini diperbarui otomatis.
-    </p>
+    <section v-if="justPaid" class="grid justify-items-center gap-3 rounded-lg border border-ok bg-surface px-6 py-8 text-center" aria-live="polite">
+      <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-ok"><CircleCheck class="size-8" /></span>
+      <h2 class="text-2xl">Pembayaran berhasil</h2>
+      <p class="text-muted">{{ rupiah(o.total) }} untuk pesanan {{ o.number }} sudah kami terima. Pesanan masuk antrean produksi — status dan resi bisa dipantau di halaman ini.</p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <AppButton v-if="o.invoice" variant="secondary" :to="`/billing/invoices/${o.invoice.id}`"><Receipt class="size-5" /> Lihat kuitansi</AppButton>
+        <AppButton variant="secondary" to="/orders">Semua pesanan</AppButton>
+      </div>
+    </section>
+    <div v-if="waiting" class="grid gap-2 rounded-md bg-surface-2 px-4 py-3 text-sm" aria-live="polite">
+      <p v-if="!gaveUp" class="flex items-center gap-2"><Clock class="size-5 animate-pulse text-accent-text" /> Menunggu konfirmasi pembayaran… halaman ini diperbarui otomatis.</p>
+      <template v-else>
+        <p>Konfirmasi dari gateway belum masuk. Jika Anda sudah membayar, pesanan akan otomatis berubah begitu pembayaran terkonfirmasi (bisa beberapa menit) — Anda tidak perlu membayar lagi.</p>
+        <div><AppButton variant="secondary" @click="recheck"><RefreshCw class="size-5" /> Periksa lagi</AppButton></div>
+      </template>
+    </div>
     <p v-if="o.status === 'cancelled' && o.cancel_reason" class="rounded-md border border-line-strong px-4 py-3 text-sm">Dibatalkan: {{ o.cancel_reason }}</p>
 
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
