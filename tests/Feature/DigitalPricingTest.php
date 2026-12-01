@@ -99,14 +99,14 @@ class DigitalPricingTest extends TestCase
         $this->actingAs($rina);
         $locked = $this->api('GET', '/me')->assertOk()->json('data.workspace.locked');
         $this->assertSame(['key' => 'digital_pro', 'name' => 'Pro'], $locked['reminders']);
-        $this->assertSame(['key' => 'digital_pro', 'name' => 'Pro'], $locked['lead_summary']);
+        $this->assertArrayNotHasKey('lead_summary', $locked, 'Ringkasan lead terbuka untuk semua paket');
 
         $lead = $this->api('POST', '/leads', ['name' => 'Andi'])->assertCreated()->json('data');
         $this->assertSame(0, DB::table('lead_reminders')->count(), 'Gratis: tanpa pengingat follow-up otomatis');
         $this->api('POST', "/leads/{$lead['id']}/reminders", ['due_at' => now()->addDay()->toIso8601String()])
             ->assertForbidden()->assertJsonPath('error.code', 'plan_feature')->assertJsonPath('error.unlock.name', 'Pro');
         $this->api('GET', '/reminders')->assertForbidden();
-        $this->api('GET', '/leads/dashboard')->assertForbidden()->assertJsonPath('error.unlock.key', 'digital_pro');
+        $this->api('GET', '/leads/dashboard')->assertOk();
         $this->api('PATCH', '/me', ['handle' => 'rina'])->assertForbidden()->assertJsonPath('error.message', 'Tautan @nama sendiri tersedia di paket Pro.');
         $this->assertSame(['key' => 'digital_pro', 'name' => 'Pro'], $this->api('GET', '/me/settings')->json('data.handle_unlock'));
 

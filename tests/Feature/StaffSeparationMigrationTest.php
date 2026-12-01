@@ -22,7 +22,11 @@ class StaffSeparationMigrationTest extends TestCase
      * Migrasi sesudahnya yang punya foreign key ke staff_accounts (mis. email_blasts.created_by) harus ikut
      * di-rollback dulu, kalau tidak DROP TABLE staff_accounts ditolak Postgres. Urutan rollback = kebalikan urutan migrasi.
      */
-    private const DEPENDENTS = ['database/migrations/2026_12_23_000100_create_email_blasts.php'];
+    private const DEPENDENTS = [
+        'database/migrations/2026_12_23_000100_create_email_blasts.php',
+        'database/migrations/2026_12_24_000100_ticket_staff_replies.php',
+        'database/migrations/2026_12_24_000300_ticket_power_features.php',
+    ];
 
     public function test_legacy_staff_rows_move_to_staff_accounts_and_references_are_remapped(): void
     {

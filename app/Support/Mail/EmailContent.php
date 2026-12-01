@@ -534,6 +534,10 @@ final class EmailContent
                 ($d['user_name'] ?? 'User').' membalas tiket '.($d['ticket_subject'] ?? '').'.',
                 [['Tiket', $d['ticket_subject'] ?? null], ['Dari', $d['user_name'] ?? null], ['Waktu', $now]],
             ],
+            'ticket_closed' => [
+                'Tiket '.($d['ticket_subject'] ?? '').' selesai'.(($d['auto'] ?? false) ? ' (ditutup otomatis).' : '.'),
+                [['Tiket', $d['ticket_subject'] ?? null], ['Status', 'Selesai'], ['Waktu', $now]],
+            ],
             default => ['', []],
         };
 
