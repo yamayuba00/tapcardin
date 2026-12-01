@@ -11,6 +11,8 @@ import AppSelect from '@/components/ui/AppSelect/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import StationScreen from '@/components/common/StationScreen/index.vue'
 import { adminApi } from '@/api/admin'
+import { download } from '@/api/client'
+import { useToastStore } from '@/stores/toast'
 import { useAsync } from '@/composables/useAsync'
 import { beep } from '@/lib/feedback'
 import { encodeUrl, nfcErrorMessage, nfcSupported } from '@/lib/nfc'
@@ -33,6 +35,8 @@ const MODES = [{ value: 'web', label: 'HP (Web NFC)' }, { value: 'usb', label: '
 const savedMode = store.get(MODE_KEY)
 const mode = ref(savedMode === 'web' || savedMode === 'usb' ? savedMode : supported ? 'web' : 'usb')
 const usb = computed(() => mode.value === 'usb')
+const toast = useToastStore()
+const downloadConnector = () => download(adminApi.connectorUrl, 'TapCard-NFC-Konektor.zip').catch((e) => toast.error(e.message))
 const bridge = ref({ connected: false, paired: false, needsPairing: false, reader: null, card: false, canLock: false, error: '' })
 const pairCode = ref('')
 let client = null
@@ -140,9 +144,14 @@ async function manual() {
     </span>
   </div>
 
-  <div v-if="usb && !bridge.connected" class="mb-4 rounded-md border border-line-strong bg-surface-2 px-4 py-3 text-sm">
-    Konektor NFC belum berjalan di PC ini. Colok reader USB (ACR122U / ACR1252U), lalu jalankan
-    <code class="font-mono">npm start</code> di folder <code class="font-mono">tools/nfc-bridge</code>. Halaman ini menyambung otomatis.
+  <div v-if="usb && !bridge.connected" class="mb-4 grid gap-3 rounded-md border border-line-strong bg-surface-2 px-4 py-3 text-sm">
+    <p class="font-medium">Konektor NFC belum berjalan di PC ini.</p>
+    <ol class="grid list-decimal gap-1 pl-5 text-muted">
+      <li>Unduh paket konektor lalu ekstrak (cukup sekali per PC).</li>
+      <li>Klik dua kali <code class="font-mono">Siapkan-Windows.bat</code>, lalu colok reader USB (ACR122U / ACR1252U).</li>
+      <li>Klik dua kali <code class="font-mono">Mulai-Konektor.bat</code>. Halaman ini menyambung otomatis dan meminta kode pasangan.</li>
+    </ol>
+    <div><AppButton variant="secondary" @click="downloadConnector">Unduh konektor (Windows)</AppButton></div>
   </div>
   <form v-else-if="usb && bridge.needsPairing" class="mb-4 grid gap-2 rounded-md border border-line-strong bg-surface-2 px-4 py-3 text-sm" @submit.prevent="pair">
     <label for="nfc-pair" class="font-medium">Kode pasangan konektor</label>

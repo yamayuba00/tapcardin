@@ -151,6 +151,7 @@ export const adminApi = {
   saveSettings: (body) => http.put('/api/system/settings', body),
 
   tickets: (params) => http.get('/api/tickets', params),
+  connectorUrl: '/api/stations/connector',
   ticketCounts: () => http.get('/api/tickets/counts'),
   ticket: (id) => http.get(`/api/tickets/${id}`),
   ticketStaff: () => http.get('/api/tickets/staff'),

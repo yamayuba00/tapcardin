@@ -21,7 +21,25 @@ Konektor hanya mendengarkan `ws://127.0.0.1:47321`. Konektor tidak pernah membuk
 Kartu: **NTAG213 / NTAG215 / NTAG216** yang sudah berformat NDEF (CC `E1 10 …`). Kapasitas dicek dari CC:
 144 / 496 / 872 byte.
 
-## Kebutuhan
+## Paket siap pakai untuk operator (Windows) — cara termudah
+
+Operator tidak perlu memasang Node.js, Python, atau Build Tools. Pembangun membuat satu paket zip **sekali**:
+
+```bash
+cd tools/nfc-bridge
+node scripts/bundle.mjs --origin https://panel.tapco.id   # butuh Node 20+, Python 3, VS Build Tools (di PC pembangun saja)
+```
+
+Hasil: `dist/TapCard-NFC-Konektor.zip` (berisi node.exe, konektor, modul native yang sudah dikompilasi, dan berkas .bat).
+Unggah ke server production sebagai `storage/app/nfc-bridge/TapCard-NFC-Konektor.zip`; halaman **Stasiun encode** (mode Reader USB)
+lalu menampilkan tombol **Unduh konektor (Windows)**. `BACA-SAYA.txt` di dalam zip menjelaskan langkah operator:
+`Siapkan-Windows.bat` (sekali, mengaktifkan layanan Smart Card) → `Mulai-Konektor.bat` → masukkan kode pasangan di panel.
+`Pasang-Otomatis.bat` menjalankan konektor otomatis saat Windows menyala.
+
+Modul PC/SC dijalankan di worker thread, jadi server WebSocket tetap berjalan (dan halaman tetap tersambung) walau layanan
+Smart Card Windows mati atau belum ada reader; reader terdeteksi begitu dicolok.
+
+## Kebutuhan (pemasangan manual)
 
 - Node.js 20 LTS atau lebih baru (disarankan 20 atau 22 LTS).
 - Paket `nfc-pcsc` memakai modul native `@pokusew/pcsclite`, yang dibangun saat `npm install`:

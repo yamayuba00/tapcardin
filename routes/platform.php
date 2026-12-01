@@ -97,6 +97,7 @@ Route::middleware(['auth:staff', 'platform'])->prefix('api')->name('api.')->grou
     Route::post('/batches/{batch}/ship', [BatchController::class, 'ship'])->name('batches.ship');
     Route::get('/batches/{batch}/next', [StationController::class, 'next'])->name('batches.next');
     Route::get('/stations/batches', [StationController::class, 'batches'])->name('stations.batches');
+    Route::get('/stations/connector', [StationController::class, 'connector'])->name('stations.connector');
 
     Route::get('/staff', [StaffController::class, 'index'])->name('staff');
     Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');

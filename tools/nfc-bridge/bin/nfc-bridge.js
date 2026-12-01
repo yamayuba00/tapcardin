@@ -2,7 +2,7 @@
 // Konektor NFC USB TapCard. Pemakaian: node bin/nfc-bridge.js [--allow-lock] [--reset-pairing]
 import { WebSocketServer } from 'ws'
 import { loadPairingCode, defaultConfigPath } from '../src/pairing.js'
-import { createPcscTransport } from '../src/pcsc.js'
+import { createWorkerTransport } from '../src/pcsc-proxy.js'
 import { BIND_HOST, parseOrigins, parsePort } from '../src/protocol.js'
 import { createBridgeServer } from '../src/server.js'
 
@@ -21,13 +21,8 @@ const allowLock = args.has('--allow-lock') || env.NFC_BRIDGE_ALLOW_LOCK === '1'
 const configFile = env.NFC_BRIDGE_CONFIG || defaultConfigPath()
 const pairingCode = loadPairingCode(configFile, { reset: args.has('--reset-pairing') })
 
-let transport
-try {
-  transport = createPcscTransport({ readerFilter: env.NFC_BRIDGE_READER || '', log })
-} catch (e) {
-  console.error(e.message)
-  process.exit(1)
-}
+// modul PC/SC berjalan di worker: layanan Smart Card Windows yang mati/menggantung tidak boleh menahan server WebSocket
+const transport = createWorkerTransport({ readerFilter: env.NFC_BRIDGE_READER || '', log })
 
 const server = createBridgeServer({ WebSocketServer, port, origins, pairingCode, transport, allowLock, log })
 server.wss.on('listening', () => {
