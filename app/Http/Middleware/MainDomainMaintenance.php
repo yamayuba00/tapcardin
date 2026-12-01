@@ -42,6 +42,7 @@ class MainDomainMaintenance
             'brand' => rescue(fn () => PlatformSetting::get('brand.name', 'TapCard'), 'TapCard', false),
             'message' => $message,
             'until' => $until?->timezone('Asia/Jakarta'),
+            'since' => $m['since'] ? Carbon::parse($m['since']) : null,
             'statusUrl' => $request->getScheme().'://status.'.$base.($request->getPort() && ! in_array($request->getPort(), [80, 443], true) ? ':'.$request->getPort() : ''),
         ], 503, $headers);
     }
