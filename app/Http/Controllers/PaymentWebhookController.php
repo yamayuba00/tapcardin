@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Billing\ApplyPayment;
 use App\Models\Invoice;
 use App\Models\PaymentEvent;
+use App\Services\Payment\Gateways\HostedLinkGateway;
 use App\Services\Payment\PaymentService;
 use App\Support\Hasher;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +26,12 @@ class PaymentWebhookController extends Controller
         $gw = PaymentService::gateway();
         $n = $gw->parseWebhook($request);
         if (! $n) {
+            // event bertanda tangan sah tetapi bukan kabar pembayaran (mis. tombol "Test webhook" di dashboard gateway):
+            // akui dengan 200 agar tidak dianggap gagal / dikirim ulang. Selain itu (tak sah / tak terbaca) tetap 400.
+            if ($gw instanceof HostedLinkGateway && $gw->hasValidSignature($request)) {
+                return response()->json(['ok' => true, 'outcome' => 'ignored']);
+            }
+
             return response()->json(['ok' => false], 400);
         }
         if ($n->signatureValid) {

@@ -147,6 +147,18 @@ class BillingTest extends TestCase
         $this->api('GET', "/billing/invoices/$id")->assertJsonPath('data.status', 'paid')->assertJsonPath('data.payment_pending', false);
     }
 
+    public function test_signed_non_payment_events_are_acknowledged_but_unsigned_junk_is_rejected(): void
+    {
+        $this->useLinkGateway();
+
+        // contoh: tombol "Test webhook" di dashboard gateway — bertanda tangan sah, tanpa order_id
+        $this->signedWebhook(['event_type' => 'webhook.test', 'message' => 'ping'], 'evt_test')->assertOk()->assertJsonPath('outcome', 'ignored');
+        // tanda tangan salah / tanpa tanda tangan → ditolak
+        $this->signedWebhook(['event_type' => 'webhook.test'], 'evt_bad', 'secret-lain')->assertStatus(400);
+        $this->call('POST', 'http://localhost/webhooks/payment', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['event_type' => 'x']))->assertStatus(400);
+        $this->assertSame(0, \App\Models\PaymentEvent::count());
+    }
+
     public function test_return_urls_can_be_rebased_to_a_public_https_host_for_local_testing(): void
     {
         $this->useLinkGateway();

@@ -105,11 +105,15 @@ final class HostedLinkGateway implements PaymentGateway
     {
         $body = json_decode($request->getContent(), true);
         if (! is_array($body)) {
+            Log::warning('payment.webhook_unparsed', ['gateway' => $this->code(), 'reason' => 'body_not_json', 'bytes' => strlen($request->getContent())]);
+
             return null;
         }
         $data = is_array($body['data'] ?? null) ? $body['data'] : $body;
         $ref = $data['order_id'] ?? $data['metadata']['invoice_number'] ?? null;
         if (! $ref) {
+            Log::warning('payment.webhook_unparsed', ['gateway' => $this->code(), 'reason' => 'order_id_missing', 'keys' => array_keys($body), 'data_keys' => array_keys($data)]);
+
             return null;
         }
         $ref = preg_replace('/-r\d+$/', '', (string) $ref); // link pengganti → invoice yang sama
@@ -147,38 +151,66 @@ final class HostedLinkGateway implements PaymentGateway
         return $base.($p['path'] ?? '').(isset($p['query']) ? '?'.$p['query'] : '');
     }
 
+    /** Webhook yang sah tanda tangan/tokennya (dipakai mengakui event tes/non-pembayaran dengan 200). */
+    public function hasValidSignature(Request $request): bool
+    {
+        return $this->verifyFailure($request) === null;
+    }
+
     /** Tanda tangan webhook: Svix (id.timestamp.body, HMAC-SHA256, secret base64 "whsec_…") atau token statis. */
     private function verified(Request $request): bool
+    {
+        $reason = $this->verifyFailure($request);
+        if ($reason !== null && $reason !== 'verification_disabled') {
+            // alasan saja (tanpa secret/isi) — supaya "kenapa pembayaran tidak otomatis lunas" bisa dijawab dari log
+            Log::warning('payment.webhook_unverified', ['gateway' => $this->code(), 'reason' => $reason, 'mode' => $this->c['webhook']['verify'] ?? 'signature']);
+        }
+
+        return $reason === null;
+    }
+
+    /** null = sah; selain itu alasan penolakan. */
+    private function verifyFailure(Request $request): ?string
     {
         $w = $this->c['webhook'] ?? [];
         $mode = $w['verify'] ?? 'signature';
         if ($mode === 'token') {
             $token = (string) ($w['token'] ?? '');
+            if ($token === '') {
+                return 'token_not_configured';
+            }
+            $got = (string) $request->header($w['token_header'] ?? 'X-Webhook-Token');
 
-            return $token !== '' && hash_equals($token, (string) $request->header($w['token_header'] ?? 'X-Webhook-Token'));
+            return $got === '' ? 'token_header_missing' : (hash_equals($token, $got) ? null : 'token_mismatch');
         }
-        if ($mode !== 'signature' || empty($w['secret'])) {
-            return false;
+        if ($mode !== 'signature') {
+            return 'verification_disabled';
+        }
+        if (empty($w['secret'])) {
+            return 'secret_not_configured';
         }
         $id = $request->header('svix-id') ?? $request->header('webhook-id');
         $ts = $request->header('svix-timestamp') ?? $request->header('webhook-timestamp');
         $sig = $request->header('svix-signature') ?? $request->header('webhook-signature');
-        if (! $id || ! $ts || ! $sig || ! ctype_digit((string) $ts) || abs(now()->getTimestamp() - (int) $ts) > (int) ($w['tolerance'] ?? 300)) {
-            return false;
+        if (! $id || ! $ts || ! $sig) {
+            return 'signature_headers_missing';
+        }
+        if (! ctype_digit((string) $ts) || abs(now()->getTimestamp() - (int) $ts) > (int) ($w['tolerance'] ?? 300)) {
+            return 'timestamp_outside_tolerance';
         }
         $secret = base64_decode(preg_replace('/^whsec_/', '', (string) $w['secret']), true);
         if ($secret === false) {
-            return false;
+            return 'secret_format_invalid';
         }
         $expected = base64_encode(hash_hmac('sha256', "$id.$ts.".$request->getContent(), $secret, true));
         foreach (preg_split('/\s+/', trim((string) $sig)) as $part) {
             [$ver, $value] = array_pad(explode(',', $part, 2), 2, '');
             if ($ver === 'v1' && hash_equals($expected, $value)) {
-                return true;
+                return null;
             }
         }
 
-        return false;
+        return 'signature_mismatch';
     }
 
     private function status(string $raw): string
