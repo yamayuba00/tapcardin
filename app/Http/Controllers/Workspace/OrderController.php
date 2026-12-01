@@ -20,6 +20,7 @@ use App\Support\Design\Variables;
 use App\Support\Http\Table;
 use App\Support\Indonesia;
 use App\Support\Notify;
+use App\Support\Production\OrderProgress;
 use App\Support\Production\PrintSchedule;
 use App\Support\Qr\SvgRenderer;
 use App\Support\Shipping\ShippingProvider;
@@ -37,10 +38,12 @@ class OrderController extends WorkspaceController
         $qr = SvgRenderer::payload(config('tapcard.resolver_url').'/c/XXXXXXXXXX?src=qr');
         $designs = Design::where('user_id', $this->user()->id)->where('is_template', false)->whereIn('kind', ['card', 'lanyard']) // merch: segera hadir
             ->with(['brandKit', 'lanyardWidth', 'lanyardHardware', 'pairedLanyard'])
-            ->latest('updated_at')->get()->map(fn (Design $d) => [
+            ->latest('updated_at')->get()
+            // desain yang sudah dipesan (pesanan belum dibatalkan) terkunci & tidak ditawarkan lagi; gandakan untuk versi baru
+            ->reject(fn (Design $d) => $d->isOrdered())->values()->map(fn (Design $d) => [
                 'id' => $d->public_id, 'kind' => $d->kind, 'name' => $d->name, 'orientation' => $d->orientation, 'ready' => $d->validated_at !== null,
                 // kartu berlubang lanyard (potret = ID badge) & punya lanyard pasangan siap cetak (bisa dipesan sebagai paket)
-                'has_slot' => (bool) $d->lanyard, 'paired_lanyard' => $d->kind === 'card' && $d->pairedLanyard && $d->pairedLanyard->validated_at !== null,
+                'has_slot' => (bool) $d->lanyard, 'paired_lanyard' => $d->kind === 'card' && $d->pairedLanyard && $d->pairedLanyard->validated_at !== null && ! $d->pairedLanyard->isOrdered(),
                 'front' => $d->front_json, 'back' => $d->back_json, 'kit' => $d->brandKit?->toKit(),
                 'lanyard' => $d->kind === 'lanyard' ? ['width_mm' => $d->lanyardWidth?->width_mm, 'hardware' => $d->lanyardHardware?->key, 'print_sides' => (int) $d->print_sides] : null,
             ]);
@@ -244,6 +247,13 @@ class OrderController extends WorkspaceController
                 'recipient_name' => $o->recipient_name, 'recipient_phone' => $o->recipient_phone, 'address_line' => $o->address_line,
                 'district' => $o->district, 'city' => $o->city, 'province' => $o->province, 'postal_code' => $o->postal_code, 'notes' => $o->notes,
                 'courier' => $o->courier, 'tracking_number' => $o->tracking_number,
+                'fee' => $o->shipping_fee, 'shipped_at' => $o->shipped_at?->toIso8601String(), 'delivered_at' => $o->delivered_at?->toIso8601String(),
+            ],
+            // antrian & status pembuatan per item (batch → cetak → encode → QC → siap kirim)
+            'production' => OrderProgress::for($o),
+            'payment' => [
+                'method' => $inv?->payment_method, 'provider' => $inv?->payment_provider, 'paid_at' => $o->paid_at?->toIso8601String(),
+                'invoice_status' => $inv?->status,
             ],
             'items' => $o->items->map(fn (OrderItem $i) => [
                 'id' => $i->public_id, 'kind' => $i->kind, 'label' => $i->label, 'quantity' => $i->quantity, 'unit_price' => $i->unit_price, 'total' => $i->total,

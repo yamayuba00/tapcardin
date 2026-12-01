@@ -3,19 +3,22 @@
 // Setelah kembali dari halaman bayar (?paid=1), status pembayaran ditanyakan ke gateway beberapa saat.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CircleCheck, Clock, QrCode, Receipt, RefreshCw, Truck, X } from 'lucide-vue-next'
+import { CircleCheck, Clock, Copy, QrCode, Receipt, RefreshCw, Truck, X } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppModal from '@/components/ui/AppModal/index.vue'
 import AppPanel from '@/components/ui/AppPanel/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
+import OrderFacts from '@/components/orders/OrderFacts/index.vue'
 import OrderItems from '@/components/orders/OrderItems/index.vue'
+import OrderProduction from '@/components/orders/OrderProduction/index.vue'
 import OrderTimeline from '@/components/orders/OrderTimeline/index.vue'
 import { ordersApi } from '@/api/workspace'
 import { useAction, useAsync } from '@/composables/useAsync'
 import { useNotificationStore } from '@/stores/notifications'
-import { rupiah } from '@/lib/format'
+import { useToastStore } from '@/stores/toast'
+import { dateTime, rupiah } from '@/lib/format'
 import { formatPrintRange } from '@/lib/printEta'
 import { ORDER_STATUS } from '@/lib/orders'
 
@@ -26,6 +29,8 @@ const { data: o, error: loadError, reload } = useAsync(() => ordersApi.get(id))
 const track = ref(null)
 watch(() => o.value?.shipping?.tracking_number, async (no) => { if (no) track.value = (await ordersApi.tracking(id).catch(() => ({ data: null }))).data }, { immediate: true })
 const { busy, run } = useAction()
+const toast = useToastStore()
+const copyResi = () => navigator.clipboard?.writeText(o.value.shipping.tracking_number).then(() => toast.ok('Nomor resi disalin.'), () => toast.error('Gagal menyalin.'))
 const confirmCancel = ref(false)
 
 let timer = null
@@ -116,7 +121,13 @@ async function cancel() {
     </div>
     <p v-if="o.status === 'cancelled' && o.cancel_reason" class="rounded-md border border-line-strong px-4 py-3 text-sm">Dibatalkan: {{ o.cancel_reason }}</p>
 
+    <OrderFacts :order="o" />
+
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div class="grid gap-4">
+      <AppPanel title="Status pembuatan & antrian">
+        <OrderProduction :production="o.production" :status="o.status" />
+      </AppPanel>
       <AppPanel title="Isi pesanan">
         <div class="grid gap-4">
           <OrderItems :items="o.items" />
@@ -128,6 +139,16 @@ async function cancel() {
           </dl>
         </div>
       </AppPanel>
+      <AppPanel title="Pembayaran">
+        <dl class="grid gap-2 text-sm sm:grid-cols-2">
+          <div class="grid gap-0.5"><dt class="text-muted">Status</dt><dd class="font-medium">{{ o.payment.paid_at ? 'Lunas' : o.status === 'cancelled' ? 'Dibatalkan' : o.payment_pending ? 'Menunggu konfirmasi' : 'Belum dibayar' }}</dd></div>
+          <div class="grid gap-0.5"><dt class="text-muted">Metode</dt><dd class="font-medium">{{ o.payment.method ?? 'QRIS' }}</dd></div>
+          <div class="grid gap-0.5"><dt class="text-muted">Dibayar pada</dt><dd class="font-medium">{{ o.payment.paid_at ? dateTime(o.payment.paid_at) : '—' }}</dd></div>
+          <div class="grid gap-0.5"><dt class="text-muted">Jumlah</dt><dd class="font-mono font-medium">{{ rupiah(o.total) }}</dd></div>
+          <div v-if="o.invoice" class="grid gap-0.5 sm:col-span-2"><dt class="text-muted">Invoice</dt><dd><RouterLink :to="`/billing/invoices/${o.invoice.id}`" class="font-mono">{{ o.invoice.number }}</RouterLink></dd></div>
+        </dl>
+      </AppPanel>
+      </div>
 
       <div class="grid gap-4">
         <AppPanel v-if="o.print?.eta_min" title="Estimasi cetak">
@@ -152,7 +173,14 @@ async function cancel() {
               <p>{{ o.shipping.recipient_name }} · {{ o.shipping.recipient_phone }}</p>
               <p class="text-muted">{{ o.shipping.address_line }}{{ o.shipping.district ? `, Kec. ${o.shipping.district}` : '' }}, {{ o.shipping.city }}{{ o.shipping.province ? `, ${o.shipping.province}` : '' }} {{ o.shipping.postal_code }}</p>
             </template>
-            <p v-if="o.shipping.tracking_number" class="rounded-md bg-surface-2 px-3 py-2">Resi {{ o.shipping.courier }} <span class="font-mono font-semibold">{{ o.shipping.tracking_number }}</span></p>
+            <p v-if="o.shipping.fee" class="flex justify-between"><span class="text-muted">Ongkos kirim</span><span class="font-mono">{{ rupiah(o.shipping.fee) }}</span></p>
+            <p v-if="o.shipping.shipped_at" class="flex justify-between"><span class="text-muted">Dikirim</span><span>{{ dateTime(o.shipping.shipped_at) }}</span></p>
+            <p v-if="o.shipping.delivered_at" class="flex justify-between"><span class="text-muted">Diterima</span><span>{{ dateTime(o.shipping.delivered_at) }}</span></p>
+            <p v-if="!o.shipping.tracking_number && ['paid', 'in_production'].includes(o.status)" class="rounded-md bg-surface-2 px-3 py-2 text-muted">Nomor resi muncul di sini begitu pesanan diserahkan ke kurir.</p>
+            <div v-if="o.shipping.tracking_number" class="flex items-center justify-between gap-2 rounded-md bg-surface-2 px-3 py-2">
+              <span>Resi {{ o.shipping.courier }} <span class="font-mono font-semibold">{{ o.shipping.tracking_number }}</span></span>
+              <button type="button" class="grid size-8 flex-none cursor-pointer place-items-center rounded-md hover:bg-line" aria-label="Salin nomor resi" @click="copyResi"><Copy class="size-4" aria-hidden="true" /></button>
+            </div>
             <div v-if="track" class="grid gap-2 rounded-md border border-line p-3 text-sm">
               <p class="label">Pelacakan kurir · {{ track.summary }}</p>
               <p v-if="track.simulated" class="text-xs text-warn">Simulasi — bukan data kurir sungguhan.</p>

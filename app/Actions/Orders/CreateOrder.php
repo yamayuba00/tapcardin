@@ -231,6 +231,9 @@ final class CreateOrder
     {
         $d = Design::where('public_id', $id)->where('user_id', $user->id)->where('kind', $kind)->first()
             ?? throw new ApiError('design_not_found', 'Desain tidak ditemukan.', 404);
+        if ($d->isOrdered()) {
+            throw new ApiError('design_ordered', "Desain “{$d->name}” sudah dipesan. Gandakan desain bila ingin memesan versi baru.", 422, ['design' => $d->public_id]);
+        }
         if (! $d->validated_at) {
             throw new ApiError('design_not_ready', "Desain “{$d->name}” belum lolos cek cetak. Buka editor → tab Cek cetak, perbaiki, lalu simpan.", 422, ['design' => $d->public_id]);
         }

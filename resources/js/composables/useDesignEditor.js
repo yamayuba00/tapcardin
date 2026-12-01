@@ -70,6 +70,12 @@ export function useDesignEditor(id) {
 
   async function load() {
     const [c, d] = await Promise.all([studioApi.catalog(), studioApi.get(id)])
+    if (d.data.ordered) {
+      // desain yang sudah dipesan terkunci: tidak dibuka di editor (server juga menolak simpan)
+      toast.error('Desain ini sudah dipesan sehingga tidak bisa diedit lagi. Gandakan desain untuk membuat versi baru.')
+      router.replace('/designs')
+      return
+    }
     catalog.value = c.data
     apply(d.data)
     history = createHistory(snapshot())

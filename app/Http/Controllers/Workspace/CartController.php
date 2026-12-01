@@ -91,6 +91,9 @@ class CartController extends WorkspaceController
 
     private function put(Design $design, ?string $productKey, ?int $qty): CartItem
     {
+        if ($design->isOrdered()) {
+            throw new ApiError('design_ordered', "Desain “{$design->name}” sudah dipesan. Gandakan desain bila ingin memesan versi baru.", 422);
+        }
         $productId = $design->kind === 'card' ? $this->product($design, $productKey)->id : null;
         $item = CartItem::where('user_id', $this->user()->id)->where('design_id', $design->id)
             ->where(fn ($q) => $productId ? $q->where('card_product_id', $productId) : $q->whereNull('card_product_id'))->first()

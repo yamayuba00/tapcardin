@@ -57,8 +57,12 @@ class PrintScheduleTest extends TestCase
 
     private function order(string $design, int $qty)
     {
+        // desain yang sudah dipesan terkunci → tiap pesanan memakai salinan baru dari desain itu
+        $copy = $this->app_('POST', '/designs', ['from' => $design])->assertCreated()->json('data.id');
+        Design::withoutGlobalScope(TenantScope::class)->where('public_id', $copy)->update(['validated_at' => now()]);
+
         return $this->app_('POST', '/orders', [
-            'items' => $this->items($design, $qty),
+            'items' => $this->items($copy, $qty),
             'shipping' => ['method' => 'regular', 'recipient_name' => 'Rina', 'recipient_phone' => '081234567890', 'address_line' => 'Jl. Sudirman No. 1, RT 02/RW 03', 'district' => 'Tanah Abang', 'city' => 'Jakarta Pusat', 'province' => 'DKI Jakarta', 'postal_code' => '10210'],
         ])->assertCreated()->json('data');
     }

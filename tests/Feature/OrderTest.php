@@ -73,7 +73,7 @@ class OrderTest extends TestCase
         $rina = $this->makeUser();
         $d = $this->designs($rina);
         $id = $this->order($d)->assertCreated()->json('data.order.id');
-        $paid = $this->order($d)->json('data.order.id');
+        $paid = $this->order($this->designs($rina))->json('data.order.id'); // desain berbeda: desain yang sudah dipesan terkunci
         Order::withoutGlobalScopes()->where('public_id', $paid)->update(['status' => 'paid', 'paid_at' => now()]);
         $order = fn () => Order::withoutGlobalScopes()->where('public_id', $id)->first();
         $types = fn () => DB::table('notifications')->where('user_id', $rina->id)->whereIn('type', ['order_unpaid', 'order_status'])->orderBy('id')->pluck('type')->all();
@@ -278,6 +278,62 @@ class OrderTest extends TestCase
         $this->assertSame('void', $invoice->fresh()->status);
         $this->app_('GET', "/orders/$id")->assertJsonPath('data.payment_pending', false);
         $this->app_('POST', "/orders/$id/pay")->assertOk()->assertJsonPath('data.payment_url', 'https://pay.test/link/pay_lock2');
+    }
+
+    public function test_ordered_design_is_locked_hidden_from_new_orders_and_unlocks_when_the_order_is_cancelled(): void
+    {
+        $rina = $this->makeUser();
+        $d = $this->designs($rina);
+        $o = $this->order($d, ['shipping' => ['method' => 'pickup']])->assertCreated()->json('data');
+        $id = $o['order']['id'];
+
+        // terkunci: tidak bisa diedit / diunggah aset / dihapus, dan memuat info pesanannya
+        $this->app_('PATCH', "/designs/{$d['card']}", ['name' => 'Ganti nama'])->assertStatus(422)->assertJsonPath('error.code', 'design_ordered');
+        $this->app_('DELETE', "/designs/{$d['card']}")->assertStatus(422)->assertJsonPath('error.code', 'design_ordered');
+        $this->app_('GET', "/designs/{$d['card']}")->assertJsonPath('data.ordered', true)->assertJsonPath('data.order.id', $id)->assertJsonPath('data.order.number', $o['order']['number']);
+
+        // tidak ditawarkan lagi di pesanan baru, tidak bisa masuk keranjang, dan tidak bisa dipesan ulang
+        $ids = collect($this->app_('GET', '/orders/catalog')->json('data.designs'))->pluck('id');
+        $this->assertFalse($ids->contains($d['card']) || $ids->contains($d['lanyard']));
+        $this->app_('POST', '/cart', ['design' => $d['card'], 'product' => 'pvc_ntag215'])->assertStatus(422)->assertJsonPath('error.code', 'design_ordered');
+        $this->order($d, ['shipping' => ['method' => 'pickup']])->assertStatus(422)->assertJsonPath('error.code', 'design_ordered');
+
+        // versi baru lewat gandakan: salinan bebas diedit & bisa dipesan
+        $copy = $this->app_('POST', '/designs', ['from' => $d['card'], 'name' => 'Salinan'])->assertCreated()->assertJsonPath('data.ordered', false)->json('data.id');
+        $this->app_('PATCH', "/designs/$copy", ['name' => 'Salinan 2'])->assertOk();
+        $this->assertTrue(collect($this->app_('GET', '/orders/catalog')->json('data.designs'))->pluck('id')->contains($copy));
+
+        // pesanan dibatalkan → desain terbuka lagi
+        $this->app_('POST', "/orders/$id/cancel")->assertOk();
+        $this->app_('GET', "/designs/{$d['card']}")->assertJsonPath('data.ordered', false)->assertJsonPath('data.order', null);
+        $this->app_('PATCH', "/designs/{$d['card']}", ['name' => 'Boleh diedit'])->assertOk();
+    }
+
+    public function test_order_detail_shows_production_queue_and_per_item_progress(): void
+    {
+        $rina = $this->makeUser();
+        $d = $this->designs($rina);
+        $o = $this->order($d, ['shipping' => ['method' => 'pickup']])->assertCreated()->json('data');
+        $id = $o['order']['id'];
+
+        // belum dibayar: tahap menunggu pembayaran, tanpa antrian
+        $this->app_('GET', "/orders/$id")->assertJsonPath('data.production.stage', 'pending_payment')->assertJsonPath('data.production.queue', null)
+            ->assertJsonPath('data.production.items.0.steps.0.state', 'todo');
+
+        // lunas: masuk antrian (satu pesanan lunas lebih awal ada di depan)
+        $other = $this->order($this->designs($rina), ['shipping' => ['method' => 'pickup']])->assertCreated()->json('data.order.id');
+        $mine = Order::withoutGlobalScopes()->where('public_id', $id)->first();
+        Order::withoutGlobalScopes()->where('public_id', $other)->update(['status' => 'paid', 'paid_at' => now()->subHour()]);
+        $mine->update(['status' => 'paid', 'paid_at' => now()]);
+        $res = $this->app_('GET', "/orders/$id")->assertJsonPath('data.production.stage', 'queued')->assertJsonPath('data.production.queue.ahead', 1)->assertJsonPath('data.production.queue.position', 2);
+        $this->assertSame('current', $res->json('data.production.items.0.steps.0.state'));
+        $this->assertSame('Antre produksi', $res->json('data.production.items.0.stage_label'));
+
+        // produksi berjalan lalu dikirim: semua tahap selesai
+        $mine->update(['status' => 'shipped', 'shipped_at' => now(), 'courier' => 'JNE', 'tracking_number' => 'JNE123']);
+        $res = $this->app_('GET', "/orders/$id")->assertJsonPath('data.production.stage', 'shipped');
+        $this->assertSame('done', collect($res->json('data.production.items.0.steps'))->last()['state']);
+        $this->assertSame('JNE123', $res->json('data.shipping.tracking_number'));
     }
 
     public function test_panel_catalog_manages_card_products_and_shipping(): void

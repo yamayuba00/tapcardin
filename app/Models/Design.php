@@ -54,12 +54,20 @@ class Design extends Model
         return $this->hasOne(self::class, 'paired_design_id');
     }
 
-    /** Sudah dipesan cetak (pesanan yang belum dibatalkan) → tidak boleh dihapus; isi cetak mengacu desain ini. */
+    /** Pesanan terbaru yang masih berlaku (belum dibatalkan) untuk desain ini; null = belum dipesan. */
+    public function activeOrder(): ?Order
+    {
+        $orderId = OrderItem::where('design_id', $this->id)
+            ->whereIn('order_id', Order::withoutGlobalScopes()->where('status', '!=', 'cancelled')->select('id'))
+            ->latest('id')->value('order_id');
+
+        return $orderId ? Order::withoutGlobalScopes()->find($orderId) : null;
+    }
+
+    /** Sudah dipesan cetak (pesanan yang belum dibatalkan) → terkunci: tidak bisa diedit, dihapus, atau dipesan lagi. */
     public function isOrdered(): bool
     {
-        return OrderItem::where('design_id', $this->id)
-            ->whereIn('order_id', Order::withoutGlobalScopes()->where('status', '!=', 'cancelled')->select('id'))
-            ->exists();
+        return $this->activeOrder() !== null;
     }
 
     public function lanyardWidth(): BelongsTo

@@ -296,7 +296,7 @@ openDraft()
   <PageHeader eyebrow="Pesanan" title="Keranjang & checkout" back="/orders" back-label="Pesanan" />
   <AppSkeleton v-if="!cat || !cart" class="!h-96" />
 
-  <AppEmpty v-else-if="!designs.length" text="Belum ada desain. Buat desain kartu, ID badge, atau lanyard dulu di Design Studio, lalu kembali ke sini untuk memesan.">
+  <AppEmpty v-else-if="!designs.length" text="Belum ada desain yang bisa dipesan. Desain yang sudah dipesan terkunci dan tidak ditawarkan lagi — buat desain baru atau gandakan desain di Design Studio, lalu kembali ke sini.">
     <AppButton to="/designs">Buka Design Studio</AppButton>
   </AppEmpty>
 
@@ -323,7 +323,7 @@ openDraft()
           <AppSegmented v-model="tab" label="Jenis produk" :options="TABS" />
           <p v-if="tab === 'badge'" class="text-sm text-muted">ID Badge = desain kartu <b class="text-fg">potret dengan lubang lanyard</b>. Buat di Design Studio: kartu baru potret, lalu aktifkan "Kartu dipakai dengan lanyard".</p>
           <p v-if="!lists[tab].length" class="rounded-md border border-dashed border-line-strong p-4 text-sm text-muted">
-            Belum ada desain {{ { card: 'kartu', badge: 'ID badge', lanyard: 'lanyard' }[tab] }}. <RouterLink to="/designs">Buat di Design Studio</RouterLink>.
+            Tidak ada desain {{ { card: 'kartu', badge: 'ID badge', lanyard: 'lanyard' }[tab] }} yang bisa dipesan. Desain yang sudah dipesan terkunci — <RouterLink to="/designs">buat baru atau gandakan di Design Studio</RouterLink>.
           </p>
           <div v-else :class="['grid gap-3', tab === 'lanyard' ? 'sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3']">
             <article v-for="d in lists[tab]" :key="d.id" :class="['grid content-start gap-2 rounded-md border p-2 text-sm', inCart(d) ? 'border-accent bg-surface-2' : 'border-line']">

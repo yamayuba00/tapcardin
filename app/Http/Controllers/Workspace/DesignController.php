@@ -140,6 +140,7 @@ class DesignController extends WorkspaceController
     public function update(Request $request, Design $design): JsonResponse
     {
         $this->own($design);
+        $this->ensureEditable($design);
         $isLanyard = $design->kind === 'lanyard';
         $only = $isLanyard ? 'sometimes' : 'prohibited';
         $data = $request->validate([
@@ -236,6 +237,7 @@ class DesignController extends WorkspaceController
     public function asset(Request $request, Design $design): JsonResponse
     {
         $this->own($design);
+        $this->ensureEditable($design);
         $request->validate(['image' => ['required', 'file']]);
         $img = ImageResizer::load($request->file('image'));
         imagesavealpha($img, true);
@@ -364,9 +366,18 @@ class DesignController extends WorkspaceController
         return BrandKit::where(fn ($q) => $q->where('user_id', $this->user()->id)->orWhere('is_workspace', true));
     }
 
+    /** Desain yang sudah dipesan dikunci: isi cetak mengacu desain ini. Versi baru = gandakan. */
+    private function ensureEditable(Design $design): void
+    {
+        if ($design->isOrdered()) {
+            throw new ApiError('design_ordered', 'Desain ini sudah dipesan sehingga tidak bisa diedit lagi. Gandakan desain untuk membuat versi baru.', 422);
+        }
+    }
+
     private function present(Design $d, bool $full = true): array
     {
         $p = $d->kind === 'lanyard' ? $d->pairedCard : $d->pairedLanyard;
+        $ordered = $d->activeOrder();
         $out = [
             'id' => $d->public_id,
             'kind' => $d->kind,
@@ -375,7 +386,8 @@ class DesignController extends WorkspaceController
             'orientation' => $d->orientation,
             'lanyard' => $d->lanyard,
             'validated' => $d->validated_at !== null,
-            'ordered' => $d->isOrdered(),
+            'ordered' => $ordered !== null,
+            'order' => $ordered ? ['id' => $ordered->public_id, 'number' => $ordered->number, 'status' => $ordered->status, 'status_label' => $ordered->label()] : null,
             'updated_at' => $d->updated_at?->toIso8601String(),
             'front' => $d->front_json,
             'back' => $d->back_json,

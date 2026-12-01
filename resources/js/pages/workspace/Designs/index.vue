@@ -4,7 +4,7 @@
 // merchandise (jaket, kaos, tote bag, mug, topi) masih "Segera hadir" sampai MERCH_ENABLED=true di server.
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Link2, Pencil, Plus, ShoppingCart, Trash2 } from 'lucide-vue-next'
+import { CopyPlus, Link2, Pencil, Plus, Receipt, ShoppingCart, Trash2 } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppEmpty from '@/components/ui/AppEmpty/index.vue'
@@ -78,7 +78,12 @@ async function destroy() {
   removing.value = null
   reload()
 }
-const open = (d) => ({ lanyard: `/lanyards/${d.id}`, merch: `/merch/${d.id}` })[d.kind] ?? `/designs/${d.id}`
+// desain yang sudah dipesan terkunci (tidak bisa diedit): kartunya membuka pesanan, versi baru lewat "Gandakan"
+const open = (d) => (d.ordered && d.order ? `/orders/${d.order.id}` : ({ lanyard: `/lanyards/${d.id}`, merch: `/merch/${d.id}` })[d.kind] ?? `/designs/${d.id}`)
+async function duplicate(d) {
+  const res = await run(() => studioApi.create({ from: d.id, name: `${d.name} (salinan)` }), 'Desain digandakan — silakan edit salinannya.').catch(() => null)
+  if (res) router.push(`/designs/${res.data.id}`)
+}
 </script>
 
 <template>
@@ -129,10 +134,16 @@ const open = (d) => ({ lanyard: `/lanyards/${d.id}`, merch: `/merch/${d.id}` })[
         <AppBadge v-else :tone="d.validated ? 'ok' : 'warn'">{{ d.validated ? 'Siap cetak' : 'Perlu cek' }}</AppBadge>
       </div>
       <div class="relative z-10 flex flex-wrap gap-2">
-        <AppButton variant="secondary" :to="open(d)"><Pencil class="size-4" /> Edit</AppButton>
-        <AppButton v-if="d.validated && d.kind !== 'merch'" :to="{ path: '/orders/new', query: { design: d.id } }"><ShoppingCart class="size-4" /> Pesan cetak</AppButton>
-        <AppBadge v-if="d.ordered" tone="outline" class="self-center">Sudah dipesan</AppBadge>
-        <AppButton v-else variant="ghost" :aria-label="`Hapus ${d.name}`" @click="removing = d"><Trash2 class="size-4" /> Hapus</AppButton>
+        <template v-if="d.ordered">
+          <AppButton v-if="d.order" variant="secondary" :to="`/orders/${d.order.id}`"><Receipt class="size-4" /> Lihat pesanan</AppButton>
+          <AppButton v-if="d.kind === 'card'" variant="ghost" :loading="busy" @click="duplicate(d)"><CopyPlus class="size-4" /> Gandakan</AppButton>
+          <AppBadge tone="outline" class="self-center" :title="'Terkunci: desain yang sudah dipesan tidak bisa diedit atau dihapus'">Sudah dipesan{{ d.order ? ` · ${d.order.number}` : '' }}</AppBadge>
+        </template>
+        <template v-else>
+          <AppButton variant="secondary" :to="open(d)"><Pencil class="size-4" /> Edit</AppButton>
+          <AppButton v-if="d.validated && d.kind !== 'merch'" :to="{ path: '/orders/new', query: { design: d.id } }"><ShoppingCart class="size-4" /> Pesan cetak</AppButton>
+          <AppButton variant="ghost" :aria-label="`Hapus ${d.name}`" @click="removing = d"><Trash2 class="size-4" /> Hapus</AppButton>
+        </template>
       </div>
     </article>
   </div>
