@@ -29,7 +29,8 @@ final class Audit
             'impersonation_id' => $request?->hasSession() ? $request->session()->get('impersonation_id') : null,
             'action' => $action,
             'subject_type' => class_basename($subject),
-            'subject_id' => $subject->getKey(),
+            // subjek berkunci teks (mis. PlatformSetting "brand.name") tidak muat di kolom bigint: cukup tipe subjek + isi before/after
+            'subject_id' => is_numeric($subject->getKey()) ? $subject->getKey() : 0,
             'before' => $before,
             'after' => $after,
             'ip_hash' => $request ? Hasher::ip($request->ip()) : null,

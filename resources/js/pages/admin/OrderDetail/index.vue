@@ -3,7 +3,7 @@
 // Mulai produksi (batch per item kartu) → token/encode/QC di menu Produksi → Kirim (resi) → Diterima. Batal sebelum produksi.
 import { reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { Ban, Boxes, Check, Factory, Printer, ShieldAlert, Truck, Undo2 } from 'lucide-vue-next'
+import { Ban, Boxes, Check, Factory, Printer, ShieldAlert, Tag, Truck, Undo2 } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
@@ -28,7 +28,7 @@ const id = route.params.id
 const { data: o } = useAsync(() => adminApi.order(id))
 const { busy, run } = useAction()
 const shipping = ref(false)
-const ship = reactive({ courier: '', tracking_number: '' })
+const ship = reactive({ courier: '' })
 const tracking = ref(null)
 const refreshTracking = async () => { tracking.value = (await adminApi.orderTracking(id).catch(() => ({ data: null }))).data }
 const cancelling = ref(false)
@@ -84,6 +84,7 @@ async function doRefund() {
       <template v-if="auth.can('orders.manage')">
         <AppButton v-if="['pending_payment', 'paid'].includes(o.status)" variant="ghost" @click="cancelling = true"><Ban class="size-5" /> Batalkan</AppButton>
         <AppButton v-if="o.status === 'paid'" :loading="busy" :disabled="o.review.status === 'pending'" :title="o.review.status === 'pending' ? 'Tinjau pesanan dulu' : undefined" @click="start"><Factory class="size-5" /> Mulai produksi</AppButton>
+        <AppButton v-if="o.shipping.needs_address && ['paid', 'in_production', 'shipped'].includes(o.status)" variant="secondary" :to="`/orders/${o.id}/label`"><Tag class="size-5" /> Cetak label</AppButton>
         <AppButton v-if="o.status === 'in_production'" @click="shipping = true"><Truck class="size-5" /> Kirim</AppButton>
         <AppButton v-if="o.status === 'shipped'" :loading="busy" @click="deliver"><Check class="size-5" /> Tandai diterima</AppButton>
       </template>
@@ -199,12 +200,15 @@ async function doRefund() {
 
     <AppModal v-if="shipping" size="sm" title="Kirim pesanan" description="Kartu yang lolos QC di batch pesanan ini ditandai terkirim dan siap diaktifkan pelanggan." @close="shipping = false">
       <form id="ship-form" class="grid gap-4" @submit.prevent="doShip">
-        <AppField label="Kurir"><AppInput v-model="ship.courier" maxlength="40" placeholder="mis. JNE, SiCepat" /></AppField>
-        <AppField :label="o.shipping.needs_address ? 'Nomor resi' : 'Nomor resi (opsional — ambil sendiri)'"><AppInput v-model="ship.tracking_number" maxlength="60" /></AppField>
+        <template v-if="o.shipping.needs_address">
+          <AppField label="Kurir"><AppSelect v-model="ship.courier" :options="o.couriers.map((c) => ({ value: c, label: c }))" placeholder="Pilih kurir" /></AppField>
+          <p class="rounded-md bg-surface-2 px-3 py-2 text-sm text-muted">Nomor resi dibuat otomatis saat pesanan dikirim dan tidak bisa diubah. Pelanggan langsung melihatnya di halaman pesanan.</p>
+        </template>
+        <p v-else class="text-sm text-muted">Pesanan diambil langsung (tanpa kurir), jadi tidak ada nomor resi.</p>
       </form>
       <template #footer>
         <AppButton variant="secondary" @click="shipping = false">Batal</AppButton>
-        <AppButton type="submit" form="ship-form" :loading="busy"><Truck class="size-5" /> Kirim</AppButton>
+        <AppButton type="submit" form="ship-form" :loading="busy" :disabled="o.shipping.needs_address && !ship.courier"><Truck class="size-5" /> Kirim</AppButton>
       </template>
     </AppModal>
 

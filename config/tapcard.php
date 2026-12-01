@@ -71,6 +71,8 @@ return [
     // Pesanan "menunggu pembayaran" dibatalkan otomatis setelah N hari (pengingat sehari sebelumnya).
     'orders' => [
         'unpaid_cancel_days' => max(2, (int) env('ORDER_UNPAID_CANCEL_DAYS', 3)),
+        // pesanan berstatus dikirim tanpa konfirmasi pemesan ditandai diterima otomatis setelah sekian hari
+        'auto_deliver_days' => max(3, (int) env('ORDER_AUTO_DELIVER_DAYS', 10)),
     ],
 
     // Kartu digital tanpa kuota tap (penyalahgunaan dibatasi throttle `tap`); fitur bio mengikuti paket workspace

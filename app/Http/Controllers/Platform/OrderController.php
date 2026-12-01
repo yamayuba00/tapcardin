@@ -19,6 +19,8 @@ use App\Support\Notify;
 use App\Support\OrderRisk;
 use App\Support\Qr\SvgRenderer;
 use App\Support\Shipping\ShippingProvider;
+use App\Support\Shipping\Waybill;
+use Illuminate\Validation\Rule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +77,9 @@ class OrderController extends PlatformController
                 'item' => OrderItem::find($b->order_item_id)?->public_id,
             ])->values(),
             'qr' => $qr,
+            // form kirim: pilihan kurir; label cetak: pengirim
+            'couriers' => app(ShippingProvider::class)->couriers(),
+            'sender' => (array) config('services.shipping.sender'),
         ]);
     }
 
@@ -155,24 +160,27 @@ class OrderController extends PlatformController
     public function ship(Request $request, string $order, ShipBatch $shipBatch): JsonResponse
     {
         $this->can('orders.manage');
-        $data = $request->validate(['courier' => ['nullable', 'string', 'max:40'], 'tracking_number' => ['nullable', 'string', 'max:60']]);
+        // kurir dipilih dari daftar penyedia; nomor resi dibuat otomatis oleh sistem (tidak diketik manual)
+        $data = $request->validate(['courier' => ['nullable', 'string', Rule::in(app(ShippingProvider::class)->couriers())]]);
         $o = $this->find($order);
         if ($o->status !== 'in_production') {
             throw new ApiError('order_not_in_production', 'Pesanan harus dalam produksi sebelum dikirim.');
         }
-        if ($o->shippingMethod?->needs_address && blank($data['tracking_number'] ?? null)) {
-            throw new ApiError('tracking_required', 'Isi nomor resi pengiriman.', 422, ['field' => 'tracking_number']);
+        $shipsByCourier = (bool) $o->shippingMethod?->needs_address;
+        if ($shipsByCourier && blank($data['courier'] ?? null)) {
+            throw new ApiError('courier_required', 'Pilih kurir pengiriman.', 422, ['field' => 'courier']);
         }
+        $awb = $shipsByCourier ? Waybill::generate() : null;
         $batches = Batch::whereIn('order_item_id', $o->items->pluck('id'))->get();
         foreach ($batches as $b) {
             if ($b->status !== BatchStatus::Completed) {
-                $shipBatch->handle($b, $data['tracking_number'] ?? null); // gagal bila belum ada kartu yang lolos QC
+                $shipBatch->handle($b, $awb); // gagal bila belum ada kartu yang lolos QC
             }
             if ($b->fresh()->status !== BatchStatus::Completed) {
                 throw new ApiError('batch_not_ready', "Batch {$b->code} masih punya kartu yang belum lolos QC. Selesaikan QC dulu.");
             }
         }
-        $o->update(['status' => 'shipped', 'shipped_at' => now(), 'courier' => $data['courier'] ?? null, 'tracking_number' => $data['tracking_number'] ?? null]);
+        $o->update(['status' => 'shipped', 'shipped_at' => now(), 'courier' => $shipsByCourier ? $data['courier'] : null, 'tracking_number' => $awb]);
         $this->notifyCustomer($o);
         Audit::platform('order.shipped', $o, null, ['courier' => $o->courier, 'tracking' => $o->tracking_number]);
 

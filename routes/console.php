@@ -19,4 +19,5 @@ Schedule::command('tapcard:card-periods')->dailyAt('01:20')->timezone('Asia/Jaka
 Schedule::command('tapcard:checkouts-prune')->dailyAt('03:40')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('tapcard:domains-recheck')->dailyAt('04:10')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('tapcard:tickets-autoclose')->dailyAt('03:00')->timezone('Asia/Jakarta')->withoutOverlapping();
+Schedule::command('tapcard:orders-autodeliver')->dailyAt('03:20')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('tapcard:blasts')->everyMinute()->withoutOverlapping();

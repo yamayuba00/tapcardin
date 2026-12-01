@@ -142,7 +142,7 @@ class OrderTest extends TestCase
         $batch = Batch::where('public_id', $p['batches'][0]['id'])->firstOrFail();
         $this->assertSame([2, $rina->id, $rina->personal_tenant_id], [$batch->quantity, $batch->holder_user_id, $batch->tenant_id]);
         $this->panel('GET', "/batches/{$batch->public_id}")->assertJsonPath('data.order.number', $o['order']['number']);
-        $this->panel('POST', "/orders/{$o['order']['id']}/ship", ['tracking_number' => 'JNE1'])->assertJsonPath('error.code', 'nothing_to_ship');
+        $this->panel('POST', "/orders/{$o['order']['id']}/ship", ['courier' => 'JNE'])->assertJsonPath('error.code', 'nothing_to_ship');
 
         // token → encode → QC → kirim pesanan
         $this->panel('POST', "/batches/{$batch->public_id}/generate")->assertOk();
@@ -152,8 +152,13 @@ class OrderTest extends TestCase
             $this->panel('POST', "/cards/{$c->card_token}/encoded", ['uid' => '04A1B2C3D4E5F'.$i])->assertOk();
             $this->panel('POST', "/cards/{$c->card_token}/qc", ['nfc_url' => $c->resolverUrl(), 'qr_url' => $c->qrUrl()])->assertJsonPath('data.passed', true);
         }
-        $this->panel('POST', "/orders/{$o['order']['id']}/ship", [])->assertJsonPath('error.code', 'tracking_required');
-        $this->panel('POST', "/orders/{$o['order']['id']}/ship", ['courier' => 'JNE', 'tracking_number' => 'JNE123'])->assertOk()->assertJsonPath('data.status', 'shipped');
+        // kurir wajib dari daftar; nomor resi dibuat otomatis (input resi dari klien diabaikan)
+        $this->panel('POST', "/orders/{$o['order']['id']}/ship", [])->assertJsonPath('error.code', 'courier_required');
+        $this->panel('POST', "/orders/{$o['order']['id']}/ship", ['courier' => 'Kurir Palsu'])->assertStatus(422);
+        $awb = $this->panel('POST', "/orders/{$o['order']['id']}/ship", ['courier' => 'JNE', 'tracking_number' => 'HACK123'])->assertOk()->assertJsonPath('data.status', 'shipped')
+            ->assertJsonPath('data.shipping.courier', 'JNE')->json('data.shipping.tracking_number');
+        $this->assertMatchesRegularExpression('/^TCR[0-9]{6}-[A-Z2-9]{6}$/', $awb);
+        $this->assertNotSame('HACK123', $awb);
         $this->assertGreaterThan($seen, $notes(), 'dikirim memberi tahu pemesan');
         $seen = $notes();
         $this->assertSame(CardStatus::Unclaimed, $cards[0]->fresh()->status);
@@ -163,7 +168,38 @@ class OrderTest extends TestCase
         // pemesan mengaktifkan kartu tanpa kode (dia pembelinya)
         $this->actingAs($rina);
         $this->app_('POST', '/cards/activate', ['token' => $cards[0]->card_token])->assertOk();
-        $this->app_('GET', "/orders/{$o['order']['id']}")->assertJsonPath('data.shipping.tracking_number', 'JNE123');
+        $this->app_('GET', "/orders/{$o['order']['id']}")->assertJsonPath('data.shipping.tracking_number', $awb);
+    }
+
+    public function test_tracking_link_comes_only_from_a_configured_https_template(): void
+    {
+        $rina = $this->makeUser();
+        $d = $this->designs($rina);
+        $id = $this->order($d)->assertCreated()->json('data.order.id');
+        Order::withoutGlobalScopes()->where('public_id', $id)->update(['status' => 'shipped', 'shipped_at' => now(), 'courier' => 'JNE', 'tracking_number' => 'TCR251201-ABC234']);
+
+        $this->app_('GET', "/orders/$id")->assertJsonPath('data.shipping.track_url', null); // templat belum diisi: tidak ditebak
+        config(['services.shipping.track_urls' => ['JNE' => 'https://kurir.example/lacak?awb={resi}', 'J&T' => 'http://tidak-aman.example/{resi}']]);
+        $this->app_('GET', "/orders/$id")->assertJsonPath('data.shipping.track_url', 'https://kurir.example/lacak?awb=TCR251201-ABC234');
+        Order::withoutGlobalScopes()->where('public_id', $id)->update(['courier' => 'J&T']);
+        $this->app_('GET', "/orders/$id")->assertJsonPath('data.shipping.track_url', null); // bukan https
+    }
+
+    public function test_shipped_orders_are_marked_delivered_automatically_after_the_waiting_period(): void
+    {
+        $rina = $this->makeUser();
+        $d1 = $this->designs($rina);
+        $d2 = $this->designs($rina);
+        $old = $this->order($d1)->assertCreated()->json('data.order.id');
+        $recent = $this->order($d2)->assertCreated()->json('data.order.id');
+        Order::withoutGlobalScopes()->where('public_id', $old)->update(['status' => 'shipped', 'shipped_at' => now()->subDays(11), 'courier' => 'JNE', 'tracking_number' => 'TCR1']);
+        Order::withoutGlobalScopes()->where('public_id', $recent)->update(['status' => 'shipped', 'shipped_at' => now()->subDays(3), 'courier' => 'JNE', 'tracking_number' => 'TCR2']);
+
+        $this->artisan('tapcard:orders-autodeliver')->expectsOutputToContain('1 pesanan ditandai diterima otomatis')->assertSuccessful();
+        $this->assertSame(['delivered', 'shipped'], [
+            Order::withoutGlobalScopes()->where('public_id', $old)->value('status'), Order::withoutGlobalScopes()->where('public_id', $recent)->value('status'),
+        ]);
+        $this->assertNotNull(Order::withoutGlobalScopes()->where('public_id', $old)->value('delivered_at'));
     }
 
     public function test_ordered_designs_cannot_be_deleted_but_unordered_or_cancelled_ones_can(): void

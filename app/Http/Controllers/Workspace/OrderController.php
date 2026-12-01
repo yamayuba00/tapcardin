@@ -24,6 +24,7 @@ use App\Support\Production\OrderProgress;
 use App\Support\Production\PrintSchedule;
 use App\Support\Qr\SvgRenderer;
 use App\Support\Shipping\ShippingProvider;
+use App\Support\Shipping\Waybill;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -247,6 +248,7 @@ class OrderController extends WorkspaceController
                 'recipient_name' => $o->recipient_name, 'recipient_phone' => $o->recipient_phone, 'address_line' => $o->address_line,
                 'district' => $o->district, 'city' => $o->city, 'province' => $o->province, 'postal_code' => $o->postal_code, 'notes' => $o->notes,
                 'courier' => $o->courier, 'tracking_number' => $o->tracking_number,
+                'track_url' => Waybill::trackUrl($o->courier, $o->tracking_number),
                 'fee' => $o->shipping_fee, 'shipped_at' => $o->shipped_at?->toIso8601String(), 'delivered_at' => $o->delivered_at?->toIso8601String(),
             ],
             // antrian & status pembuatan per item (batch → cetak → encode → QC → siap kirim)

@@ -149,6 +149,7 @@ export const adminApi = {
   updateIncident: (id, body) => http.post(`/api/uptime/incidents/${id}/updates`, body),
   deleteIncident: (id) => http.del(`/api/uptime/incidents/${id}`),
   saveSettings: (body) => http.put('/api/system/settings', body),
+  saveMaintenance: (body) => http.put('/api/system/maintenance', body),
 
   tickets: (params) => http.get('/api/tickets', params),
   connectorUrl: '/api/stations/connector',

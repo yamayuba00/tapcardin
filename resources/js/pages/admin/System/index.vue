@@ -8,6 +8,8 @@ import AppField from '@/components/ui/AppField/index.vue'
 import AppInput from '@/components/ui/AppInput/index.vue'
 import AppPanel from '@/components/ui/AppPanel/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
+import AppTextarea from '@/components/ui/AppTextarea/index.vue'
+import AppToggle from '@/components/ui/AppToggle/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import { adminApi } from '@/api/admin'
 import { useAction, useAsync } from '@/composables/useAsync'
@@ -16,6 +18,15 @@ const { data } = useAsync(() => adminApi.system())
 const { busy, run } = useAction()
 const form = reactive({ brand_name: '', support_email: '', support_whatsapp: '' })
 watch(data, (d) => d && Object.assign(form, d.settings))
+
+// Maintenance domain utama: hanya {domain}; subdomain (app., panel., workspace, webhook) tetap berjalan.
+const maint = reactive({ enabled: false, message: '', until: '' })
+const toLocal = (iso) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
+watch(data, (d) => d && Object.assign(maint, { enabled: d.maintenance.enabled, message: d.maintenance.message, until: toLocal(d.maintenance.until) }), { immediate: true })
+async function saveMaintenance() {
+  const res = await run(() => adminApi.saveMaintenance({ enabled: maint.enabled, message: maint.message || null, until: maint.enabled && maint.until ? new Date(maint.until).toISOString() : null }), maint.enabled ? 'Maintenance domain utama diaktifkan.' : 'Maintenance dimatikan — domain utama kembali normal.').catch(() => null)
+  if (res) data.value = res.data
+}
 
 async function save() {
   const res = await run(() => adminApi.saveSettings(form), 'Pengaturan disimpan.').catch(() => null)
@@ -53,5 +64,30 @@ async function save() {
         </form>
       </AppPanel>
     </div>
+
+    <AppPanel title="Mode maintenance (domain utama)">
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <form class="grid gap-4" @submit.prevent="saveMaintenance">
+          <div class="flex flex-wrap items-center gap-3">
+            <AppBadge :tone="data.maintenance.active ? 'danger' : 'ok'">{{ data.maintenance.active ? 'Sedang maintenance' : 'Normal' }}</AppBadge>
+            <span v-if="data.maintenance.active && data.maintenance.until" class="text-sm text-muted">selesai otomatis {{ new Date(data.maintenance.until).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) }}</span>
+          </div>
+          <AppToggle v-model="maint.enabled" :disabled="!data.can_manage">Aktifkan maintenance di <b class="font-mono">{{ data.maintenance.domain }}</b></AppToggle>
+          <AppField label="Pesan untuk pengunjung" hint="Opsional. Kosong = pesan standar."><AppTextarea v-model="maint.message" rows="3" maxlength="300" :disabled="!data.can_manage || !maint.enabled" placeholder="Kami sedang memperbarui sistem. Mohon kembali sebentar lagi." /></AppField>
+          <AppField label="Selesai otomatis (opsional)" hint="Situs kembali normal sendiri pada waktu ini. Kosong = tetap maintenance sampai dimatikan."><AppInput v-model="maint.until" type="datetime-local" :disabled="!data.can_manage || !maint.enabled" /></AppField>
+          <div v-if="data.can_manage"><AppButton type="submit" :variant="maint.enabled ? 'danger' : 'primary'" :loading="busy">{{ maint.enabled ? 'Simpan & aktifkan maintenance' : 'Simpan (maintenance mati)' }}</AppButton></div>
+        </form>
+        <div class="grid content-start gap-3 rounded-md bg-surface-2 p-4 text-sm">
+          <p class="font-medium">Yang terpengaruh</p>
+          <p class="text-muted">Hanya <span class="font-mono">{{ data.maintenance.domain }}</span> (situs utama / landing) yang menampilkan halaman maintenance (503).</p>
+          <p class="font-medium">Tetap berjalan</p>
+          <ul class="grid list-disc gap-1 pl-5 text-muted">
+            <li>app., panel., status., tap. dan subdomain workspace</li>
+            <li>kartu NFC &amp; bio link</li>
+            <li>webhook pembayaran dan berhenti-berlangganan email</li>
+          </ul>
+        </div>
+      </div>
+    </AppPanel>
   </template>
 </template>

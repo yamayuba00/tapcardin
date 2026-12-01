@@ -31,6 +31,7 @@ export default [
       { path: 'encode-station', name: 'encode', component: page('EncodeStation'), meta: { title: 'Stasiun encode', nav: 'encode', perm: 'production.manage' } },
       { path: 'qc', name: 'qc', component: page('QcStation'), meta: { title: 'QC', nav: 'qc', perm: 'production.manage' } },
       { path: 'orders', name: 'orders', component: page('Orders'), meta: { title: 'Pesanan', nav: 'orders', perm: 'orders.view' } },
+      { path: 'orders/:id/label', name: 'order-label', component: page('OrderLabel'), meta: { title: 'Label pengiriman', nav: 'orders', perm: 'orders.view' } },
       { path: 'orders/:id', name: 'order-detail', component: page('OrderDetail'), meta: { title: 'Pesanan', nav: 'orders', perm: 'orders.view' } },
       { path: 'domains', name: 'domains', component: page('Domains'), meta: { title: 'Domain kustom', nav: 'domains', perm: 'tenants.view' } },
       { path: 'plans', name: 'plans', component: page('Plans'), meta: { title: 'Paket & harga', nav: 'plans', perm: 'plans.manage' } },

@@ -46,6 +46,10 @@ return [
         'driver' => env('SHIPPING_DRIVER', 'dummy'),
         'origin_zone' => env('SHIPPING_ORIGIN_ZONE', 'Jawa-Bali'),
         'weight_gram_per_item' => (int) env('SHIPPING_WEIGHT_PER_ITEM_GRAM', 15),
+        // templat tautan lacak per kurir, JSON: {"JNE":"https://…/{resi}","J&T":"https://…?awb={resi}"} (kosong = tanpa tautan)
+        'track_urls' => (array) json_decode((string) env('SHIPPING_TRACK_URLS', '{}'), true),
+        // pengirim di label pengiriman cetak
+        'sender' => ['name' => env('SHIPPING_SENDER_NAME', 'TapCard'), 'phone' => env('SHIPPING_SENDER_PHONE'), 'address' => env('SHIPPING_SENDER_ADDRESS')],
     ],
 
     // Pembayaran langganan diatur di config/payment.php (PAYMENT_*).

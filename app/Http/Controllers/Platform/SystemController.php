@@ -6,6 +6,7 @@ use App\Authz\PlatformAccess;
 use App\Console\Commands\Health;
 use App\Models\PlatformSetting;
 use App\Support\Audit;
+use App\Support\SiteMaintenance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,8 +24,25 @@ class SystemController extends PlatformController
                 'support_email' => PlatformSetting::get('support.email', ''),
                 'support_whatsapp' => PlatformSetting::get('support.whatsapp', ''),
             ],
+            'maintenance' => SiteMaintenance::state() + ['active' => SiteMaintenance::active() !== null, 'domain' => config('tapcard.base_domain')],
             'can_manage' => $access->has('system.manage'),
         ]);
+    }
+
+    /** Maintenance domain utama saja ({base}); subdomain (app., panel., workspace, webhook) tetap berjalan. */
+    public function maintenance(Request $request, PlatformAccess $access): JsonResponse
+    {
+        $this->can('system.manage');
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'message' => ['nullable', 'string', 'max:300'],
+            'until' => ['nullable', 'date', 'after:now'],
+        ], ['until.after' => 'Waktu selesai harus di masa depan.']);
+        $before = SiteMaintenance::state();
+        $after = SiteMaintenance::save((bool) $data['enabled'], $data['message'] ?? null, $data['until'] ?? null, auth('staff')->id());
+        Audit::platform('system.maintenance', PlatformSetting::findOrNew(SiteMaintenance::KEY), $before, $after);
+
+        return $this->show($access);
     }
 
     public function settings(Request $request, PlatformAccess $access): JsonResponse
