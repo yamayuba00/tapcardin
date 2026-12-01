@@ -47,7 +47,7 @@ final class HostedLinkGateway implements PaymentGateway
     public function checkout(Invoice $invoice, User $payer, string $returnUrl): array
     {
         // kembali ke halaman invoice / pesanan di host workspace yang sama; halaman itu menanyakan status ke gateway
-        $back = rtrim((string) preg_replace('/([?&])paid=1(&|$)/', '$1', $returnUrl), '?&');
+        $back = rtrim((string) preg_replace('/([?&])paid=1(&|$)/', '$1', $this->returnUrl($returnUrl)), '?&');
         $body = array_filter([
             // link pengganti memakai order_id baru (-r2, -r3, …); webhook dipetakan balik ke invoice di parseWebhook
             'order_id' => $invoice->public_id.((int) $invoice->payment_attempts > 1 ? '-r'.(int) $invoice->payment_attempts : ''),
@@ -132,6 +132,21 @@ final class HostedLinkGateway implements PaymentGateway
         );
     }
 
+    /**
+     * Gateway menolak URL kembali yang bukan https publik (mis. http://app.localhost:8000). Di lingkungan lokal isi
+     * PAYMENT_RETURN_BASE_URL (mis. alamat tunnel https) untuk mengganti host URL kembali; path & query tetap.
+     */
+    private function returnUrl(string $url): string
+    {
+        $base = rtrim((string) ($this->c['return_base_url'] ?? ''), '/');
+        if ($base === '') {
+            return $url;
+        }
+        $p = parse_url($url);
+
+        return $base.($p['path'] ?? '').(isset($p['query']) ? '?'.$p['query'] : '');
+    }
+
     /** Tanda tangan webhook: Svix (id.timestamp.body, HMAC-SHA256, secret base64 "whsec_…") atau token statis. */
     private function verified(Request $request): bool
     {
@@ -197,7 +212,7 @@ final class HostedLinkGateway implements PaymentGateway
             throw new ApiError('payment_unavailable', 'Gateway pembayaran sedang tidak bisa dihubungi. Coba beberapa saat lagi.', 502);
         }
         if (! $res->successful()) {
-            Log::warning('payment.gateway_error', ['gateway' => $this->code(), 'status' => $res->status(), 'message' => $res->json('message')]);
+            Log::warning('payment.gateway_error', ['gateway' => $this->code(), 'status' => $res->status(), 'message' => $res->json('message') ?? $res->json('details') ?? $res->json('error')]);
             throw new ApiError('payment_unavailable', 'Gateway pembayaran menolak permintaan. Coba beberapa saat lagi.', 502);
         }
 

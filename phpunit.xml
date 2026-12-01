@@ -41,6 +41,14 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="PUBLIC_DISK_DRIVER" value="local" force="true"/>
+        <env name="PAYMENT_DRIVER" value="simulator" force="true"/>
+        <env name="PAYMENT_GATEWAY_NAME" value="Payment Gateway" force="true"/>
+        <env name="PAYMENT_GATEWAY_CODE" value="gateway" force="true"/>
+        <env name="PAYMENT_API_URL" value="" force="true"/>
+        <env name="PAYMENT_API_KEY" value="" force="true"/>
+        <env name="PAYMENT_RETURN_BASE_URL" value="" force="true"/>
+        <env name="PAYMENT_WEBHOOK_SECRET" value="" force="true"/>
+        <env name="PAYMENT_WEBHOOK_TOKEN" value="" force="true"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="TAPCARD_BASE_DOMAIN" value="localhost"/>

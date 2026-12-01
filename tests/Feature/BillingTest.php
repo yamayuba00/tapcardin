@@ -128,6 +128,18 @@ class BillingTest extends TestCase
         $this->assertSame('digital_pro', $inv->tenant->fresh()->plan->key);
     }
 
+    public function test_return_urls_can_be_rebased_to_a_public_https_host_for_local_testing(): void
+    {
+        $this->useLinkGateway();
+        config(['payment.gateway.return_base_url' => 'https://tunnel.example.test/']);
+        Http::fake(['pay.test/api/v1/payments' => Http::response(['payment_id' => 'pay_77', 'payment_link_url' => 'https://pay.test/link/pay_77'])]);
+        $this->actingAs($this->makeUser());
+
+        $c = $this->api('POST', '/billing/checkout', ['plan' => 'digital_pro', 'cycle' => 'quarterly'])->assertCreated()->json('data');
+        Http::assertSent(fn ($r) => $r['success_return_url'] === "https://tunnel.example.test/billing/invoices/{$c['invoice']['id']}?paid=1"
+            && $r['cancel_return_url'] === "https://tunnel.example.test/billing/invoices/{$c['invoice']['id']}");
+    }
+
     public function test_forged_webhook_never_pays_and_is_confirmed_via_gateway_api(): void
     {
         $this->useLinkGateway();

@@ -28,6 +28,8 @@ return [
         'create_path' => env('PAYMENT_CREATE_PATH', '/payments'),
         'status_path' => env('PAYMENT_STATUS_PATH', '/payments/{id}'),
         'timeout' => (int) env('PAYMENT_TIMEOUT', 20),
+        // Ganti host URL kembali (success/cancel) ke alamat https publik — hanya untuk uji lokal; kosongkan di produksi.
+        'return_base_url' => env('PAYMENT_RETURN_BASE_URL'),
 
         // Metode bayar yang diminta ke gateway & teks yang ditampilkan ke pengguna
         'method' => env('PAYMENT_METHOD', 'QRIS'),
