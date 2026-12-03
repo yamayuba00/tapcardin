@@ -2,10 +2,11 @@
 // Dashboard lead yang bisa diatur: periode 7/30/90 hari, pilih widget, urutan, lebar 1/2 kolom.
 // Tata letak disimpan per pengguna di server; semua angka dihitung server sesuai cakupan izin lead.
 import { computed, ref } from 'vue'
-import { LayoutGrid, Plus, RotateCcw } from 'lucide-vue-next'
+import { Download, LayoutGrid, Plus, RotateCcw } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppSegmented from '@/components/ui/AppSegmented/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
+import DashboardExport from '@/components/leads/DashboardExport/index.vue'
 import LeadWidget from '@/components/leads/LeadWidget/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import { leadsApi } from '@/api/workspace'
@@ -85,6 +86,8 @@ async function save() {
     editing.value = false
   }
 }
+const PERIODS = [{ value: 7, label: '7 hari' }, { value: 30, label: '30 hari' }, { value: 90, label: '90 hari' }]
+const exporting = ref(false)
 function setDays(d) {
   days.value = d
   load(d)
@@ -94,7 +97,9 @@ function setDays(d) {
 <template>
   <PageHeader :eyebrow="auth.contactLabel" :title="`Ringkasan ${auth.contactLabel.toLowerCase()}`" back="/connections" :back-label="auth.contactLabel">
     <template v-if="!editing">
-      <AppButton v-if="!lock" variant="secondary" :disabled="!data" @click="startEdit"><LayoutGrid class="size-5" /> Atur dashboard</AppButton>
+      <AppSegmented v-if="!lock" :model-value="days" label="Periode" :options="PERIODS" @update:model-value="setDays" />
+      <AppButton v-if="!lock" variant="secondary" :disabled="!data" @click="exporting = true"><Download class="size-5" /> <span class="max-sm:sr-only">Unduh laporan</span></AppButton>
+      <AppButton v-if="!lock" variant="secondary" :disabled="!data" @click="startEdit"><LayoutGrid class="size-5" /> <span class="max-sm:sr-only">Atur dashboard</span></AppButton>
     </template>
     <template v-else>
       <AppButton variant="ghost" @click="reset"><RotateCcw class="size-5" /> Bawaan</AppButton>
@@ -103,12 +108,9 @@ function setDays(d) {
     </template>
   </PageHeader>
 
+  <DashboardExport v-if="exporting" @close="exporting = false" />
   <PlanLock v-if="lock" :text="`Ringkasan ${auth.contactLabel.toLowerCase()}`" :unlock="lock" />
-  <!-- filter periode: satu baris di atas semua grafik -->
-  <div class="flex flex-wrap items-center gap-3">
-    <AppSegmented :model-value="days" label="Periode" :options="[{ value: 7, label: '7 hari' }, { value: 30, label: '30 hari' }, { value: 90, label: '90 hari' }]" @update:model-value="setDays" />
-    <span v-if="loading && data" class="text-sm text-muted" aria-live="polite">Memuat…</span>
-  </div>
+  <p v-if="loading && data" class="-mt-3 text-sm text-muted" aria-live="polite">Memuat…</p>
 
   <div v-if="editing" class="grid gap-3 rounded-md border border-dashed border-line-strong bg-surface-2 p-4">
     <p class="text-sm text-muted">Geser urutan dengan panah, ubah lebar dengan ikon kotak, lepas dengan ×. Tambah widget dari daftar di bawah.</p>
@@ -118,16 +120,17 @@ function setDays(d) {
     <p v-else class="text-sm text-muted">Semua widget sudah dipasang.</p>
   </div>
 
-  <div v-if="!data" class="grid gap-4 md:grid-cols-4"><AppSkeleton v-for="i in 4" :key="i" class="!h-32" /><AppSkeleton class="!h-72 md:col-span-4" /></div>
+  <div v-if="!data" class="grid gap-3 md:grid-cols-4"><AppSkeleton v-for="i in 4" :key="i" class="!h-32" /><AppSkeleton class="!h-72 md:col-span-4" /></div>
   <template v-else>
-    <div v-if="kpis.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div v-if="kpis.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <LeadWidget
         v-for="(w, i) in kpis" :key="w.id" :meta="catalog[w.id]" :data="data.widgets[w.id]" :size="1" :days="days" :editing="editing"
         :first="i === 0" :last="i === kpis.length - 1" :class="w.size === 2 ? 'sm:col-span-2' : ''"
         @move="(d) => move(w, d)" @resize="resize(w)" @remove="remove(w)"
       />
     </div>
-    <div v-if="panels.length" class="grid items-start gap-4 md:grid-cols-2">
+    <!-- baris berjajar setinggi sama (items-stretch) + dense: tidak ada lubang kosong di samping panel yang pendek -->
+    <div v-if="panels.length" class="grid grid-flow-dense items-stretch gap-3 md:grid-cols-2">
       <LeadWidget
         v-for="(w, i) in panels" :key="w.id" :meta="catalog[w.id]" :data="data.widgets[w.id]" :size="w.size" :days="days" :editing="editing"
         :first="i === 0" :last="i === panels.length - 1"

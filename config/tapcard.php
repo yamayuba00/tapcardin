@@ -165,6 +165,7 @@ return [
             'tapcard-broadcast' => ['broadcast'],
             'tapcard-webhooks' => ['webhooks'],
             'tapcard-mail' => ['mail'],
+            'tapcard-exports' => ['exports'],
             'tapcard-low' => ['low', 'leads', 'render'],
         ],
     ],

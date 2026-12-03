@@ -109,6 +109,9 @@ export const leadsApi = {
   addReminder: (id, dueAt, note) => http.post(`/api/leads/${id}/reminders`, { due_at: dueAt, note }),
   dashboard: (days) => http.get('/api/leads/dashboard', days ? { days } : undefined),
   saveDashboard: (widgets, days) => http.put('/api/leads/dashboard/layout', { widgets, days }),
+  /** Laporan dashboard di antrean `exports`: format xlsx|csv, rentang tanggal YYYY-MM-DD (maks. 2 bulan). */
+  exportDashboard: (body) => http.post('/api/leads/dashboard/exports', body),
+  dashboardExports: () => http.get('/api/leads/dashboard/exports'),
 }
 
 /** LD-05 — pengingat follow-up milik pengguna. */

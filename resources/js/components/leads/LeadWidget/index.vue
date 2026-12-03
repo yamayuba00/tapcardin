@@ -2,7 +2,7 @@
 // Satu widget dashboard lead. Data sudah dihitung server (LeadDashboardController); di sini hanya tampilan.
 // Mode atur: geser urutan, ubah lebar (1/2 kolom), lepas widget.
 import { computed } from 'vue'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleAlert, Clock, Columns2, Square, X } from 'lucide-vue-next'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, CircleAlert, Clock, Columns2, Square, X } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import BarList from '@/components/charts/BarList/index.vue'
 import StageBadge from '@/components/common/StageBadge/index.vue'
@@ -21,10 +21,24 @@ const props = defineProps({
 const emit = defineEmits(['move', 'resize', 'remove'])
 const rupiah = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n ?? 0)
 const isKpi = computed(() => props.meta.kind === 'kpi')
+
+// Drill-down: tiap batang menuju Daftar koneksi yang sudah terfilter (kunci filter sama dengan halaman Koneksi)
+const FILTER = { by_stage: 'stage', by_source: 'source', by_card: 'card', by_event: 'event', top_tags: 'tag' }
+const bars = computed(() => (props.data?.bars ?? []).map((b) => ({ ...b, to: FILTER[props.meta.id] && b.key ? { path: '/connections', query: { [FILTER[props.meta.id]]: b.key } } : null })))
+// "Lihat semua" untuk daftar
+const MORE = {
+  overdue_list: { to: '/follow-up?due=overdue', label: 'Lihat semua follow-up' },
+  recent_list: { to: { path: '/connections', query: { sort: '-created_at' } }, label: 'Lihat semua' },
+  stale_list: { to: { path: '/connections', query: { sort: 'last_activity_at' } }, label: 'Lihat semua' },
+}
+const more = computed(() => (MORE[props.meta.id] && (props.data?.total ?? 0) > (props.data?.rows?.length ?? 0) ? MORE[props.meta.id] : null))
+const EMPTY = { overdue_list: 'Tidak ada follow-up terlambat.', stale_list: 'Semua lead aktif tersentuh dalam 7 hari terakhir.', recent_list: 'Belum ada lead.' }
+const duration = (min) => (min === null || min === undefined ? '—' : min < 60 ? `${min} mnt` : min < 1440 ? `${Math.round(min / 6) / 10} jam` : `${Math.round(min / 144) / 10} hari`)
+const subtitle = (c) => ({ overdue_list: `jatuh tempo ${relative(c.next_followup_at)}`, stale_list: `${c.idle_days} hari tanpa aktivitas` }[props.meta.id] ?? relative(c.created_at))
 </script>
 
 <template>
-  <section :class="['grid content-start gap-3 rounded-md border bg-surface p-5', editing ? 'border-dashed border-line-strong' : 'border-line', size === 2 ? 'md:col-span-2' : '']" :aria-label="meta.title">
+  <section :class="['grid h-full content-start gap-3 rounded-md border bg-surface', isKpi ? 'p-4' : 'p-5', editing ? 'border-dashed border-line-strong' : 'border-line', size === 2 ? 'md:col-span-2' : '']" :aria-label="meta.title">
     <header class="flex items-center justify-between gap-2">
       <h2 :class="isKpi ? 'label' : 'text-base font-semibold'">{{ meta.title }}</h2>
       <div v-if="editing" class="flex items-center gap-0.5">
@@ -39,8 +53,14 @@ const isKpi = computed(() => props.meta.kind === 'kpi')
 
     <!-- KPI -->
     <template v-else-if="meta.id === 'kpi_total'">
-      <span class="num text-[32px] leading-none font-medium">{{ num(data.value) }}</span>
-      <span class="text-sm text-muted">{{ data.hint }}</span>
+      <RouterLink to="/connections" class="grid gap-3 text-fg no-underline">
+        <span class="num text-[32px] leading-none font-medium">{{ num(data.value) }}</span>
+        <span class="text-sm text-muted">{{ data.hint }}</span>
+      </RouterLink>
+    </template>
+    <template v-else-if="meta.id === 'kpi_response'">
+      <span class="num text-[32px] leading-none font-medium">{{ duration(data.minutes) }}</span>
+      <span class="text-sm text-muted">{{ data.rate === null ? `Belum ada lead dalam ${days} hari` : `${data.rate}% dari ${num(data.total)} lead baru sudah dihubungi` }}</span>
     </template>
     <template v-else-if="meta.id === 'kpi_new'">
       <span class="num text-[32px] leading-none font-medium">{{ num(data.value) }}</span>
@@ -73,7 +93,7 @@ const isKpi = computed(() => props.meta.kind === 'kpi')
 
     <!-- grafik -->
     <TimeBars v-else-if="meta.kind === 'series'" :series="data.series" :label="`${meta.title}, ${days} hari terakhir`" />
-    <BarList v-else-if="meta.kind === 'bars'" :items="data.bars" :label="meta.title" />
+    <BarList v-else-if="meta.kind === 'bars'" :items="bars" :label="meta.title" :percent="meta.id === 'by_stage'" />
 
     <!-- daftar -->
     <ul v-else-if="meta.kind === 'list'" class="grid">
@@ -81,12 +101,13 @@ const isKpi = computed(() => props.meta.kind === 'kpi')
         <RouterLink :to="`/connections/${c.id}`" class="flex min-h-12 items-center gap-3 py-2 text-fg no-underline hover:bg-surface-2">
           <span class="min-w-0 flex-1">
             <span class="block truncate font-medium">{{ c.name }}</span>
-            <span class="block truncate text-xs text-muted">{{ c.company || '—' }} · {{ meta.id === 'overdue_list' ? `jatuh tempo ${relative(c.next_followup_at)}` : relative(c.created_at) }}</span>
+            <span class="block truncate text-xs text-muted">{{ c.company || '—' }} · {{ subtitle(c) }}</span>
           </span>
           <StageBadge v-if="c.stage" :stage="c.stage" />
         </RouterLink>
       </li>
-      <li v-if="!data.rows.length" class="py-6 text-center text-sm text-muted">{{ meta.id === 'overdue_list' ? 'Tidak ada follow-up terlambat.' : 'Belum ada lead.' }}</li>
+      <li v-if="!data.rows.length" class="py-6 text-center text-sm text-muted">{{ EMPTY[meta.id] }}</li>
     </ul>
+    <RouterLink v-if="more" :to="more.to" class="inline-flex items-center gap-1 text-sm font-medium">{{ more.label }} ({{ num(data.total) }}) <ArrowUpRight class="size-4" aria-hidden="true" /></RouterLink>
   </section>
 </template>

@@ -6,6 +6,7 @@ use App\Actions\Auth\DeleteAccount;
 use App\Support\Uptime\StatusPage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /** BSD §7.5 `tapcard:prune` — OTP, QR dinamis, sesi, cache kedaluwarsa, notifikasi lama. */
 class Prune extends Command
@@ -29,6 +30,7 @@ class Prune extends Command
             'failed_jobs (> 30 hari)' => DB::table('failed_jobs')->where('failed_at', '<', now()->subDays(30))->delete(),
             // jejak audit disimpan 24 bulan (sama dengan retensi tap); invoice & payment_events TIDAK dihapus (arsip keuangan)
             'audit_logs (> 24 bulan)' => $this->deleteChunked('audit_logs', 'created_at', now()->subMonths(24)),
+            'data_exports (laporan kedaluwarsa)' => $this->purgeExports(),
             'users (hard delete > 30 hari)' => $this->purgeUsers(),
         ];
         foreach ($counts as $table => $n) {
@@ -36,6 +38,20 @@ class Prune extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** Laporan unduhan yang lewat masa berlaku (24 jam): berkas dihapus, lalu barisnya. Yang gagal/menggantung > 2 hari ikut dibersihkan. */
+    private function purgeExports(): int
+    {
+        $rows = DB::table('data_exports')->where(fn ($q) => $q->where('expires_at', '<', now())->orWhere(fn ($w) => $w->whereNull('expires_at')->where('created_at', '<', now()->subDays(2))))->get(['id', 'path']);
+        foreach ($rows as $r) {
+            if ($r->path) {
+                Storage::disk('local')->delete($r->path);
+            }
+        }
+        DB::table('data_exports')->whereIn('id', $rows->pluck('id'))->delete();
+
+        return $rows->count();
     }
 
     /** Hapus per 5.000 baris (urut kolom waktu → memakai indeks) agar tabel besar tidak terkunci lama. */

@@ -14,6 +14,7 @@ namespace App\Support;
  * - broadcast siaran realtime ke Reverb (worker sendiri, sekali coba)
  * - webhooks  webhook keluar ke sistem pelanggan (worker sendiri)
  * - mail      email blast promo massal (worker sendiri, laju dibatasi)
+ * - exports   laporan/ekspor yang diminta pengguna dan ditunggu di layar (worker sendiri: tidak menunggu impor/blast, tidak menahan tap)
  * - low       pekerjaan berat/massal yang boleh menunggu: impor CSV, render batch, pengumuman massal, rollup ulang
  *
  * Job lama yang dahulu masuk `leads` / `render` tetap dikuras worker `low` (lihat LEGACY) sampai antrean itu kosong.
@@ -35,6 +36,8 @@ final class Queues
     public const MAIL = 'mail';
 
     public const LOW = 'low';
+
+    public const EXPORTS = 'exports';
 
     /** Koneksi untuk job yang bisa berjalan > 90 dtk (retry_after lebih panjang, lihat config/queue.php). */
     public const LONG = 'long';

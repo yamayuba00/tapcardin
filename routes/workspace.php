@@ -123,6 +123,9 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     // rute statis /leads/* didaftarkan sebelum /leads/{connection}
     Route::get('/leads/dashboard', [LeadDashboardController::class, 'show'])->name('leads.dashboard');
     Route::put('/leads/dashboard/layout', [LeadDashboardController::class, 'saveLayout'])->name('leads.dashboard.layout');
+    Route::post('/leads/dashboard/exports', [LeadDashboardController::class, 'export'])->middleware('throttle:10,1')->name('leads.dashboard.export');
+    Route::get('/leads/dashboard/exports', [LeadDashboardController::class, 'exports'])->name('leads.dashboard.exports');
+    Route::get('/leads/dashboard/exports/{id}/download', [LeadDashboardController::class, 'downloadExport'])->whereNumber('id')->name('leads.dashboard.export.download');
     Route::get('/leads/imports', [ImportController::class, 'index'])->name('imports.index');
     Route::post('/leads/imports', [ImportController::class, 'upload'])->middleware('throttle:20,60')->name('imports.upload');
     Route::get('/leads/imports/{import}', [ImportController::class, 'show'])->name('imports.show');

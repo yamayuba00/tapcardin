@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers\Workspace;
 
-use App\Http\Resources\Present;
-use App\Models\Card;
-use App\Models\Connection;
-use App\Models\Event;
-use App\Models\LeadStage;
+use App\Exceptions\ApiError;
+use App\Jobs\ExportLeadDashboard;
+use App\Models\DataExport;
+use App\Support\Audit;
 use App\Support\Billing\PlanGate;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\Leads\DashboardData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Dashboard lead yang bisa diatur tiap pengguna: pilih widget, urutan, dan lebar; periode 7/30/90 hari.
@@ -28,6 +29,7 @@ class LeadDashboardController extends WorkspaceController
         'kpi_won_rate' => ['Rasio menang', 'kpi', 1],
         'kpi_followup' => ['Follow-up', 'kpi', 1],
         'kpi_value' => ['Nilai pipeline', 'kpi', 1],
+        'kpi_response' => ['Respons pertama', 'kpi', 1],
         'new_by_day' => ['Lead baru per hari', 'series', 2],
         'by_stage' => ['Pipeline per tahap', 'bars', 1],
         'by_source' => ['Sumber lead', 'bars', 1],
@@ -35,14 +37,16 @@ class LeadDashboardController extends WorkspaceController
         'by_event' => ['Lead per event', 'bars', 1],
         'lost_reasons' => ['Alasan kalah', 'bars', 1],
         'top_tags' => ['Tag teratas', 'bars', 1],
+        'by_assignee' => ['Lead per penanggung jawab', 'bars', 1],
         'overdue_list' => ['Follow-up terlambat', 'list', 1],
         'recent_list' => ['Lead terbaru', 'list', 1],
+        'stale_list' => ['Lead diam (7 hari tanpa aktivitas)', 'list', 1],
     ];
 
     public const DEFAULT_LAYOUT = [
         ['id' => 'kpi_total', 'size' => 1], ['id' => 'kpi_new', 'size' => 1], ['id' => 'kpi_won_rate', 'size' => 1], ['id' => 'kpi_followup', 'size' => 1],
-        ['id' => 'new_by_day', 'size' => 2], ['id' => 'by_stage', 'size' => 1], ['id' => 'by_source', 'size' => 1], ['id' => 'by_card', 'size' => 1],
-        ['id' => 'overdue_list', 'size' => 1], ['id' => 'recent_list', 'size' => 1],
+        ['id' => 'new_by_day', 'size' => 2], ['id' => 'by_stage', 'size' => 1], ['id' => 'by_source', 'size' => 1],
+        ['id' => 'overdue_list', 'size' => 1], ['id' => 'recent_list', 'size' => 1], ['id' => 'by_card', 'size' => 1], ['id' => 'stale_list', 'size' => 1],
     ];
 
     public function show(Request $request): JsonResponse
@@ -92,94 +96,92 @@ class LeadDashboardController extends WorkspaceController
             ->unique('id')->map(fn ($w) => ['id' => $w['id'], 'size' => (int) ($w['size'] ?? 1) === 2 ? 2 : 1])->values()->all();
     }
 
-    private function leads(): Builder
+    /** Rentang ekspor maksimal (bulan kalender, dihitung dari tanggal mulai) dan seberapa jauh ke belakang. */
+    public const EXPORT_MAX_MONTHS = 2;
+
+    public const EXPORT_LOOKBACK_MONTHS = 24;
+
+    /**
+     * POST /api/leads/dashboard/exports {format: xlsx|csv, from, to} — antre laporan di antrean `exports` (worker sendiri).
+     * Rentang tanggal maks. 2 bulan; satu laporan aktif per pengguna; hasil diambil lewat polling lalu unduh.
+     */
+    public function export(Request $request): JsonResponse
     {
-        return Connection::query()->whereNull('merged_into_id')->visibleTo($this->user(), $this->access()->context());
+        $this->access()->authorize('leads.view.*');
+        PlanGate::require($this->tenant(), 'lead_summary');
+        $data = $request->validate([
+            'format' => ['required', Rule::in(['xlsx', 'csv'])],
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ], ['to.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.', 'from.date_format' => 'Tanggal mulai tidak valid.', 'to.date_format' => 'Tanggal akhir tidak valid.']);
+        $tz = $this->user()->timezone ?: 'Asia/Jakarta';
+        $from = Carbon::parse($data['from'], $tz)->startOfDay();
+        $to = Carbon::parse($data['to'], $tz)->startOfDay();
+        $fail = fn (string $field, string $msg) => throw new ApiError('validation_failed', $msg, 422, ['fields' => [$field => [$msg]]]);
+        if ($to->isFuture()) {
+            $fail('to', 'Tanggal akhir tidak boleh di masa depan.');
+        }
+        if ($to->gte($from->copy()->addMonthsNoOverflow(self::EXPORT_MAX_MONTHS))) {
+            $fail('to', 'Rentang maksimal '.self::EXPORT_MAX_MONTHS.' bulan. Pilih rentang yang lebih pendek, atau unduh beberapa kali.');
+        }
+        if ($from->lt(now($tz)->subMonths(self::EXPORT_LOOKBACK_MONTHS)->startOfDay())) {
+            $fail('from', 'Data lebih dari '.self::EXPORT_LOOKBACK_MONTHS.' bulan ke belakang tidak tersedia untuk diunduh.');
+        }
+        $busy = DataExport::where('user_id', $this->user()->id)->where('kind', ExportLeadDashboard::KIND)
+            ->whereIn('status', ['queued', 'running'])->where('created_at', '>=', now()->subMinutes(15))->exists();
+        if ($busy) {
+            throw new ApiError('export_in_progress', 'Laporan sebelumnya masih disiapkan. Tunggu selesai dulu.', 409);
+        }
+        $export = DataExport::create([
+            'type' => $data['format'], 'kind' => ExportLeadDashboard::KIND, 'user_id' => $this->user()->id, 'tenant_id' => $this->tenant()->id,
+            'status' => 'queued', 'params' => ['from' => $data['from'], 'to' => $data['to']],
+        ]);
+        Audit::tenant($this->tenant()->id, 'lead.exported', $this->tenant(), null, ['format' => $data['format'], 'from' => $data['from'], 'to' => $data['to'], 'source' => 'dashboard']);
+        ExportLeadDashboard::dispatch($this->tenant()->id, $export->id)->afterCommit();
+
+        return response()->json(['data' => $this->presentExport($export)], 202);
+    }
+
+    /** GET /api/leads/dashboard/exports — 5 laporan terakhir milik pengguna (untuk polling & unduh ulang). */
+    public function exports(): JsonResponse
+    {
+        $this->access()->authorize('leads.view.*');
+
+        return response()->json(['data' => DataExport::where('user_id', $this->user()->id)->where('kind', ExportLeadDashboard::KIND)
+            ->latest('id')->limit(5)->get()->map(fn ($e) => $this->presentExport($e))->all()]);
+    }
+
+    /** GET /api/leads/dashboard/exports/{id}/download — hanya pemilik; berkas privat, kedaluwarsa 24 jam. */
+    public function downloadExport(string $id): StreamedResponse
+    {
+        $this->access()->authorize('leads.view.*');
+        $e = DataExport::where('id', (int) $id)->where('user_id', $this->user()->id)->where('kind', ExportLeadDashboard::KIND)->firstOrFail();
+        abort_unless($e->status === 'ready' && $e->path && $e->expires_at?->isFuture() && Storage::disk('local')->exists($e->path), 404);
+        $name = 'ringkasan-lead_'.$e->params['from'].'_'.$e->params['to'].'.'.($e->type === 'csv' ? 'csv' : 'xlsx');
+
+        return Storage::disk('local')->download($e->path, $name, ['Content-Type' => $e->type === 'csv' ? 'text/csv; charset=utf-8'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store']);
+    }
+
+    private function presentExport(DataExport $e): array
+    {
+        $ready = $e->status === 'ready' && $e->expires_at?->isFuture();
+
+        return [
+            'id' => $e->id, 'format' => $e->type, 'status' => $ready || $e->status !== 'ready' ? $e->status : 'expired',
+            'from' => $e->params['from'] ?? null, 'to' => $e->params['to'] ?? null, 'rows' => $e->row_count, 'bytes' => $e->bytes,
+            'error' => $e->error, 'created_at' => $e->created_at?->toIso8601String(), 'expires_at' => $e->expires_at?->toIso8601String(),
+            'download_url' => $ready ? "/api/leads/dashboard/exports/{$e->id}/download" : null,
+        ];
+    }
+
+    private function data(): DashboardData
+    {
+        return new DashboardData($this->user(), $this->access()->context());
     }
 
     private function widget(string $id, $from, $prevFrom, string $tz, int $days): array
     {
-        $period = fn () => $this->leads()->where('connections.created_at', '>=', $from);
-        $bars = fn (Builder $q, string $label) => $q->selectRaw("$label as label, count(*) as value")
-            ->groupByRaw('1')->orderByDesc('value')->limit(8)->get()
-            ->map(fn ($r) => ['label' => (string) $r->label, 'value' => (int) $r->value])->values()->all();
-
-        return match ($id) {
-            'kpi_total' => ['value' => $this->leads()->whereNull('closed_at')->count(), 'hint' => $this->leads()->count().' total termasuk selesai'],
-            'kpi_new' => (function () use ($period, $from, $prevFrom) {
-                $now = $period()->count();
-                $prev = $this->leads()->whereBetween('connections.created_at', [$prevFrom, $from])->count();
-
-                return ['value' => $now, 'previous' => $prev, 'delta' => $prev ? (int) round(($now - $prev) / $prev * 100) : null];
-            })(),
-            'kpi_won_rate' => (function () use ($from) {
-                $r = $this->leads()->where('closed_at', '>=', $from)
-                    ->selectRaw("count(*) filter (where outcome = 'won') as won, count(*) filter (where outcome = 'lost') as lost")->first();
-                $closed = $r->won + $r->lost;
-
-                return ['value' => $closed ? (int) round($r->won / $closed * 100) : null, 'won' => (int) $r->won, 'lost' => (int) $r->lost];
-            })(),
-            'kpi_followup' => [
-                'overdue' => $this->leads()->whereNull('closed_at')->where('next_followup_at', '<', now())->count(),
-                'today' => $this->leads()->whereNull('closed_at')->whereBetween('next_followup_at', [now(), now($tz)->endOfDay()->utc()])->count(),
-            ],
-            'kpi_value' => [
-                'value' => (int) $this->leads()->whereNull('closed_at')->sum('value_amount'),
-                'won' => (int) $this->leads()->where('outcome', 'won')->where('closed_at', '>=', $from)->sum('value_amount'),
-            ],
-            'new_by_day' => (function () use ($period, $tz, $days) {
-                $rows = $period()->selectRaw('(connections.created_at at time zone ?)::date as d, count(*) as n', [$tz])
-                    ->groupBy('d')->pluck('n', 'd');
-                $out = [];
-                for ($i = $days - 1; $i >= 0; $i--) {
-                    $d = now($tz)->subDays($i)->toDateString();
-                    $out[] = ['date' => $d, 'value' => (int) ($rows[$d] ?? 0)];
-                }
-
-                return ['series' => $out];
-            })(),
-            'by_stage' => (function () {
-                $counts = $this->leads()->whereNull('closed_at')->selectRaw('stage_id, count(*) as n')->groupBy('stage_id')->pluck('n', 'stage_id');
-
-                return ['bars' => LeadStage::orderBy('sort')->where('kind', 'open')->get()
-                    ->map(fn ($s) => ['label' => $s->name, 'value' => (int) ($counts[$s->id] ?? 0)])->values()->all()];
-            })(),
-            'by_source' => ['bars' => collect($bars($period(), 'source'))
-                ->map(fn ($b) => ['label' => self::SOURCE_LABELS[$b['label']] ?? $b['label'], 'value' => $b['value']])->all()],
-            // kartu yang menghasilkan lead (kartu yang di-tap/di-scan saat lead masuk), dengan nama pemegangnya
-            'by_card' => (function () use ($period) {
-                $counts = $period()->whereNotNull('connections.card_id')->selectRaw('connections.card_id as cid, count(*) as n')
-                    ->groupBy('connections.card_id')->orderByDesc('n')->limit(8)->pluck('n', 'cid');
-                $cards = Card::withoutGlobalScopes()->with('holder:id,name')->whereIn('id', $counts->keys())->get()->keyBy('id');
-
-                return ['bars' => $counts->map(function ($n, $id) use ($cards) {
-                    $c = $cards[$id] ?? null;
-                    $name = $c ? ($c->label ?: 'Kartu '.$c->formattedShortCode()) : '—';
-
-                    return ['label' => $c?->holder ? "$name · {$c->holder->name}" : $name, 'value' => (int) $n];
-                })->values()->all()];
-            })(),
-            'by_event' => (function () use ($period) {
-                // tanpa join: kolom `team_id` events akan bentrok dengan filter cakupan lead tim
-                $counts = $period()->whereNotNull('event_id')->selectRaw('event_id, count(*) as n')->groupBy('event_id')
-                    ->orderByDesc('n')->limit(8)->pluck('n', 'event_id');
-                $names = Event::whereIn('id', $counts->keys())->pluck('name', 'id');
-
-                return ['bars' => $counts->map(fn ($n, $id) => ['label' => $names[$id] ?? '—', 'value' => (int) $n])->values()->all()];
-            })(),
-            'lost_reasons' => ['bars' => $bars($this->leads()->where('outcome', 'lost')->where('closed_at', '>=', $from)->whereNotNull('lost_reason'), 'lost_reason')],
-            'top_tags' => ['bars' => DB::query()->fromSub($period()->selectRaw('unnest(tags) as tag'), 't')
-                ->selectRaw('tag as label, count(*) as value')->groupBy('tag')->orderByDesc('value')->limit(8)->get()
-                ->map(fn ($r) => ['label' => $r->label, 'value' => (int) $r->value])->all()],
-            'overdue_list' => ['rows' => $this->leads()->with(['stage', 'assignee'])->whereNull('closed_at')->where('next_followup_at', '<', now())
-                ->orderBy('next_followup_at')->limit(8)->get()->map(fn ($c) => Present::connection($c))->all()],
-            'recent_list' => ['rows' => $this->leads()->with(['stage', 'assignee'])->latest('connections.created_at')->limit(8)->get()
-                ->map(fn ($c) => Present::connection($c))->all()],
-        };
+        return $this->data()->widget($id, $from, $prevFrom, $tz, $days);
     }
-
-    private const SOURCE_LABELS = [
-        'exchange_form' => 'Tukar Kontak', 'scan_tapcard' => 'Scan TapCard', 'scan_external' => 'Scan kartu lain',
-        'manual' => 'Input manual', 'import' => 'Impor CSV', 'event_checkin' => 'Check-in event', 'saved_from_profile' => 'Simpan dari profil', 'bio_form' => 'Formulir bio link',
-    ];
 }

@@ -317,7 +317,7 @@ class LeadsV1Test extends TestCase
         $this->assertSame(2, array_sum(array_column($d['widgets']['new_by_day']['series'], 'value')));
         $this->assertCount(30, $d['widgets']['new_by_day']['series']);
         $this->assertSame(['overdue' => 0, 'today' => 0], $d['widgets']['kpi_followup'], 'pengingat otomatis 24 jam belum jatuh tempo');
-        $this->assertSame([['label' => 'Input manual', 'value' => 2]], $d['widgets']['by_source']['bars']);
+        $this->assertSame([['label' => 'Input manual', 'key' => 'manual', 'value' => 2]], $d['widgets']['by_source']['bars']);
 
         $this->api('PUT', '/leads/dashboard/layout', ['widgets' => [['id' => 'nope', 'size' => 1]], 'days' => 30])->assertStatus(422);
         $saved = $this->api('PUT', '/leads/dashboard/layout', ['widgets' => [['id' => 'top_tags', 'size' => 2], ['id' => 'kpi_value', 'size' => 1]], 'days' => 7])
@@ -325,5 +325,36 @@ class LeadsV1Test extends TestCase
         $this->assertSame(['top_tags', 'kpi_value'], array_column($saved['layout'], 'id'));
         $this->assertSame(['top_tags', 'kpi_value'], array_keys($saved['widgets']), 'hanya widget yang dipasang yang dihitung');
         $this->assertSame(7, User::find($rina->id)->preferences['lead_dashboard']['days']);
+    }
+
+    public function test_dashboard_new_widgets_drill_down_keys_and_scope(): void
+    {
+        $rina = $this->onPlan($this->makeUser(), 'digital_pro');
+        $this->actingAs($rina);
+        $a = $this->lead('Andi', ['company' => 'PT A'])['id'];
+        $b = $this->lead('Budi')['id'];
+        $this->api('POST', "/leads/$a/activities", ['type' => 'call'])->assertOk(); // aktivitas pertama → respons
+        Connection::withoutGlobalScope(TenantScope::class)->where('public_id', $b)->update(['created_at' => now()->subDays(20), 'last_activity_at' => now()->subDays(12)]);
+        $this->actingAs($this->makeUser('lain@example.com', 'Lain'));
+        $this->lead('Bukan milik Rina');
+
+        $this->actingAs($rina);
+        $all = collect($this->api('GET', '/leads/dashboard')->json('data.catalog'))->pluck('id')->all();
+        foreach (['kpi_response', 'by_assignee', 'stale_list'] as $id) {
+            $this->assertContains($id, $all);
+        }
+        $w = $this->api('PUT', '/leads/dashboard/layout', ['widgets' => array_map(fn ($id) => ['id' => $id, 'size' => 1],
+            ['kpi_response', 'by_assignee', 'stale_list', 'by_stage', 'overdue_list', 'recent_list']), 'days' => 30])->assertOk()->json('data.widgets');
+
+        $this->assertSame([2, 1], [$w['kpi_response']['total'] ?? 0, $w['kpi_response']['contacted']], 'keduanya dalam periode 30 hari; satu sudah dihubungi');
+        $this->assertNotNull($w['kpi_response']['minutes']);
+        $this->assertSame(50, $w['kpi_response']['rate']);
+        $this->assertSame(1, $w['stale_list']['total']);
+        $this->assertSame('Budi', $w['stale_list']['rows'][0]['name']);
+        $this->assertGreaterThanOrEqual(12, $w['stale_list']['rows'][0]['idle_days']);
+        $this->assertSame(2, $w['recent_list']['total']);
+        $this->assertSame([['label' => 'Rina Saputra', 'key' => null, 'value' => 2]], $w['by_assignee']['bars']);
+        $this->assertNotEmpty($w['by_stage']['bars'][0]['key'], 'tahap membawa id publik untuk tautan ke daftar');
+        $this->assertLessThanOrEqual(5, count($w['recent_list']['rows']));
     }
 }
