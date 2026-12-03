@@ -47,6 +47,28 @@ class LandingSeoTest extends TestCase
         $this->assertGreaterThan(0, (int) $product['offers']['lowPrice']);
     }
 
+    public function test_gtm_only_on_home_with_nonce_csp_and_offline_safe_loader(): void
+    {
+        config(['tapcard.gtm_id' => 'GTM-KB9SXR9H']);
+        $res = $this->get($this->base())->assertOk();
+        $html = $res->getContent();
+        $this->assertStringContainsString('https://www.googletagmanager.com/gtm.js?id=', $html);
+        $this->assertStringContainsString('GTM-KB9SXR9H', $html);
+        $this->assertStringContainsString('navigator.onLine', $html, 'ditunda saat offline');
+        $this->assertStringContainsString("addEventListener('online'", $html);
+        $this->assertMatchesRegularExpression('/<script nonce="[^"]+">window\.dataLayer=/', $html);
+        $this->assertStringContainsString('https://www.googletagmanager.com', $res->headers->get('Content-Security-Policy'));
+
+        // halaman lain & ID tak valid tidak memasang GTM; CSP tetap ketat
+        $this->get($this->base('/privacy'))->assertDontSee('gtm.js', false);
+        config(['tapcard.gtm_id' => '"><script>alert(1)</script>']);
+        $bad = $this->get($this->base())->assertOk();
+        $this->assertStringNotContainsString('gtm.js', $bad->getContent());
+        $this->assertStringNotContainsString('googletagmanager', $bad->headers->get('Content-Security-Policy'));
+        config(['tapcard.gtm_id' => '']);
+        $this->assertStringNotContainsString('gtm.js', $this->get($this->base())->getContent());
+    }
+
     public function test_home_is_rendered_on_the_server_when_the_ssr_bundle_exists(): void
     {
         if (! is_file(LandingSsr::bundle())) {

@@ -18,7 +18,10 @@ class WebhookEndpoint extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['secret'];
+    protected $hidden = ['secret', 'previous_secret'];
+
+    /** Lama rahasia lama tetap sah setelah rotasi (jam) — penerima punya waktu mengganti rahasia tanpa kehilangan event. */
+    public const ROTATION_GRACE_HOURS = 24;
 
     protected function casts(): array
     {
@@ -26,6 +29,8 @@ class WebhookEndpoint extends Model
             'events' => 'array',
             'is_active' => 'boolean',
             'secret' => 'encrypted',
+            'previous_secret' => 'encrypted',
+            'previous_secret_expires_at' => 'datetime',
             'disabled_at' => 'datetime',
             'last_success_at' => 'datetime',
             'last_failure_at' => 'datetime',
@@ -35,6 +40,12 @@ class WebhookEndpoint extends Model
     public function deliveries(): HasMany
     {
         return $this->hasMany(WebhookDelivery::class, 'endpoint_id');
+    }
+
+    /** Rahasia lama bila masih dalam masa tenggang rotasi. */
+    public function graceSecret(): ?string
+    {
+        return $this->previous_secret && $this->previous_secret_expires_at?->isFuture() ? $this->previous_secret : null;
     }
 
     public function listens(string $type): bool

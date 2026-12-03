@@ -77,6 +77,23 @@ final class Webhooks
         return json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
+    /** Versi bentuk payload & header; naik hanya bila ada perubahan yang tidak kompatibel. */
+    public const API_VERSION = '2026-12-01';
+
+    /**
+     * Isi header X-TapCard-Signature: `v1=<hex>`; selama masa tenggang rotasi ditambah tanda tangan rahasia lama
+     * (`v1=<baru>,v1=<lama>`) — penerima cukup memastikan SALAH SATU cocok.
+     */
+    public static function signatureHeader(WebhookEndpoint $ep, int $timestamp, string $body): string
+    {
+        $sigs = [self::signature($ep->secret, $timestamp, $body)];
+        if ($old = $ep->graceSecret()) {
+            $sigs[] = self::signature($old, $timestamp, $body);
+        }
+
+        return implode(',', $sigs);
+    }
+
     /** `v1=` + hex HMAC-SHA256(secret, "{timestamp}.{body}"). */
     public static function signature(string $secret, int $timestamp, string $body): string
     {

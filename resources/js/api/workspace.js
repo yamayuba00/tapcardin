@@ -272,7 +272,8 @@ export const webhooksApi = {
   create: (body) => http.post('/api/webhooks', body),
   update: (id, body) => http.patch(`/api/webhooks/${id}`, body),
   remove: (id) => http.del(`/api/webhooks/${id}`),
-  rotate: (id) => http.post(`/api/webhooks/${id}/secret`),
+  /** immediate=false: rahasia lama tetap ikut menandatangani 24 jam (tanpa putus); true: langsung tidak sah. */
+  rotate: (id, immediate = false) => http.post(`/api/webhooks/${id}/secret`, immediate ? { immediate: true } : undefined),
   test: (id) => http.post(`/api/webhooks/${id}/test`),
   deliveries: (id, params) => http.get(`/api/webhooks/${id}/deliveries`, params),
   delivery: (id) => http.get(`/api/webhook-deliveries/${id}`),

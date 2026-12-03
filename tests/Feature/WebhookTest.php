@@ -28,6 +28,7 @@ use App\Tenancy\CurrentTenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -195,6 +196,86 @@ class WebhookTest extends TestCase
         $this->assertSame(0, WebhookEndpoint::acrossTenants()->first()->failure_count, 'uji kirim tidak dihitung sebagai gagal');
     }
 
+    public function test_secret_rotation_signs_with_both_secrets_during_grace_then_only_new(): void
+    {
+        Http::fake(['hook.example.com/*' => Http::response('ok', 200)]);
+        $this->actingAs($this->owner);
+        $e = $this->endpoint();
+        $new = $this->api('POST', "/webhooks/{$e['id']}/secret")->assertOk()
+            ->assertJsonPath('data.old_secret_valid_until', fn ($v) => $v !== null)->json('data.secret');
+
+        $d = $this->api('POST', "/webhooks/{$e['id']}/test")->assertOk()->json('data');
+        $this->assertSame('success', $d['status']);
+        Http::assertSent(function (HttpRequest $r) use ($e, $new) {
+            $ts = $r->header('X-TapCard-Timestamp')[0];
+            $sigs = explode(',', $r->header('X-TapCard-Signature')[0]);
+            $sign = fn ($secret) => 'v1='.hash_hmac('sha256', $ts.'.'.$r->body(), $secret);
+
+            return $sigs === [$sign($new), $sign($e['secret'])] && $r->header('X-TapCard-Api-Version')[0] === Webhooks::API_VERSION;
+        });
+        $this->assertSame(Webhooks::API_VERSION, json_decode($d['request_body'], true)['api_version']);
+
+        // masa tenggang habis → hanya tanda tangan rahasia baru
+        $this->travel(25)->hours();
+        $this->api('POST', "/webhooks/{$e['id']}/test")->assertOk();
+        Http::assertSent(fn (HttpRequest $r) => ! str_contains($r->header('X-TapCard-Signature')[0], ',') && $r->header('X-TapCard-Event')[0] === 'ping');
+        $this->travelBack();
+
+        // rotasi segera: rahasia lama langsung tidak sah
+        $this->api('POST', "/webhooks/{$e['id']}/secret", ['immediate' => true])->assertOk()->assertJsonPath('data.old_secret_valid_until', null);
+        $this->assertNull(WebhookEndpoint::acrossTenants()->first()->graceSecret());
+    }
+
+    public function test_sweep_requeues_only_stuck_unfinished_deliveries(): void
+    {
+        Queue::fake();
+        $this->actingAs($this->owner);
+        $e = $this->endpoint();
+        $ep = WebhookEndpoint::acrossTenants()->where('public_id', $e['id'])->first();
+        $mk = fn (string $status, $nextRetry, $createdAgo) => tap(WebhookDelivery::create(['tenant_id' => $this->org->id, 'endpoint_id' => $ep->id,
+            'event_id' => 'evt_'.$status, 'type' => 'lead.created', 'body' => '{}', 'status' => $status, 'next_retry_at' => $nextRetry]),
+            fn ($d) => $d->forceFill(['created_at' => now()->subMinutes($createdAgo)])->save());
+        $stuckPending = $mk('pending', null, 30);
+        $stuckRetry = $mk('retrying', now()->subMinutes(30), 90);
+        $fresh = $mk('pending', null, 1);
+        $waiting = $mk('retrying', now()->addHours(2), 90);
+        $done = $mk('success', null, 90);
+
+        $this->artisan('tapcard:webhooks-sweep')->assertSuccessful();
+        Queue::assertPushed(DeliverWebhook::class, fn ($j) => $j->deliveryId === $stuckPending->id);
+        Queue::assertPushed(DeliverWebhook::class, fn ($j) => $j->deliveryId === $stuckRetry->id);
+        Queue::assertNotPushed(DeliverWebhook::class, fn ($j) => in_array($j->deliveryId, [$fresh->id, $waiting->id, $done->id], true));
+    }
+
+    public function test_job_does_not_send_while_another_worker_holds_the_delivery_lock(): void
+    {
+        Http::fake(['hook.example.com/*' => Http::response('ok', 200)]);
+        $this->actingAs($this->owner);
+        $e = $this->endpoint();
+        $ep = WebhookEndpoint::acrossTenants()->where('public_id', $e['id'])->first();
+        $d = WebhookDelivery::create(['tenant_id' => $this->org->id, 'endpoint_id' => $ep->id, 'event_id' => 'evt_lock', 'type' => 'lead.created', 'body' => '{"id":"evt_lock"}']);
+
+        $lock = Cache::lock('webhook:send:'.$d->id, 30);
+        $this->assertTrue($lock->get());
+        $job = new DeliverWebhook($d->id);
+        $job->withFakeQueueInteractions();
+        $job->handle(app(WebhookSender::class));
+        Http::assertNothingSent();
+        $job->assertReleased(10);
+
+        $lock->release();
+        $job = new DeliverWebhook($d->id);
+        $job->withFakeQueueInteractions();
+        $job->handle(app(WebhookSender::class));
+        Http::assertSentCount(1);
+        $this->assertSame('success', $d->fresh()->status);
+        // dijalankan lagi (job ganda) setelah sukses: tidak mengirim lagi
+        $job2 = new DeliverWebhook($d->id);
+        $job2->withFakeQueueInteractions();
+        $job2->handle(app(WebhookSender::class));
+        Http::assertSentCount(1);
+    }
+
     public function test_every_event_payload_matches_docs_and_has_no_internal_ids_or_secrets(): void
     {
         Http::fake(['hook.example.com/*' => Http::response('ok', 200)]);
@@ -242,7 +323,7 @@ class WebhookTest extends TestCase
         foreach ($catalog as $type => $def) {
             $this->assertTrue($byType->has($type), "event $type terkirim");
             $p = $byType[$type];
-            $this->assertSame(['id', 'type', 'created_at', 'workspace', 'data'], array_keys($p));
+            $this->assertSame(['id', 'type', 'api_version', 'created_at', 'workspace', 'data'], array_keys($p));
             $this->assertSame(['id' => $this->org->public_id, 'name' => 'Maju Jaya', 'slug' => 'majujaya'], $p['workspace']);
             $this->assertShape($def['sample'], $p['data'], $type);
         }

@@ -24,7 +24,8 @@ const HEADERS = [
   ['X-TapCard-Event', 'Jenis event, mis. lead.created'],
   ['X-TapCard-Delivery', 'ID pengiriman. Sama di setiap percobaan ulang otomatis.'],
   ['X-TapCard-Timestamp', 'Waktu kirim, detik Unix. Ikut ditandatangani.'],
-  ['X-TapCard-Signature', 'v1= lalu HMAC-SHA256 dalam hex.'],
+  ['X-TapCard-Signature', 'v1= lalu HMAC-SHA256 dalam hex. Selama rotasi rahasia (24 jam) berisi dua: v1=baru,v1=lama — cocokkan salah satu.'],
+  ['X-TapCard-Api-Version', 'Versi bentuk payload (juga ada di field api_version).'],
 ]
 
 const tab = ref('events')
@@ -69,6 +70,45 @@ AGE=$(( $(date +%s) - TIMESTAMP ))
 [ "$EXPECT" = "$SIGNATURE" ] || { echo "401 tanda tangan salah"; exit 1; }
 [ "$AGE" -ge -300 ] && [ "$AGE" -le 300 ] || { echo "401 timestamp kedaluwarsa"; exit 1; }
 echo "200 diterima"`)
+
+const nodeSnippet = computed(() => `import crypto from 'node:crypto'
+
+// rawBody: Buffer/string body mentah; headers: header permintaan (huruf kecil)
+export function verifyTapCard(rawBody, headers, secret) {
+  const ts = Number(headers['x-tapcard-timestamp'])
+  if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return false // tolak timestamp > 5 menit
+  const expect = 'v1=' + crypto.createHmac('sha256', secret).update(ts + '.').update(rawBody).digest('hex')
+  return String(headers['x-tapcard-signature']).split(',').some((sig) => {
+    const a = Buffer.from(sig.trim()), b = Buffer.from(expect)
+    return a.length === b.length && crypto.timingSafeEqual(a, b)
+  })
+}
+// const secret = '${secretValue.value}'`)
+
+const phpSnippet = computed(() => `<?php
+$secret = '${secretValue.value}';
+$raw = file_get_contents('php://input');                       // body mentah
+$ts = (int) ($_SERVER['HTTP_X_TAPCARD_TIMESTAMP'] ?? 0);
+$expect = 'v1=' . hash_hmac('sha256', $ts . '.' . $raw, $secret);
+$fresh = abs(time() - $ts) <= 300;                           // tolak timestamp > 5 menit
+$match = false;
+foreach (explode(',', $_SERVER['HTTP_X_TAPCARD_SIGNATURE'] ?? '') as $sig) {
+    $match = hash_equals($expect, trim($sig)) || $match;
+}
+if (!$fresh || !$match) { http_response_code(401); exit; }
+$event = json_decode($raw, true);                              // $event['id'] untuk dedup
+http_response_code(200);`)
+
+const pySnippet = computed(() => `import hmac, hashlib, time
+
+SECRET = '${secretValue.value}'
+
+def verify_tapcard(raw_body: bytes, headers: dict) -> bool:
+    ts = int(headers.get('X-TapCard-Timestamp', 0))
+    if abs(time.time() - ts) > 300:                       # tolak timestamp > 5 menit
+        return False
+    expect = 'v1=' + hmac.new(SECRET.encode(), f'{ts}.'.encode() + raw_body, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(expect, s.strip()) for s in headers.get('X-TapCard-Signature', '').split(','))`)
 </script>
 
 <template>
@@ -114,7 +154,7 @@ echo "200 diterima"`)
         <div class="flex items-start gap-3 rounded-md border border-line p-3 max-sm:flex-wrap sm:items-center">
           <KeyRound class="size-5 flex-none text-accent-text" aria-hidden="true" />
           <p class="min-w-0 flex-1 basis-56 text-sm text-muted">
-            {{ props.secret ? 'Sudah terisi di contoh di bawah dan tersimpan di server.' : 'Rahasia tidak bisa dilihat ulang. Buat baru: langsung tersimpan di server dan mengisi contoh. Rahasia lama tidak berlaku.' }}
+            {{ props.secret ? 'Sudah terisi di contoh di bawah dan tersimpan di server.' : 'Rahasia tidak bisa dilihat ulang. Buat baru: langsung tersimpan di server dan mengisi contoh. Rahasia lama tetap sah 24 jam supaya Anda sempat mengganti di server tanpa kehilangan event.' }}
           </p>
           <AppButton variant="secondary" :disabled="!endpointUrl" @click="emit('rotate')">Buat rahasia baru</AppButton>
         </div>
@@ -131,6 +171,10 @@ echo "200 diterima"`)
         <h3 class="text-base">4 · Verifikasi di server Anda</h3>
         <p class="text-sm text-muted">Simpan body mentah ke <span class="font-mono">/tmp/body.json</span>, lalu hitung ulang tanda tangan dan tolak timestamp yang lebih tua dari 5 menit.</p>
         <DocCode label="Verifikasi (shell)" :code="verifySnippet" />
+        <DocCode label="Verifikasi (Node.js)" :code="nodeSnippet" />
+        <DocCode label="Verifikasi (PHP)" :code="phpSnippet" />
+        <DocCode label="Verifikasi (Python)" :code="pySnippet" />
+        <p class="text-sm text-muted">Selalu hitung dari <b class="text-fg">body mentah</b> (sebelum di-parse), bandingkan dengan perbandingan waktu-konstan, balas 2xx secepatnya (proses berat di antrean Anda), dan abaikan event yang <span class="font-mono">id</span>-nya sudah pernah diproses.</p>
       </section>
     </div>
 

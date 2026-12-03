@@ -52,8 +52,8 @@ async function test(e) {
   selected.value = e.id
   log.value?.reload()
 }
-async function rotate(e) {
-  const res = await run(() => webhooksApi.rotate(e.id), 'Rahasia baru dibuat. Rahasia lama langsung tidak berlaku.').catch(() => null)
+async function rotate(e, immediate = false) {
+  const res = await run(() => webhooksApi.rotate(e.id, immediate), immediate ? 'Rahasia baru dibuat. Rahasia lama langsung tidak berlaku.' : 'Rahasia baru dibuat. Rahasia lama tetap sah 24 jam agar integrasi tidak terputus.').catch(() => null)
   if (res) {
     secret.value = { url: e.url, secret: res.data.secret }
     revealed.value = { url: e.url, secret: res.data.secret }
@@ -76,7 +76,8 @@ async function copy(text) {
 const menu = (e) => [
   { label: 'Ubah', icon: Pencil, onSelect: () => (editing.value = e) },
   { label: e.is_active ? 'Nonaktifkan' : 'Aktifkan', onSelect: () => setActive(e, !e.is_active) },
-  { label: 'Buat rahasia baru', icon: KeyRound, onSelect: () => rotate(e) },
+  { label: 'Buat rahasia baru (lama berlaku 24 jam)', icon: KeyRound, onSelect: () => rotate(e) },
+  { label: 'Buat rahasia baru & putuskan yang lama', icon: KeyRound, danger: true, onSelect: () => rotate(e, true) },
   { label: 'Hapus', icon: Trash2, danger: true, onSelect: () => (removing.value = e) },
 ]
 const health = (e) => (e.success_rate_7d == null ? 'Belum ada pengiriman 7 hari terakhir' : `Sukses ${e.success_rate_7d}% dari ${e.deliveries_7d} kiriman (7 hari)`)

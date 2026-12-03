@@ -59,6 +59,10 @@ return [
         'remind_hours' => (int) env('ALERT_REMIND_HOURS', 6),
     ],
 
+    // Google Tag Manager hanya di beranda marketing (bukan app, panel, atau halaman kartu pengguna). Kosong = mati.
+    // Di luar production kosong kecuali GTM_ID diisi, agar data uji tidak masuk ke kontainer produksi.
+    'gtm_id' => env('GTM_ID', env('APP_ENV') === 'production' ? 'GTM-KB9SXR9H' : ''),
+
     // Pantauan proses latar (scheduler, worker, Reverb). Aktif di produksi; HEARTBEAT_URL = ping dead-man's-switch
     // (mis. https://hc-ping.com/<uuid>) yang dikirim tapcard:watchdog tiap menit selama semuanya sehat.
     'ops' => [

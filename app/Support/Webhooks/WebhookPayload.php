@@ -15,6 +15,7 @@ final class WebhookPayload
         return [
             'id' => $eventId,
             'type' => $type,
+            'api_version' => Webhooks::API_VERSION,
             'created_at' => $at ?? now()->toIso8601String(),
             'workspace' => ['id' => $tenant->public_id, 'name' => $tenant->name, 'slug' => $tenant->slug],
             'data' => $data,

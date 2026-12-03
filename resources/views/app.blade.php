@@ -25,6 +25,12 @@
     @if ($meta['image'])<meta name="twitter:image" content="{{ $meta['image'] }}">@endif
     @isset($meta['theme_color'])<meta name="theme-color" content="{{ $meta['theme_color'] }}">@endisset
     @isset($meta['json_ld'])<script type="application/ld+json" nonce="{{ Vite::cspNonce() }}">{!! json_encode($meta['json_ld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>@endisset
+    {{-- Google Tag Manager (beranda marketing saja; ID dari config tapcard.gtm_id). dataLayer & gtag langsung tersedia sehingga
+         track() tidak kehilangan event; skrip GTM baru dimuat saat perangkat online (offline: ditunda sampai event `online`,
+         gagal muat tidak mengganggu halaman) dan dilewati bila pengunjung mengaktifkan Do Not Track. --}}
+    @if (!empty($meta['gtm']))
+    <script nonce="{{ Vite::cspNonce() }}">window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());dataLayer.push({'gtm.start':Date.now(),event:'gtm.js'});(function(id){var done=false;function load(){if(done||navigator.doNotTrack==='1')return;done=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtm.js?id='+id;s.onerror=function(){done=false};document.head.appendChild(s)}if(navigator.onLine!==false)load();window.addEventListener('online',load)})(@json($meta['gtm']));</script>
+    @endif
     {{-- Meta Pixel / GA4 (Pro+, halaman kartu): hanya ID tervalidasi (App\Support\Bio\Pixels), snippet resmi ditulis di sini dengan nonce;
          CSP membuka host Meta/Google hanya untuk dokumen ini (SecurityHeaders) --}}
     @php($px = \App\Support\Bio\Pixels::safe($meta['pixels']['meta'] ?? null, $meta['pixels']['ga4'] ?? null))

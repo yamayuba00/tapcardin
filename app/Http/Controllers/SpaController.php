@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Support\Bio\Pixels;
 use App\Support\Design\Palette;
 use App\Support\HostTenant;
 use App\Support\Marketing\Landing;
@@ -34,11 +35,16 @@ class SpaController extends Controller
     {
         $c = Landing::critical();
         $url = request()->getSchemeAndHttpHost();
+        $gtm = (string) config('tapcard.gtm_id');
+        $gtm = preg_match('/^GTM-[A-Z0-9]{4,10}$/', $gtm) ? $gtm : null;
+        if ($gtm) {
+            Pixels::allowInCsp(['ga4' => true]); // CSP dokumen ini membuka host Google Tag Manager/Analytics (hanya beranda)
+        }
 
         return $this->render(['initial' => ['landing' => $c]], [
             'title' => Landing::TITLE, 'description' => Landing::DESCRIPTION, 'image' => $url.Landing::OG_IMAGE, 'image_size' => [1200, 630],
             'og_type' => 'website', 'canonical' => "$url/", 'theme' => 'dark', 'lang' => 'id', 'theme_color' => Palette::hex('onyx-950'),
-            'json_ld' => Landing::jsonLd($c, $url), 'font' => 'IBM Plex Sans',
+            'json_ld' => Landing::jsonLd($c, $url), 'font' => 'IBM Plex Sans', 'gtm' => $gtm,
         ], ssr: true);
     }
 

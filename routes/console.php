@@ -24,6 +24,7 @@ Schedule::command('tapcard:domains-recheck')->dailyAt('04:10')->timezone('Asia/J
 Schedule::command('tapcard:tickets-autoclose')->dailyAt('03:00')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('tapcard:orders-autodeliver')->dailyAt('03:20')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('tapcard:blasts')->everyMinute()->withoutOverlapping();
+Schedule::command('tapcard:webhooks-sweep')->everyFiveMinutes()->withoutOverlapping();
 
 // detak proses latar → dibaca tapcard:health & tapcard:watchdog (cron sistem)
 Schedule::call(fn () => Beat::stamp(Beat::SCHEDULER))->everyMinute()->name('ops-beat-scheduler');

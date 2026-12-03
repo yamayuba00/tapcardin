@@ -96,13 +96,22 @@ class WebhookController extends WorkspaceController
         return response()->json(null, 204);
     }
 
-    /** POST /api/webhooks/{endpoint}/secret — rahasia baru berlaku seketika; rahasia lama langsung tidak sah. */
-    public function rotate(WebhookEndpoint $endpoint): JsonResponse
+    /**
+     * POST /api/webhooks/{endpoint}/secret {immediate?} — rahasia baru langsung dipakai menandatangani. Default: rahasia lama ikut
+     * menandatangani 24 jam (header memuat dua tanda tangan) supaya integrasi tidak terputus saat penerima belum diganti.
+     * `immediate: true` = rahasia lama langsung tidak sah (mis. rahasia bocor).
+     */
+    public function rotate(Request $request, WebhookEndpoint $endpoint): JsonResponse
     {
         $this->gate();
+        $immediate = $request->boolean('immediate');
         $secret = Webhooks::newSecret();
-        $endpoint->update(['secret' => $secret]);
-        Audit::tenant($this->tenant()->id, 'webhook.secret_rotated', $endpoint);
+        $endpoint->update([
+            'secret' => $secret,
+            'previous_secret' => $immediate ? null : $endpoint->secret,
+            'previous_secret_expires_at' => $immediate ? null : now()->addHours(WebhookEndpoint::ROTATION_GRACE_HOURS),
+        ]);
+        Audit::tenant($this->tenant()->id, 'webhook.secret_rotated', $endpoint, null, ['immediate' => $immediate]);
 
         return response()->json(['data' => $this->present($endpoint) + ['secret' => $secret]]);
     }
@@ -189,6 +198,7 @@ class WebhookController extends WorkspaceController
             'success_rate_7d' => $stat && $stat->total ? round($stat->ok / $stat->total * 100, 1) : null,
             'deliveries_7d' => (int) ($stat->total ?? 0),
             'secret_hint' => 'whsec_…'.substr($e->secret, -4),
+            'old_secret_valid_until' => $e->graceSecret() ? $e->previous_secret_expires_at->toIso8601String() : null,
             'created_at' => $e->created_at?->toIso8601String(),
         ];
     }

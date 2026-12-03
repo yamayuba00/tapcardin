@@ -46,7 +46,8 @@ final class WebhookSender
                     'X-TapCard-Event' => $d->type,
                     'X-TapCard-Delivery' => $d->public_id,
                     'X-TapCard-Timestamp' => (string) $ts,
-                    'X-TapCard-Signature' => Webhooks::signature($ep->secret, $ts, $d->body),
+                    'X-TapCard-Api-Version' => Webhooks::API_VERSION,
+                    'X-TapCard-Signature' => Webhooks::signatureHeader($ep, $ts, $d->body),
                 ])
                 ->withBody($d->body, 'application/json')
                 ->post($ep->url);

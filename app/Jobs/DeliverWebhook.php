@@ -9,6 +9,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /** Antrean `webhooks` (worker sendiri): kirim satu delivery; gagal → dilepas ulang ke antrean sesuai jeda Webhooks::BACKOFF. */
@@ -31,8 +32,24 @@ class DeliverWebhook implements ShouldQueue
         if (! $d || in_array($d->status, ['success', 'failed'], true)) {
             return;
         }
-        if ($delay = $sender->attempt($d)) {
-            $this->release($delay);
+        // satu pengirim per delivery: job ganda (antrean dipulihkan, kirim ulang bersamaan) tidak boleh mengirim dua kali
+        $lock = Cache::lock('webhook:send:'.$this->deliveryId, 30);
+        if (! $lock->get()) {
+            $this->release(10);
+
+            return;
+        }
+        try {
+            // status bisa berubah selagi menunggu kunci (pengirim lain sudah selesai)
+            if (in_array(WebhookDelivery::acrossTenants()->whereKey($d->id)->value('status'), ['success', 'failed'], true)) {
+                return;
+            }
+            $d->attempts = (int) WebhookDelivery::acrossTenants()->whereKey($d->id)->value('attempts');
+            if ($delay = $sender->attempt($d)) {
+                $this->release($delay);
+            }
+        } finally {
+            $lock->release();
         }
     }
 
