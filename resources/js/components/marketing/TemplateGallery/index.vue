@@ -26,8 +26,9 @@ const visibleTemplates = computed(() => (showAll.value ? props.templates : props
       <span class="inline-flex items-center gap-2 text-sm text-muted"><RefreshCcw class="size-4" /> Arahkan kursor atau ketuk kartu untuk membalik</span>
     </div>
 
-    <ul :class="['grid gap-6', orientation === 'portrait' ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-4']">
-      <li v-for="t in visibleTemplates" :key="t.key" class="grid content-start gap-3">
+    <!-- Ponsel (lanskap): deretan geser samping dengan snap — 8 kartu tidak lagi memanjangkan halaman ±2.600 px -->
+    <ul :class="['gap-6', orientation === 'portrait' ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'flex snap-x snap-mandatory overflow-x-auto pb-2 max-sm:-mx-4 max-sm:px-4 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4']">
+      <li v-for="t in visibleTemplates" :key="t.key" :class="['grid content-start gap-3', orientation === 'landscape' && 'max-sm:w-[78%] max-sm:flex-none max-sm:snap-start']">
         <button type="button" class="cursor-pointer block w-full text-left" :aria-label="`Balik kartu ${t.name}`" @click="flipped[t.key] = !flipped[t.key]">
           <LazyRender :aspect="`${t.preview[orientation].front.size.w} / ${t.preview[orientation].front.size.h}`">
             <FlipCard

@@ -7,7 +7,7 @@
 import { computed, onMounted, ref } from 'vue'
 import {
   Activity, ArrowRight, Bell, CalendarCheck, ChartColumn, Check, DatabaseBackup, Globe, IdCard, Lock, MessageCircle,
-  Nfc, Palette, QrCode, ScanLine, ShieldCheck, Smartphone, Ticket, Truck, Users, Wallet, Webhook, X,
+  Nfc, Palette, QrCode, ScanLine, ShieldCheck, Smartphone, Ticket, Truck, UserCheck, Users, Wallet, Webhook, X,
 } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
@@ -38,6 +38,11 @@ const full = ref(null)
 const show = computed(() => (full.value ? { ...initial, ...full.value } : initial))
 const hero = computed(() => full.value?.templates?.[0] ?? initial.hero ?? null)
 const signup = `${config.appUrl}/login`
+const QUICK = [
+  { icon: Nfc, t: 'Tap', d: 'Tempel kartu atau scan QR' },
+  { icon: Smartphone, t: 'Lihat', d: 'Profil Anda terbuka di HP' },
+  { icon: UserCheck, t: 'Simpan', d: 'Kontak masuk ke HP & daftar lead' },
+]
 const HERO_WORDS = ['Kartu', 'nama', 'yang', 'menyimpan', 'kontak', 'Anda', 'dengan']
 onMounted(() => {
   marketingApi.showcase().then((r) => (full.value = r.data)).catch(() => {})
@@ -189,12 +194,11 @@ const RELIABLE = [
         </span>
         <h1 class="max-w-[860px] font-display text-[36px] leading-[1.05] font-bold tracking-[-.02em] sm:text-[52px] lg:text-[64px]">
           <template v-for="(w, i) in HERO_WORDS" :key="w"><span class="hero-word" :class="`hw-${i}`">{{ w }}</span>{{ ' ' }}</template>
-          <span class="hero-word text-accent-text hw-7">satu tap</span><span class="hero-word hw-8">.</span>
+          <span class="hero-word hw-7 whitespace-nowrap"><span class="text-accent-text">satu tap</span>.</span>
         </h1>
-        <p class="hero-in max-w-[640px] text-base text-muted sm:text-lg hd-420">
-          Kartu ini berisi profil Anda. Orang lain cukup menempelkan kartu ke HP mereka, atau memindai QR-nya,
-          lalu profil Anda langsung terbuka dan mereka bisa menyimpan kontak Anda. Tanpa install aplikasi.
-          Mulai gratis dengan kartu digital, pesan kartu fisik kapan saja.
+        <p class="hero-in max-w-[600px] text-base text-muted sm:text-lg hd-420">
+          Tempelkan kartu ke HP orang lain atau biarkan mereka scan QR-nya — profil Anda terbuka dan kontak Anda tersimpan.
+          <strong class="font-semibold text-fg">Tanpa aplikasi.</strong> Mulai gratis dengan kartu digital, kartu fisik menyusul kapan saja.
         </p>
         <form :action="signup" method="get" class="hero-in hd-600 flex w-full max-w-[520px] items-center gap-2 rounded-full border border-line-strong bg-surface p-1.5 pl-5 text-left focus-within:border-accent">
           <label for="hero-email" class="sr-only">Email kerja</label>
@@ -207,13 +211,21 @@ const RELIABLE = [
           <span class="flex items-center gap-2"><Smartphone class="size-4 text-accent-text" aria-hidden="true" /> iPhone & Android</span>
           <AppButton variant="ghost" href="#cara-kerja" class="max-sm:hidden">Lihat cara kerja</AppButton>
         </div>
+        <!-- Tiga langkah sekilas: pengunjung langsung paham cara kerjanya tanpa menggulir -->
+        <ol class="hero-in hd-700 grid w-full max-w-[640px] grid-cols-3 gap-2 text-center" aria-label="Cara kerja singkat">
+          <li v-for="(s, i) in QUICK" :key="s.t" class="grid justify-items-center gap-1.5 rounded-lg border border-line bg-surface px-2 py-3">
+            <span class="grid size-9 place-items-center rounded-full bg-accent text-accent-ink"><component :is="s.icon" class="size-5" aria-hidden="true" /></span>
+            <span class="text-sm font-semibold sm:text-base">{{ i + 1 }}. {{ s.t }}</span>
+            <span class="text-xs text-muted sm:text-sm">{{ s.d }}</span>
+          </li>
+        </ol>
         <!-- Panggung visual hero: dashboard contoh (dominan) + kartu & ponsel contoh.
              Ponsel: menumpuk di bawah dashboard (<640), di sudut kiri bawah (640+), kiri bawah lebih besar (1024+). -->
         <div class="relative w-full max-w-[1200px] pt-6 sm:pb-10 lg:pb-6">
-          <div v-reveal class="w-full lg:ml-auto lg:w-[82%]">
+          <div v-reveal class="hidden w-full sm:block lg:ml-auto lg:w-[82%]">
             <DashboardFrame />
           </div>
-          <div class="hero-in hd-850 relative z-20 mx-auto -mt-16 w-[353px] max-w-full sm:absolute sm:bottom-[-40px] sm:left-0 sm:mt-0 sm:mx-0 sm:w-[420px] lg:bottom-[-24px] lg:w-[560px]">
+          <div class="hero-in hd-850 relative z-20 mx-auto w-[353px] max-w-full sm:absolute sm:bottom-[-40px] sm:left-0 sm:mt-0 sm:mx-0 sm:w-[420px] lg:bottom-[-24px] lg:w-[560px]">
             <!-- Ilustrasi kartu + ponsel dengan data contoh (bukan data pengguna nyata) -->
             <HeroDemo v-if="hero && show.sample" :card="hero.preview.landscape.front" :vars="show.variables" :qr="show.qr" :profile="show.sample" />
             <AppSkeleton v-else class="!aspect-[16/10] !h-auto w-full" />
@@ -261,7 +273,7 @@ const RELIABLE = [
 
       <!-- Produk: setiap produk = apa, untuk siapa, dan satu fakta dari katalog -->
       <section id="produk" v-reveal class="mx-auto grid max-w-[1200px] scroll-mt-20 gap-10 px-4 py-16 sm:px-6 lg:py-20">
-        <SectionHeading eyebrow="Produk" title="Semua yang bisa Anda pesan atau pakai" text="Satu ringkasan per produk: apa itu, untuk siapa, dan satu fakta dari katalog kami." />
+        <SectionHeading eyebrow="Produk" title="Semua yang bisa Anda pesan atau pakai" text="Ringkasan tiap produk dengan satu fakta nyata dari katalog kami." />
         <ProductGrid :items="PRODUCTS" />
       </section>
 
