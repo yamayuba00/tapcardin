@@ -25,6 +25,15 @@ final class Pixels
             'connect' => ['https://www.google-analytics.com', 'https://region1.google-analytics.com', 'https://region1.analytics.google.com', 'https://www.googletagmanager.com'],
             'img' => ['https://www.google-analytics.com', 'https://www.googletagmanager.com'],
         ],
+        // Google Ads (konversi & remarketing lewat GTM) — hanya dibuka di beranda marketing (SpaController::landing)
+        'ads' => [
+            'script' => ['https://www.googleadservices.com', 'https://googleads.g.doubleclick.net', 'https://pagead2.googlesyndication.com'],
+            'connect' => ['https://www.google.com', 'https://www.google.co.id', 'https://googleads.g.doubleclick.net', 'https://stats.g.doubleclick.net',
+                'https://pagead2.googlesyndication.com', 'https://www.googleadservices.com', 'https://analytics.google.com'],
+            'img' => ['https://googleads.g.doubleclick.net', 'https://www.google.com', 'https://www.google.co.id', 'https://pagead2.googlesyndication.com',
+                'https://www.googleadservices.com', 'https://stats.g.doubleclick.net'],
+            'frame' => ['https://td.doubleclick.net', 'https://googleads.g.doubleclick.net', 'https://www.googletagmanager.com'],
+        ],
     ];
 
     /** Container instance (dibaca SecurityHeaders setelah respons dibuat). */
@@ -62,10 +71,10 @@ final class Pixels
         }
     }
 
-    /** @return array{script: list<string>, connect: list<string>, img: list<string>} */
+    /** @return array{script: list<string>, connect: list<string>, img: list<string>, frame: list<string>} */
     public static function cspSources(array $services): array
     {
-        $out = ['script' => [], 'connect' => [], 'img' => []];
+        $out = ['script' => [], 'connect' => [], 'img' => [], 'frame' => []];
         foreach ($services as $s) {
             foreach (self::HOSTS[$s] ?? [] as $dir => $hosts) {
                 $out[$dir] = array_values(array_unique([...$out[$dir], ...$hosts]));

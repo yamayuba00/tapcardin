@@ -38,7 +38,8 @@ class SpaController extends Controller
         $gtm = (string) config('tapcard.gtm_id');
         $gtm = preg_match('/^GTM-[A-Z0-9]{4,10}$/', $gtm) ? $gtm : null;
         if ($gtm) {
-            Pixels::allowInCsp(['ga4' => true]); // CSP dokumen ini membuka host Google Tag Manager/Analytics (hanya beranda)
+            // CSP dokumen beranda ini membuka host Google Tag Manager/Analytics, Google Ads, dan Meta Pixel (tag yang dipasang di kontainer GTM)
+            Pixels::allowInCsp(['ga4' => true, 'ads' => true, 'meta' => true]);
         }
 
         return $this->render(['initial' => ['landing' => $c]], [

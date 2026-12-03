@@ -57,10 +57,17 @@ class LandingSeoTest extends TestCase
         $this->assertStringContainsString('navigator.onLine', $html, 'ditunda saat offline');
         $this->assertStringContainsString("addEventListener('online'", $html);
         $this->assertMatchesRegularExpression('/<script nonce="[^"]+">window\.dataLayer=/', $html);
-        $this->assertStringContainsString('https://www.googletagmanager.com', $res->headers->get('Content-Security-Policy'));
+        $csp = $res->headers->get('Content-Security-Policy');
+        foreach (['https://www.googletagmanager.com', 'https://connect.facebook.net', 'https://www.facebook.com', 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net'] as $host) {
+            $this->assertStringContainsString($host, $csp, "CSP beranda membuka $host");
+        }
+        $this->assertMatchesRegularExpression("/frame-src [^;]*https:\/\/td\.doubleclick\.net/", $csp);
+        $this->assertDoesNotMatchRegularExpression("/script-src [^;]*'unsafe-inline'/", $csp, 'tetap tanpa unsafe-inline');
 
         // halaman lain & ID tak valid tidak memasang GTM; CSP tetap ketat
-        $this->get($this->base('/privacy'))->assertDontSee('gtm.js', false);
+        $other = $this->get($this->base('/privacy'))->assertDontSee('gtm.js', false);
+        $this->assertStringNotContainsString('doubleclick', $other->headers->get('Content-Security-Policy'));
+        $this->assertStringNotContainsString('facebook', $other->headers->get('Content-Security-Policy'));
         config(['tapcard.gtm_id' => '"><script>alert(1)</script>']);
         $bad = $this->get($this->base())->assertOk();
         $this->assertStringNotContainsString('gtm.js', $bad->getContent());

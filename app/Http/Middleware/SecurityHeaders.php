@@ -48,6 +48,7 @@ class SecurityHeaders
         $pxScript = $px['script'] ? ' '.implode(' ', $px['script']) : '';
         $pxConnect = $px['connect'] ? ' '.implode(' ', $px['connect']) : '';
         $pxImg = $px['img'] ? ' '.implode(' ', $px['img']) : '';
+        $pxFrame = $px['frame'] ? ' '.implode(' ', $px['frame']) : '';
         $csp = implode('; ', [
             "default-src 'self'",
             "img-src 'self' data: blob: ".$this->formTargets().$media.$pxImg,
@@ -55,7 +56,7 @@ class SecurityHeaders
             "style-src 'self' 'nonce-$nonce'$dev",
             "font-src 'self'",
             "connect-src 'self'$dev$media$rt$nfcBridge$pxConnect",
-            "frame-src 'self' ".implode(' ', BioBlocks::EMBED_ORIGINS), // embed video bio link
+            "frame-src 'self' ".implode(' ', BioBlocks::EMBED_ORIGINS).$pxFrame, // embed video bio link (+ iframe tag Google Ads di beranda)
             "frame-ancestors 'self'",
             "base-uri 'none'",
             "form-action 'self' ".$this->formTargets(),
