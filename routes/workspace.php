@@ -64,6 +64,7 @@ Route::get('/auth/handoff', [GoogleController::class, 'handoff'])->middleware('t
 Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::get('/me', [MeController::class, 'show'])->name('me');
     Route::patch('/me', [MeController::class, 'update'])->name('me.update');
+    Route::put('/me/tour', [MeController::class, 'tour'])->name('me.tour');
     Route::get('/me/settings', [MeController::class, 'settings'])->name('me.settings');
     Route::post('/me/onboarding', [MeController::class, 'onboarding'])->name('me.onboarding');
     Route::get('/me/permissions', [MeController::class, 'permissions'])->name('me.permissions');

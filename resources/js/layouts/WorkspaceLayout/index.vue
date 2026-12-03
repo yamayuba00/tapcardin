@@ -132,7 +132,7 @@ const link = 'group flex min-h-10 cursor-pointer items-center gap-3 rounded-md p
         <div v-for="(g, gi) in groups" :key="gi" class="grid gap-0.5">
           <div v-if="gi > 0" :class="['mx-3 mb-2 border-t border-line', collapsed ? '' : 'xl:hidden']" aria-hidden="true"></div>
           <p v-if="g.label" :class="['label mb-1 px-3 !text-[10px]', groupLabelCls]">{{ g.label }}</p>
-          <RouterLink v-for="item in g.items" :key="item.key" :to="item.to" :title="item.label" :aria-label="item.label" :aria-current="active === item.key ? 'page' : undefined" :class="[link, 'justify-center', collapsed ? '' : 'xl:justify-start']">
+          <RouterLink v-for="item in g.items" :key="item.key" :to="item.to" :data-tour="`nav-${item.key}`" :title="item.label" :aria-label="item.label" :aria-current="active === item.key ? 'page' : undefined" :class="[link, 'justify-center', collapsed ? '' : 'xl:justify-start']">
             <component :is="item.icon" class="size-[18px] flex-none group-aria-[current=page]:text-accent-text" aria-hidden="true" />
             <span :class="['truncate', labelCls]">{{ item.label }}</span>
           </RouterLink>
@@ -168,7 +168,7 @@ const link = 'group flex min-h-10 cursor-pointer items-center gap-3 rounded-md p
     <div class="flex min-h-0 min-w-0 flex-col">
       <!-- ponsel: merek + lonceng · tablet & desktop: lokasi (workspace › halaman), cari, lonceng, tindak lanjut -->
       <header class="flex h-14 shrink-0 items-center gap-3 px-4 print:hidden md:h-16 md:px-6 lg:px-8">
-        <div class="flex w-full items-center justify-between md:hidden"><RouterLink to="/dashboard" class="no-underline"><BrandLogo /></RouterLink><NotificationBell /></div>
+        <div class="flex w-full items-center justify-between md:hidden"><RouterLink to="/dashboard" class="no-underline"><BrandLogo /></RouterLink><NotificationBell data-tour="bell" /></div>
         <div class="hidden min-w-0 flex-1 items-center gap-3 md:flex">
           <nav aria-label="Lokasi" class="min-w-0 flex-1">
             <p class="flex min-w-0 items-center gap-1.5 text-sm text-muted">
@@ -180,7 +180,7 @@ const link = 'group flex min-h-10 cursor-pointer items-center gap-3 rounded-md p
           <RouterLink to="/connections" class="hidden h-10 w-64 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-muted no-underline hover:text-fg xl:flex" aria-label="Cari kontak">
             <Search class="size-4 flex-none" aria-hidden="true" /><span class="min-w-0 flex-1 truncate">Cari kontak…</span>
           </RouterLink>
-          <NotificationBell />
+          <NotificationBell data-tour="bell" />
           <RouterLink to="/follow-up" class="grid size-10 flex-none place-items-center rounded-md text-muted no-underline hover:bg-surface-2 hover:text-fg" aria-label="Perlu tindak lanjut">
             <CircleAlert class="size-5" aria-hidden="true" />
           </RouterLink>

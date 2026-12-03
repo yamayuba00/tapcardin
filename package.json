@@ -9,6 +9,7 @@
     },
     "dependencies": {
         "altcha": "3.4.0",
+        "driver.js": "^1.14.0",
         "laravel-echo": "^2.2.0",
         "lucide-vue-next": "^1.0.0",
         "pinia": "^3.0.4",

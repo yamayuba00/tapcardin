@@ -223,7 +223,29 @@ class MeController extends WorkspaceController
             'handle' => $u->handle,
             'locale' => $u->locale,
             'google_linked' => $u->google_id !== null,
+            // status tur produk per halaman: {dashboard: {status: done|skipped, at}} — kosong = belum pernah
+            'tour' => (object) ($u->preferences['tour'] ?? []),
         ];
+    }
+
+    /** PUT /api/me/tour {tour, status: done|skipped|reset} — simpan di server agar tidak muncul lagi di perangkat lain. */
+    public function tour(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tour' => ['required', 'in:dashboard'],
+            'status' => ['required', 'in:done,skipped,reset'],
+        ]);
+        $u = $this->user();
+        $prefs = (array) $u->preferences;
+        $tour = (array) ($prefs['tour'] ?? []);
+        if ($data['status'] === 'reset') {
+            unset($tour[$data['tour']]);
+        } else {
+            $tour[$data['tour']] = ['status' => $data['status'], 'at' => now()->toIso8601String()];
+        }
+        $u->update(['preferences' => [...$prefs, 'tour' => $tour]]);
+
+        return response()->json(['data' => (object) $tour]);
     }
 
     private function workspaces(): array

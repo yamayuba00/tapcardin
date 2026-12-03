@@ -2,6 +2,7 @@ import { http, toQuery } from './client'
 
 /** Endpoint workspace di app.{base} & {slug}.{base} (BSD §8.4). */
 export const meApi = {
+  saveTour: (tour, status) => http.put('/api/me/tour', { tour, status }),
   get: () => http.get('/api/me'),
   update: (body) => http.patch('/api/me', body),
   settings: () => http.get('/api/me/settings'),

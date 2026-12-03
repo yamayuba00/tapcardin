@@ -1,16 +1,24 @@
 <script setup>
 // Pusat bantuan: jalan cepat ke tiket, status layanan & WhatsApp, plus jawaban pertanyaan yang paling sering muncul.
 import { computed, onMounted, ref } from 'vue'
-import { CircleHelp, ExternalLink, LifeBuoy, MessageCircle, Plus, Radio } from 'lucide-vue-next'
+import { CircleHelp, ExternalLink, LifeBuoy, MessageCircle, Plus, Radio, Route } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppPanel from '@/components/ui/AppPanel/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import { ticketsApi } from '@/api/workspace'
 import { config } from '@/config'
+import { useTour } from '@/composables/useTour'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const router = useRouter()
+const tour = useTour()
 const open = ref(null)
+async function replayTour() {
+  await tour.reset('dashboard')
+  router.push({ name: 'dashboard', query: { tour: '1' } })
+}
 const ordering = computed(() => auth.me?.features?.card_ordering ?? { open: true })
 const wa = computed(() => (config.salesWhatsappWorkspace ? `https://wa.me/${config.salesWhatsappWorkspace}` : null))
 onMounted(async () => { open.value = (await ticketsApi.list({ status: 'open', per_page: 10 }).catch(() => null))?.meta?.total ?? null })
@@ -29,6 +37,7 @@ const FAQ = computed(() => [
 
 <template>
   <PageHeader eyebrow="Layanan" title="Bantuan">
+    <AppButton variant="secondary" @click="replayTour"><Route class="size-5" aria-hidden="true" /> Ulangi tur</AppButton>
     <AppButton to="/tickets/new"><Plus class="size-5" aria-hidden="true" /> Buat tiket</AppButton>
   </PageHeader>
   <p class="max-w-prose text-muted">Temukan jawaban cepat di bawah. Kalau belum ketemu, kirim tiket — tim kami membalas di aplikasi dan lewat email.</p>

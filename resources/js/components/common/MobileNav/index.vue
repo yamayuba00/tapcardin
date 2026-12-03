@@ -37,11 +37,11 @@ const badge = 'h-5 min-w-5 rounded-full bg-accent px-1.5 text-center font-mono t
 
 <template>
   <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] print:hidden" :class="hideAt" aria-label="Navigasi">
-    <RouterLink v-for="t in tabs" :key="t.key" :to="t.to" :aria-current="active === t.key ? 'page' : undefined" :class="tab">
+    <RouterLink v-for="t in tabs" :key="t.key" :to="t.to" :data-tour="`nav-${t.key}`" :aria-current="active === t.key ? 'page' : undefined" :class="tab">
       <component :is="t.icon" class="size-[22px]" aria-hidden="true" /><span class="max-w-full truncate">{{ t.label }}</span>
       <span v-if="t.badge" :class="['absolute top-1 left-1/2 ml-2', badge]">{{ t.badge }}</span>
     </RouterLink>
-    <button type="button" :aria-expanded="open" aria-controls="mobile-menu" :aria-current="inSheet ? 'page' : undefined" :class="['cursor-pointer', tab]" @click="open = !open">
+    <button type="button" data-tour="nav-menu" :aria-expanded="open" aria-controls="mobile-menu" :aria-current="inSheet ? 'page' : undefined" :class="['cursor-pointer', tab]" @click="open = !open">
       <LayoutGrid class="size-[22px]" aria-hidden="true" /><span class="max-w-full truncate">Menu</span>
     </button>
   </nav>

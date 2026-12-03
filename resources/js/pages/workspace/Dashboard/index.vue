@@ -17,7 +17,9 @@ import TrendChart from '@/components/dashboard/TrendChart/index.vue'
 import QuickActions from '@/components/dashboard/QuickActions/index.vue'
 import ActivityTable from '@/components/dashboard/ActivityTable/index.vue'
 import { companyApi, dashboardApi } from '@/api/workspace'
+import { useRoute, useRouter } from 'vue-router'
 import { useAsync } from '@/composables/useAsync'
+import { useTour } from '@/composables/useTour'
 import { groupRecent } from '@/lib/activity'
 import { num, relative } from '@/lib/format'
 import { deltaPill, lastDays } from '@/lib/dashboard'
@@ -27,6 +29,9 @@ import { useNotificationStore } from '@/stores/notifications'
 
 const auth = useAuthStore()
 const notifications = useNotificationStore()
+const route = useRoute()
+const router = useRouter()
+const tour = useTour()
 // workspace perusahaan: owner/admin melihat ringkasan perusahaan di atas beranda pribadinya
 const companyAdmin = computed(() => auth.workspace && auth.workspace.type !== 'personal' && auth.can('analytics.view.all'))
 const { data, error, reload } = useAsync(() => dashboardApi.summary())
@@ -41,6 +46,13 @@ let timer
 let unsubscribe
 
 onMounted(() => {
+  // tur produk: otomatis sekali per pengguna; ?tour=1 (dari Bantuan → Ulangi tur) memulainya lagi sekarang
+  if (route.query.tour) {
+    router.replace({ query: {} })
+    tour.run()
+  } else {
+    tour.startIfDue()
+  }
   timer = setInterval(() => (now.value = new Date()), 30000)
   unsubscribe = notifications.subscribe((type, d, { id, update } = {}) => {
     if (!data.value) return

@@ -6,6 +6,9 @@ import { Bell, CheckCheck, X } from 'lucide-vue-next'
 import NotificationList from '@/components/common/NotificationList/index.vue'
 import { useNotificationStore } from '@/stores/notifications'
 
+// dua akar (tombol + Teleport): atribut luar (mis. data-tour) harus diteruskan ke tombol, bukan hilang
+defineOptions({ inheritAttrs: false })
+
 const store = useNotificationStore()
 const route = useRoute()
 const open = ref(false)
@@ -19,6 +22,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 <template>
   <button
+    v-bind="$attrs"
     type="button" class="relative grid size-10 flex-none cursor-pointer place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"
     :aria-label="badge ? `Notifikasi, ${badge} belum dibaca` : 'Notifikasi'" :aria-expanded="open" aria-haspopup="dialog" @click="open = !open"
   >
