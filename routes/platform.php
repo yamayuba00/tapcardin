@@ -7,6 +7,7 @@ use App\Http\Controllers\Platform\ApprovalController;
 use App\Http\Controllers\Platform\AuditController;
 use App\Http\Controllers\Platform\BatchController;
 use App\Http\Controllers\Platform\CardController;
+use App\Http\Controllers\Platform\ClientErrorController;
 use App\Http\Controllers\Platform\CatalogController;
 use App\Http\Controllers\Platform\DashboardController;
 use App\Http\Controllers\Platform\DomainController;
@@ -185,6 +186,10 @@ Route::middleware(['auth:staff', 'platform'])->prefix('api')->name('api.')->grou
     });
 
     Route::get('/audit', [AuditController::class, 'index'])->name('audit');
+
+    Route::post('/client-errors', [ClientErrorController::class, 'store'])->middleware('throttle:20,1')->name('client-errors.store');
+    Route::get('/client-errors', [ClientErrorController::class, 'index'])->name('client-errors');
+    Route::post('/client-errors/{error}/resolve', [ClientErrorController::class, 'resolve'])->name('client-errors.resolve');
 
     Route::get('/tickets', [TicketController::class, 'index'])->name('tickets');
     Route::get('/tickets/counts', [TicketController::class, 'counts'])->name('tickets.counts');

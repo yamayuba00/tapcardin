@@ -4,7 +4,12 @@ namespace App\Http\Controllers\Platform;
 
 use App\Authz\PlatformAccess;
 use App\Console\Commands\Health;
+use App\Models\ClientError;
+use App\Models\PaymentEvent;
+use App\Models\PaymentReview;
 use App\Models\PlatformSetting;
+use App\Models\Ticket;
+use Illuminate\Support\Facades\DB;
 use App\Support\Audit;
 use App\Support\CardOrdering;
 use App\Support\SiteMaintenance;
@@ -27,8 +32,22 @@ class SystemController extends PlatformController
             ],
             'maintenance' => SiteMaintenance::state() + ['active' => SiteMaintenance::active() !== null, 'domain' => config('tapcard.base_domain')],
             'card_ordering' => CardOrdering::state(),
+            'ops' => self::ops(),
             'can_manage' => $access->has('system.manage'),
         ]);
+    }
+
+    /** Ringkasan operasional: hal-hal yang diam-diam bisa macet dan perlu dilihat staf. */
+    private static function ops(): array
+    {
+        return [
+            'payments_unconfirmed' => PaymentReview::where('kind', 'unconfirmed')->where('status', 'open')->count(),
+            'reviews_open' => PaymentReview::where('status', 'open')->count(),
+            'webhook_unverified_24h' => PaymentEvent::where('signature_valid', false)->where('type', '!=', 'unconfirmed')->where('created_at', '>=', now()->subDay())->count(),
+            'failed_jobs' => (int) rescue(fn () => DB::table('failed_jobs')->count(), 0, false),
+            'tickets_overdue' => Ticket::where('status', '!=', 'closed')->where('due_at', '<', now())->count(),
+            'client_errors_24h' => ClientError::whereNull('resolved_at')->where('last_seen_at', '>=', now()->subDay())->count(),
+        ];
     }
 
     /** Buka/tutup pemesanan kartu fisik (keranjang, checkout, pesanan baru, bayar pesanan). Kartu digital tidak terpengaruh. */

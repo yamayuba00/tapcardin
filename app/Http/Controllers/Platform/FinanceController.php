@@ -89,8 +89,9 @@ class FinanceController extends PlatformController
             'reference' => ['required', 'string', 'min:4', 'max:80'],
         ], ['reference.required' => 'Nomor referensi transfer wajib diisi.', 'reference.min' => 'Referensi terlalu pendek.']);
         $i = $this->find($id);
-        if (! $i->isPayable()) {
-            throw new ApiError('invoice_not_payable', 'Hanya invoice terbuka yang bisa ditandai lunas.');
+        // batas waktu bayar kita (TTL) tidak menghalangi konfirmasi manual: uang bisa masuk setelah invoice lewat batas
+        if (! in_array($i->status, ['issued', 'overdue'], true)) {
+            throw new ApiError('invoice_not_payable', 'Hanya invoice yang belum dibayar / dibatalkan yang bisa ditandai lunas.');
         }
         $a = Approvals::submit('invoice.mark_paid', ['invoice' => $i->public_id, 'method' => $data['method']],
             "Tandai lunas {$i->number} (Rp ".number_format((int) $i->total, 0, ',', '.').") via {$data['method']}", $data['reference'], null, (int) $i->total, auth()->user());

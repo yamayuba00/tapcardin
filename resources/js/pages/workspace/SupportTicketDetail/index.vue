@@ -12,11 +12,13 @@ import AttachmentInput from '@/components/tickets/AttachmentInput/index.vue'
 import TicketInfo from '@/components/tickets/TicketInfo/index.vue'
 import TicketThread from '@/components/tickets/TicketThread/index.vue'
 import { ticketsApi } from '@/api/workspace'
+import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { toForm } from '@/lib/tickets'
 
 const route = useRoute()
 const toast = useToastStore()
+const auth = useAuthStore()
 const ticket = ref(null)
 const failed = ref(false)
 const body = ref('')
@@ -52,12 +54,35 @@ async function run(fn, okMsg) {
     busy.value = false
   }
 }
-const send = () => body.value.trim() && run(async () => {
-  const r = await ticketsApi.reply(ticket.value.id, toForm({ body: body.value, attachments: files.value }))
+
+// Optimis: balasan langsung muncul di percakapan, lalu diganti data server; gagal → dikembalikan ke kotak balasan.
+async function send() {
+  const text = body.value.trim()
+  if (!text || busy.value) return
+  const sentFiles = files.value
+  const before = ticket.value
+  const temp = {
+    id: `tmp-${Date.now()}`, body: text, is_staff: false, internal: false, author: auth.me?.name ?? 'Anda',
+    attachments: sentFiles.map((f, i) => ({ id: `tmp-${i}`, name: f.name, mime: f.type || 'application/octet-stream', size: f.size })), created_at: new Date().toISOString(),
+  }
+  ticket.value = { ...before, messages: [...(before.messages ?? []), temp] }
   body.value = ''
   files.value = []
-  return r
-})
+  await nextTick()
+  bottom.value?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  busy.value = true
+  try {
+    ticket.value = (await ticketsApi.reply(before.id, toForm({ body: text, attachments: sentFiles }))).data
+    
+  } catch (e) {
+    ticket.value = before
+    body.value = text
+    files.value = sentFiles
+    toast.error(e.fields ? Object.values(e.fields).flat()[0] ?? e.message : e.message || 'Balasan gagal dikirim.')
+  } finally {
+    busy.value = false
+  }
+}
 const setStatus = (s, msg) => run(() => ticketsApi.setStatus(ticket.value.id, s), msg)
 const rate = () => stars.value && run(() => ticketsApi.rate(ticket.value.id, stars.value, comment.value.trim() || null), 'Terima kasih atas penilaian Anda!')
 </script>

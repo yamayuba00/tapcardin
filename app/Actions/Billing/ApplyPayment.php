@@ -116,6 +116,10 @@ final class ApplyPayment
             $invoice->update(['status' => 'paid', 'paid_at' => now(), 'payment_method' => $e->method]
                 + ($e->paymentRef && $e->paymentRef !== $invoice->payment_ref ? ['payment_ref' => $e->paymentRef] : []));
             $event->update(['processed_at' => now()]);
+            // tinjauan "belum terkonfirmasi" (tapcard:payments-stuck) selesai dengan sendirinya begitu lunas
+            PaymentReview::where('invoice_id', $invoice->id)->where('kind', 'unconfirmed')->where('status', 'open')->update([
+                'status' => 'resolved', 'resolution_note' => 'Terkonfirmasi otomatis: pembayaran diterima.', 'resolved_at' => now(), 'updated_at' => now(),
+            ]);
 
             if ($invoice->type === 'order') {
                 $this->orderPaid($invoice, $event, $wasVoid);

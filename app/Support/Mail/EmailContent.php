@@ -22,7 +22,7 @@ final class EmailContent
     ];
 
     /** Selalu dikirim, tidak bisa dimatikan (tidak tampil di daftar preferensi). */
-    public const ALWAYS = ['account_deleted', 'password_reset', 'system_alert', 'system_recovered', 'monitor_down', 'monitor_degraded', 'monitor_up'];
+    public const ALWAYS = ['account_deleted', 'password_reset', 'system_alert', 'payment_stuck', 'system_recovered', 'monitor_down', 'monitor_degraded', 'monitor_up'];
 
     /** `**tebal**` → <strong>, setelah teks di-escape (nama/catatan berasal dari pengguna). */
     public static function html(string $line): string
@@ -301,6 +301,17 @@ final class EmailContent
                 'action' => ['label' => 'Buka Sistem di panel', 'url' => $d['url']],
                 'tone' => 'danger',
             ],
+            'payment_stuck' => [
+                'subject' => "[TapCard] {$d['count']} pembayaran belum terkonfirmasi",
+                'title' => 'Ada pembayaran yang belum terkonfirmasi',
+                'lines' => [
+                    "**{$d['count']} pembayaran** sudah dilaporkan berhasil di gateway tetapi kabar lunasnya belum masuk lebih dari {$d['minutes']} menit.",
+                    'Invoice: '.implode(', ', $d['numbers']).($d['count'] > count($d['numbers']) ? ', …' : '').'.',
+                    'Cek tab Webhooks di dashboard gateway lalu kirim ulang event-nya. Bila uang sudah masuk, tandai lunas manual di Keuangan.',
+                ],
+                'action' => ['label' => 'Buka antrean tinjauan', 'url' => $d['url']],
+                'tone' => 'warn',
+            ],
             'monitor_down' => [
                 'subject' => "[TapCard] DOWN: {$d['name']}",
                 'title' => "{$d['name']} tidak bisa diakses",
@@ -504,6 +515,10 @@ final class EmailContent
             'system_alert' => [
                 'Perlu diperiksa: '.implode(', ', array_column($d['checks'], 'label')).'.',
                 [...array_map(fn ($c) => [(string) $c['label'], (string) $c['value']], $d['checks']), ['Waktu', $now]],
+            ],
+            'payment_stuck' => [
+                $d['count'].' pembayaran belum terkonfirmasi lebih dari '.$d['minutes'].' menit.',
+                [['Jumlah', (string) $d['count']], ['Invoice', implode(', ', $d['numbers'])], ['Waktu', $now]],
             ],
             'monitor_down', 'monitor_degraded' => [
                 $s($d['name'] ?? 'Monitor', $type === 'monitor_down' ? 'tidak bisa diakses' : 'perlu perhatian', ! empty($d['reason']) ? '— '.$d['reason'] : null),

@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { billingApi } from '@/api/workspace'
+import { useNotificationStore } from '@/stores/notifications'
 import { payState, secondsLeft } from '@/lib/countdown'
 
 /**
@@ -32,8 +33,11 @@ export function usePaymentWatch(inv, poll = () => true) {
   // segera tanya begitu invoice termuat (tidak menunggu 4 detik) — sekaligus menandai invoice "menunggu konfirmasi" di server
   let stopFirst = null
   stopFirst = watch(() => inv.value?.id, (id) => { if (id && poll()) { check(); stopFirst?.() } }, { immediate: true })
+  const notifications = useNotificationStore()
+  let beat = 0
   const timer = setInterval(() => {
-    if (document.hidden || !watching() || !poll()) return
+    // realtime aktif: kabar lunas datang lewat siaran, polling hanya cadangan (tiap 3 putaran = 12 dtk)
+    if (document.hidden || !watching() || !poll() || (notifications.mode === 'realtime' && ++beat % 3)) return
     check()
   }, 4000)
   onBeforeUnmount(() => {

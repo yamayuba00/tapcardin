@@ -6,7 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  Activity, BadgeCheck, BadgePercent, Bell, Boxes, Building2, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, CircleUser, ClipboardList, Cpu, CreditCard, Gem, Globe, HeartPulse, House, LogOut, Mail, Megaphone, Moon, Package, PanelLeft, Search, ShieldCheck, ShoppingCart, Stamp, Ticket, User, Users, Wallet,
+  Activity, BadgeCheck, BadgePercent, Bell, Boxes, Bug, Building2, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, CircleUser, ClipboardList, Cpu, CreditCard, Gem, Globe, HeartPulse, House, LogOut, Mail, Megaphone, Moon, Package, PanelLeft, Search, ShieldCheck, ShoppingCart, Stamp, Ticket, User, Users, Wallet,
 } from 'lucide-vue-next'
 import BrandLogo from '@/components/common/BrandLogo/index.vue'
 import InstallApp from '@/components/common/InstallApp/index.vue'
@@ -65,6 +65,7 @@ const groups = [
     { key: 'audit', label: 'Audit log', icon: ClipboardList, to: '/audit', perm: 'audit.view' },
     { key: 'system', label: 'Sistem', icon: Activity, to: '/system', perm: 'dashboard.ops' },
     { key: 'uptime', label: 'Uptime', icon: HeartPulse, to: '/uptime', perm: 'dashboard.ops' },
+    { key: 'errors', label: 'Error aplikasi', icon: Bug, to: '/errors', perm: 'dashboard.ops' },
   ] },
 ]
 // lencana tiket: menunggu + terlambat, disegarkan saat pindah halaman (paling cepat tiap 30 dtk)

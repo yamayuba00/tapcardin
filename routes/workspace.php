@@ -33,6 +33,7 @@ use App\Http\Controllers\Workspace\ReceiptController;
 use App\Http\Controllers\Workspace\ReminderController;
 use App\Http\Controllers\Workspace\ScanController;
 use App\Http\Controllers\Workspace\StreamController;
+use App\Http\Controllers\Workspace\ClientErrorController;
 use App\Http\Controllers\Workspace\TicketController;
 use App\Http\Controllers\Workspace\WebhookController;
 use App\Http\Controllers\Workspace\WorkspaceBrandController;
@@ -254,6 +255,9 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
     Route::post('/notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
     Route::get('/stream', StreamController::class)->name('stream');
+
+    // laporan error JavaScript dari browser (dikelompokkan; dilihat staf di panel → Error aplikasi)
+    Route::post('/client-errors', [ClientErrorController::class, 'store'])->middleware('throttle:20,1')->name('client-errors');
 
     // Ticketing system
     Route::controller(TicketController::class)->prefix('tickets')->name('tickets.')->group(function () {

@@ -18,6 +18,10 @@ return [
     // sambil menunggu webhook lunas. Lewat dari itu kunci dilepas.
     'confirm_window_minutes' => (int) env('PAYMENT_CONFIRM_WINDOW_MINUTES', 60),
 
+    // Pembayaran yang sudah dilaporkan gateway (pengguna kembali dengan ?paid=1) tetapi belum terkonfirmasi webhook
+    // setelah sekian menit → dibuka tinjauan keuangan + email ke pemilik platform (tapcard:payments-stuck).
+    'stuck_after_minutes' => max(5, (int) env('PAYMENT_STUCK_AFTER_MINUTES', 15)),
+
     'driver' => env('PAYMENT_DRIVER', 'simulator'),
 
     'gateway' => [

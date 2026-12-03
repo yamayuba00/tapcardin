@@ -151,6 +151,8 @@ export const adminApi = {
   saveSettings: (body) => http.put('/api/system/settings', body),
   saveMaintenance: (body) => http.put('/api/system/maintenance', body),
   saveCardOrdering: (body) => http.put('/api/system/card-ordering', body),
+  clientErrors: (params) => http.get('/api/client-errors', params),
+  resolveClientError: (id) => http.post(`/api/client-errors/${id}/resolve`),
 
   tickets: (params) => http.get('/api/tickets', params),
   connectorUrl: '/api/stations/connector',

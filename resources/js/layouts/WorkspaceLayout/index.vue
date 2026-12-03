@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  BellRing, Blocks, Building2, CalendarDays, ChartColumn, ChevronRight, ChevronsUpDown, CircleAlert, ClipboardList, CreditCard, Gem, House, LayoutDashboard, LogOut, Moon, Package, PanelLeft, Palette, Search, Settings, Ticket, User, Users, Webhook,
+  BellRing, Blocks, Building2, CalendarDays, ChartColumn, ChevronRight, ChevronsUpDown, CircleAlert, ClipboardList, CreditCard, Gem, House, LayoutDashboard, LifeBuoy, LogOut, Moon, Package, PanelLeft, Palette, Search, Settings, Ticket, User, Users, Webhook,
 } from 'lucide-vue-next'
 import NotificationBell from '@/components/common/NotificationBell/index.vue'
 import BrandLogo from '@/components/common/BrandLogo/index.vue'
@@ -51,6 +51,7 @@ const groups = computed(() => [
     { key: 'billing', label: 'Paket & tagihan', icon: Gem, to: '/billing' },
     { key: 'addons', label: 'Add-on', icon: Blocks, to: '/addons' },
     { key: 'tickets', label: 'Tiket', icon: Ticket, to: '/tickets' },
+    { key: 'help', label: 'Bantuan', icon: LifeBuoy, to: '/help' },
     { key: 'settings', label: 'Pengaturan', icon: Settings, to: '/settings' },
   ] },
 ])

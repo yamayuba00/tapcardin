@@ -126,7 +126,7 @@ final class Approvals
         return match ($r->type) {
             'invoice.mark_paid' => (function () use ($p, $meta) {
                 $i = Invoice::acrossTenants()->where('public_id', $p['invoice'])->firstOrFail();
-                if (! $i->isPayable()) {
+                if (! in_array($i->status, ['issued', 'overdue'], true)) {
                     throw new ApiError('invoice_not_payable', 'Invoice ini sudah tidak terbuka (sudah dibayar / dibatalkan).');
                 }
                 $outcome = app(ApplyPayment::class)->handle(new PaymentNotification('manual', 'manual-'.Str::ulid(), $i->number, PaymentNotification::PAID, (int) $i->total,

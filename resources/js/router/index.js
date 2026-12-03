@@ -44,7 +44,23 @@ router.beforeEach(async (to) => {
   return true
 })
 
+// Setelah masuk, halaman yang paling sering dibuka berikutnya (meta.prefetch) dimuat saat peramban senggang, sehingga
+// berpindah halaman terasa instan. Dilewati pada mode hemat data / koneksi 2G. Sekali per kunjungan.
+let prefetched = false
+function prefetchLikelyPages() {
+  const c = navigator.connection
+  if (prefetched || c?.saveData || /2g/.test(c?.effectiveType ?? '') || !useAuthStore().isLoggedIn) return
+  prefetched = true
+  const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 2500))
+  idle(() => {
+    for (const r of router.getRoutes()) {
+      if (r.meta.prefetch) Promise.resolve(r.components?.default?.()).catch(() => {}) // impor malas → chunk masuk cache
+    }
+  }, { timeout: 6000 })
+}
+
 router.afterEach((to) => {
+  prefetchLikelyPages()
   if (to.meta.title === null) return // judul diatur halaman / server (mis. profil publik)
   const suffix = context === 'admin' ? ' · TapCard Panel' : ' · TapCard'
   document.title = to.meta.title ? (to.meta.title.startsWith('TapCard') ? to.meta.title : to.meta.title + suffix) : 'TapCard'

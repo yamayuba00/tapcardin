@@ -42,12 +42,15 @@ async function check() {
   if (o.value?.status !== 'pending_payment') clearInterval(timer)
   else if (++tries > 45) { clearInterval(timer); gaveUp.value = true } // ±3 menit tanpa kabar lunas
 }
+// realtime aktif: kabar lunas datang lewat siaran, polling hanya cadangan (tiap 3 putaran = 12 dtk)
+let beat = 0
+const tickCheck = () => { if (useNotificationStore().mode === 'realtime' && ++beat % 3) return; check() }
 function recheck() {
   tries = 0
   gaveUp.value = false
   clearInterval(timer)
   check()
-  timer = setInterval(check, 4000)
+  timer = setInterval(tickCheck, 4000)
 }
 // baru kembali dari gateway & sudah lunas: tampilkan ringkasan, bukan sekadar halaman pesanan biasa
 // sudah membayar di gateway & menunggu konfirmasi: tombol bayar/batal disembunyikan (cegah bayar dua kali)
@@ -58,7 +61,7 @@ onMounted(() => { if (route.query.order_id || route.query.status) router.replace
 watch(o, (v) => {
   if (!v || !route.query.paid || v.status !== 'pending_payment' || timer) return
   check()
-  timer = setInterval(check, 4000)
+  timer = setInterval(tickCheck, 4000)
 }, { immediate: true })
 // kabar pesanan lewat realtime (lunas / dikirim) → langsung muat status terbaru
 const notifications = useNotificationStore()
@@ -92,7 +95,13 @@ async function cancel() {
       <AppButton variant="secondary" to="/orders">Ke daftar pesanan</AppButton>
     </div>
   </section>
-  <AppSkeleton v-else-if="!o" class="!h-96" />
+  <div v-else-if="!o" class="grid gap-4" aria-busy="true" aria-label="Memuat pesanan">
+    <AppSkeleton class="!h-24" />
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div class="grid gap-4"><AppSkeleton class="!h-64" /><AppSkeleton class="!h-56" /></div>
+      <div class="grid gap-4"><AppSkeleton class="!h-40" /><AppSkeleton class="!h-72" /></div>
+    </div>
+  </div>
   <template v-else>
     <PageHeader :title="o.number" back="/orders" back-label="Pesanan">
       <template #meta><AppBadge :tone="ORDER_STATUS[o.status]?.tone">{{ o.status_label }}</AppBadge></template>

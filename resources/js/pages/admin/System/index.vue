@@ -1,6 +1,6 @@
 <script setup>
 // PL-16 — kesehatan sistem (ambang Redis TRD §3.2) & pengaturan umum.
-import { reactive, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { CircleAlert } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
@@ -36,6 +36,18 @@ async function saveOrdering() {
   if (res) data.value = res.data
 }
 
+const ops = computed(() => {
+  const o = data.value?.ops ?? {}
+  return [
+    { label: 'Dibayar, belum terkonfirmasi', n: o.payments_unconfirmed ?? 0, to: '/approvals' },
+    { label: 'Tinjauan pembayaran terbuka', n: o.reviews_open ?? 0, to: '/approvals' },
+    { label: 'Webhook tak terverifikasi (24 jam)', n: o.webhook_unverified_24h ?? 0 },
+    { label: 'Job gagal', n: o.failed_jobs ?? 0 },
+    { label: 'Tiket terlambat dibalas', n: o.tickets_overdue ?? 0, to: '/tickets' },
+    { label: 'Error aplikasi (24 jam)', n: o.client_errors_24h ?? 0, to: '/errors' },
+  ]
+})
+
 async function save() {
   const res = await run(() => adminApi.saveSettings(form), 'Pengaturan disimpan.').catch(() => null)
   if (res) data.value = res.data
@@ -46,6 +58,15 @@ async function save() {
   <PageHeader title="Kesehatan sistem" />
   <AppSkeleton v-if="!data" class="!h-60" />
   <template v-else>
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-6" aria-label="Ringkasan operasional">
+      <component
+        :is="o.to ? 'RouterLink' : 'div'" v-for="o in ops" :key="o.label" :to="o.to"
+        :class="['grid content-start gap-1 rounded-md border bg-surface p-4 no-underline', o.n ? 'border-danger' : 'border-line', o.to ? 'hover:bg-surface-2' : '']"
+      >
+        <span class="text-xs text-muted">{{ o.label }}</span>
+        <span :class="['font-display text-2xl font-semibold', o.n ? 'text-danger' : 'text-fg']">{{ o.n }}</span>
+      </component>
+    </section>
     <p v-if="data.health.redis_recommended" class="flex gap-3 rounded-md border border-line-strong bg-surface-2 px-4 py-3 text-sm">
       <CircleAlert class="size-5 flex-none text-warn" />
       <span>Ambang skala terlewati. Pertimbangkan memasang Redis: ubah <span class="font-mono">CACHE_STORE</span>, <span class="font-mono">QUEUE_CONNECTION</span>, <span class="font-mono">SESSION_DRIVER</span> ke <span class="font-mono">redis</span> lalu restart worker.</span>

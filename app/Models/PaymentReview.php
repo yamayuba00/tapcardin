@@ -21,6 +21,7 @@ class PaymentReview extends Model
         'paid_after_cancel' => 'Dibayar setelah pesanan / invoice dibatalkan',
         'duplicate_payment' => 'Invoice dibayar dua kali',
         'amount_missing' => 'Kabar lunas tanpa nominal',
+        'unconfirmed' => 'Dibayar di gateway, belum terkonfirmasi',
     ];
 
     protected $guarded = ['id'];

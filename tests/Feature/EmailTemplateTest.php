@@ -58,6 +58,7 @@ class EmailTemplateTest extends TestCase
             'monitor_degraded' => ['name' => 'API', 'url' => 'http://panel.localhost/uptime', 'target' => 'https://api.example.com', 'reason' => 'Lambat 4 detik', 'since' => $at],
             'monitor_up' => ['name' => 'API', 'url' => 'http://panel.localhost/uptime', 'target' => 'https://api.example.com', 'reason' => null, 'since' => $at],
             'system_recovered' => ['labels' => ['Antrean', 'Disk'], 'url' => 'http://panel.localhost/system'],
+            'payment_stuck' => ['count' => 7, 'numbers' => ['INV/2026/12/000001', 'INV/2026/12/000002'], 'minutes' => 15, 'url' => 'http://panel.localhost/approvals'],
         ];
     }
 

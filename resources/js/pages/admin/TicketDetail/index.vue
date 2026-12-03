@@ -14,12 +14,14 @@ import AttachmentInput from '@/components/tickets/AttachmentInput/index.vue'
 import TicketInfo from '@/components/tickets/TicketInfo/index.vue'
 import TicketThread from '@/components/tickets/TicketThread/index.vue'
 import { adminApi } from '@/api/admin'
+import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { date, rupiah } from '@/lib/format'
 import { PRIORITY_OPTIONS, STATUS, toForm } from '@/lib/tickets'
 
 const route = useRoute()
 const toast = useToastStore()
+const auth = useAuthStore()
 const ticket = ref(null)
 const failed = ref(false)
 const body = ref('')
@@ -68,13 +70,35 @@ async function run(fn, okMsg) {
     busy.value = false
   }
 }
-const send = () => body.value.trim() && run(async () => {
-  const note = mode.value === 'note'
-  const r = await adminApi.replyTicket(ticket.value.id, toForm({ body: body.value, internal: note, attachments: files.value }))
+
+// Optimis: balasan langsung muncul di percakapan, lalu diganti data server; gagal → dikembalikan ke kotak balasan.
+async function send() {
+  const text = body.value.trim()
+  if (!text || busy.value) return
+  const sentFiles = files.value
+  const before = ticket.value
+  const temp = {
+    id: `tmp-${Date.now()}`, body: text, is_staff: true, internal: mode.value === 'note', author: auth.me?.name ?? 'Staf',
+    attachments: sentFiles.map((f, i) => ({ id: `tmp-${i}`, name: f.name, mime: f.type || 'application/octet-stream', size: f.size })), created_at: new Date().toISOString(),
+  }
+  ticket.value = { ...before, messages: [...(before.messages ?? []), temp] }
   body.value = ''
   files.value = []
-  return r
-}, mode.value === 'note' ? 'Catatan internal tersimpan.' : 'Balasan terkirim ke pengguna.')
+  await nextTick()
+  bottom.value?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  busy.value = true
+  try {
+    ticket.value = (await adminApi.replyTicket(before.id, toForm({ body: text, internal: mode.value === 'note', attachments: sentFiles }))).data
+    toast.ok(temp.internal ? 'Catatan internal tersimpan.' : 'Balasan terkirim ke pengguna.')
+  } catch (e) {
+    ticket.value = before
+    body.value = text
+    files.value = sentFiles
+    toast.error(e.fields ? Object.values(e.fields).flat()[0] ?? e.message : e.message || 'Balasan gagal dikirim.')
+  } finally {
+    busy.value = false
+  }
+}
 const patch = (field, value) => value !== (field === 'assignee' ? ticket.value.assignee?.id ?? '' : ticket.value[field]) && run(() => adminApi.updateTicket(ticket.value.id, { [field]: value || null }), 'Tiket diperbarui.')
 
 function useMacro(id) {
