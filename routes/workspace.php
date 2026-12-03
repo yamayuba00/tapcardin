@@ -119,6 +119,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::get('/leads/tags', [ConnectionController::class, 'tags'])->name('leads.tags');
     Route::get('/leads/assignees', [ConnectionController::class, 'assignees'])->name('leads.assignees');
     Route::put('/leads/assign', [ConnectionController::class, 'assign'])->name('leads.assign');
+    Route::put('/leads/bulk', [ConnectionController::class, 'bulk'])->middleware('throttle:30,1')->name('leads.bulk');
     // rute statis /leads/* didaftarkan sebelum /leads/{connection}
     Route::get('/leads/dashboard', [LeadDashboardController::class, 'show'])->name('leads.dashboard');
     Route::put('/leads/dashboard/layout', [LeadDashboardController::class, 'saveLayout'])->name('leads.dashboard.layout');

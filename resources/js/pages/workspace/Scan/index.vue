@@ -2,7 +2,7 @@
 // U-10 / AFD F-09 — Mode Reader: baca kartu orang lain lewat NFC (Chrome Android), kamera QR, atau kode/URL.
 // Kartu TapCard → data diambil dari bio-nya; kartu lain → simpan URL + nama yang diketik. Lalu tambah catatan & tag.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Camera, CircleCheck, Keyboard, Nfc, Radio, UserPlus, X } from 'lucide-vue-next'
+import { Camera, CircleCheck, Keyboard, Nfc, Radio, UserPlus, WifiOff, X } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
 import AppInput from '@/components/ui/AppInput/index.vue'
@@ -15,9 +15,11 @@ import { eventsApi, leadsApi, scansApi } from '@/api/workspace'
 import { nfcSupported, readOnce } from '@/lib/nfc'
 import { qrSupported, scanQr } from '@/lib/scanner'
 import { relative } from '@/lib/format'
+import { isRetryable, looksTapcard, useOfflineScans } from '@/composables/useOfflineScans'
 import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
+const offline = useOfflineScans()
 const canNfc = nfcSupported()
 const canQr = ref(false)
 const mode = ref(null) // 'nfc' | 'qr' | null
@@ -35,6 +37,7 @@ const video = ref(null)
 let ctrl = null
 
 onMounted(async () => {
+  offline.sync({ quiet: true })
   canQr.value = await qrSupported().catch(() => false)
   loadInbound()
   eventsApi.list({ per_page: 10 }).then((r) => (activeEvent.value = r.meta.active)).catch(() => {})
@@ -84,7 +87,24 @@ function fail(msg) {
   message.value = msg
 }
 
+// Tanpa sinyal: simpan di perangkat (dikirim otomatis saat online). Bukan TapCard → nama tetap wajib diisi dulu.
+async function saveOffline(value, name) {
+  if (!name && !looksTapcard(value)) {
+    external.value = value
+    state.value = 'idle'
+    message.value = ''
+    return
+  }
+  await offline.enqueue({ value, ...(name ? { name } : {}) })
+  external.value = null
+  result.value = null
+  state.value = 'ok'
+  message.value = 'Tidak ada sinyal — scan disimpan di perangkat dan dikirim otomatis saat online.'
+  navigator.vibrate?.(60)
+}
+
 async function save(value, name = null) {
+  if (!navigator.onLine) return saveOffline(value, name)
   state.value = 'waiting'
   message.value = 'Menyimpan…'
   try {
@@ -102,6 +122,7 @@ async function save(value, name = null) {
       message.value = ''
       return
     }
+    if (isRetryable(e) && !(e.status >= 400)) return saveOffline(value, name) // gagal jaringan di tengah jalan
     fail(e.message)
   }
 }
@@ -138,6 +159,16 @@ const pending = computed(() => inbound.value.filter((i) => !i.saved_back && i.ca
   <PageHeader eyebrow="Mode Reader" title="Scan kartu" />
 
   <p v-if="activeEvent" class="flex items-center gap-2 text-sm text-muted"><Radio class="size-4 text-accent-text" /> Hasil scan diberi label event <strong class="text-fg">{{ activeEvent.name }}</strong>.</p>
+
+  <div v-if="!offline.online.value || offline.pending.value" class="flex flex-wrap items-center gap-3 rounded-md border border-line-strong bg-surface-2 px-4 py-3 text-sm" role="status">
+    <WifiOff v-if="!offline.online.value" class="size-5 flex-none text-warn" aria-hidden="true" />
+    <span class="min-w-0 flex-1">
+      <template v-if="!offline.online.value">Tidak ada sinyal. Scan tetap bisa dilakukan — disimpan di perangkat ini dan dikirim otomatis saat online.</template>
+      <template v-else>{{ offline.pending.value }} scan offline menunggu dikirim.</template>
+      <strong v-if="!offline.online.value && offline.pending.value" class="block">{{ offline.pending.value }} scan menunggu dikirim.</strong>
+    </span>
+    <AppButton v-if="offline.online.value && offline.pending.value" variant="secondary" :loading="offline.syncing.value" @click="offline.sync()">Kirim sekarang</AppButton>
+  </div>
 
   <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
     <div class="grid gap-4">

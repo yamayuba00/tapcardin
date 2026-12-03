@@ -166,7 +166,7 @@ class CardController extends WorkspaceController
     public function shared(Request $request, string $token): JsonResponse
     {
         $card = $this->find($token);
-        $data = $request->validate(['channel' => ['required', Rule::in(['copy', 'whatsapp', 'native', 'download', 'qr'])]]);
+        $data = $request->validate(['channel' => ['required', Rule::in(['copy', 'whatsapp', 'telegram', 'email', 'sms', 'linkedin', 'x', 'facebook', 'native', 'native_file', 'download', 'qr'])]]);
         ProductEvent::record('card_shared', $card->tenant_id, $this->user()->id, ['channel' => $data['channel'], 'form' => $card->form]);
 
         return response()->json(null, 204);

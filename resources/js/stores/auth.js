@@ -4,12 +4,17 @@ import { context } from '@/config'
 import { authApi } from '@/api/auth'
 import { meApi } from '@/api/workspace'
 import { adminApi } from '@/api/admin'
+import { ApiError } from '@/api/client'
+
+const SNAPSHOT = 'tapcard:me'
+const readSnapshot = () => { try { return JSON.parse(localStorage.getItem(SNAPSHOT) || 'null') } catch { return null } }
+const writeSnapshot = (me) => { try { me ? localStorage.setItem(SNAPSHOT, JSON.stringify(me)) : localStorage.removeItem(SNAPSHOT) } catch { /* penyimpanan diblokir */ } }
 
 let fetchShared = null
 
 /** Sesi pengguna (workspace) atau staf (admin). `me` = null berarti tamu. */
 export const useAuthStore = defineStore('auth', {
-  state: () => ({ me: null, loaded: false, confirmingLogout: false, notMember: null }),
+  state: () => ({ me: null, loaded: false, confirmingLogout: false, notMember: null, offline: false }),
   getters: {
     isLoggedIn: (s) => !!s.me,
     permissions: (s) => new Set(s.me?.permissions ?? []),
@@ -28,7 +33,16 @@ export const useAuthStore = defineStore('auth', {
         const res = context === 'admin' ? await adminApi.me() : await meApi.get()
         this.me = res.data
         this.notMember = null
+        // salinan sesi terakhir (workspace saja): dipakai membuka Scan kartu saat tidak ada sinyal; dihapus saat keluar / sesi habis
+        if (context !== 'admin') writeSnapshot(res.data)
       } catch (e) {
+        if (context !== 'admin' && !(e instanceof ApiError) && readSnapshot()) {
+          this.me = readSnapshot() // tanpa jaringan: tetap anggap masuk agar halaman offline (Scan) terbuka
+          this.offline = true
+          this.loaded = true
+          return this.me
+        }
+        if (e instanceof ApiError) writeSnapshot(null)
         this.me = null
         // sudah login tetapi belum jadi anggota workspace perusahaan ini → pesan di halaman login
         this.notMember = e?.code === 'not_member' ? e.message : null
@@ -50,6 +64,7 @@ export const useAuthStore = defineStore('auth', {
     },
     async logout() {
       await authApi.logout().catch(() => {})
+      writeSnapshot(null)
       this.me = null
       window.location.href = '/login'
     },

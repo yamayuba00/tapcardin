@@ -13,6 +13,7 @@ import AppField from '@/components/ui/AppField/index.vue'
 import AppInput from '@/components/ui/AppInput/index.vue'
 import AppMenu from '@/components/ui/AppMenu/index.vue'
 import AppModal from '@/components/ui/AppModal/index.vue'
+import BulkActions from '@/components/leads/BulkActions/index.vue'
 import FilterBar from '@/components/common/FilterBar/index.vue'
 import AppSelect from '@/components/ui/AppSelect/index.vue'
 import AppTextarea from '@/components/ui/AppTextarea/index.vue'
@@ -62,7 +63,8 @@ async function assignPicked() {
     assignBusy.value = false
   }
 }
-const columns = computed(() => [...(canAssign.value ? [{ key: 'pick', label: '' }] : []), ...COLUMNS])
+const canPick = computed(() => canAssign.value || auth.can('leads.edit.*') || auth.can('leads.delete'))
+const columns = computed(() => [...(canPick.value ? [{ key: 'pick', label: '' }] : []), ...COLUMNS])
 const COLUMNS = [
   { key: 'name', label: 'Nama', sortable: true },
   { key: 'stage', label: 'Tahap', sortable: true },
@@ -74,6 +76,7 @@ const COLUMNS = [
 
 const list = usePagedList(leadsApi.list, { q: '', stage: '', source: '', tag: '', due: '', event: '', card: '' }, { sort: '-created_at' })
 const tags = ref([])
+const loadTags = () => leadsApi.tags().then((r) => (tags.value = r.data)).catch(() => {})
 const { filters } = list
 const stages = ref([])
 const events = ref([])
@@ -151,13 +154,12 @@ const overdue = (iso) => iso && new Date(iso) < new Date()
   />
   <RefreshStatus :last-at="auto.lastAt.value" :refreshing="auto.refreshing.value" :every="auto.every" :live="auto.live.value" class="sm:justify-end" @refresh="auto.refresh" />
 
-  <div v-if="canAssign && list.rows.value?.length" class="flex flex-wrap items-center gap-2 text-sm">
-    <template v-if="picked.size">
-      <span class="font-medium">{{ picked.size }} dipilih</span>
-      <AppButton @click="assignee = ''; assigning = true"><UserCheck class="size-5" /> Tugaskan</AppButton>
-      <AppButton variant="ghost" @click="picked = new Set()">Batal pilih</AppButton>
-    </template>
-    <AppButton v-else variant="ghost" @click="pickPage">Pilih semua di halaman ini</AppButton>
+  <div v-if="canPick && list.rows.value?.length" class="grid gap-2 text-sm">
+    <BulkActions
+      v-if="picked.size" :ids="[...picked]" :label="label" :stages="stages" :tags="tags" :can-assign="canAssign"
+      @assign="assignee = ''; assigning = true" @clear="picked = new Set()" @done="picked = new Set(); list.reload(); loadTags()"
+    />
+    <div v-else><AppButton variant="ghost" @click="pickPage">Pilih semua di halaman ini</AppButton></div>
   </div>
 
   <AppModal v-if="assigning" size="sm" title="Tugaskan penanggung jawab" :description="`${picked.size} ${label.toLowerCase()} akan ditugaskan. Penanggung jawab baru mendapat notifikasi.`" @close="assigning = false">

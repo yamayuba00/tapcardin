@@ -42,6 +42,9 @@ class OnboardingAddonPwaTest extends TestCase
         }
         $rina->update(['handle' => 'rina']);
         $this->api('POST', "/cards/{$digital->card_token}/shared", ['channel' => 'whatsapp'])->assertNoContent();
+        foreach (['telegram', 'email', 'sms', 'linkedin', 'x', 'facebook', 'native_file'] as $ch) {
+            $this->api('POST', "/cards/{$digital->card_token}/shared", ['channel' => $ch])->assertNoContent();
+        }
         $this->api('POST', "/cards/{$digital->card_token}/shared", ['channel' => 'fax'])->assertUnprocessable();
 
         $o = $this->api('GET', '/dashboard')->json('data.onboarding');

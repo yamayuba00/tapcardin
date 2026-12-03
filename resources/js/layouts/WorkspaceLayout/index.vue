@@ -20,6 +20,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 import { useTheme } from '@/composables/useTheme'
 import { usePullToRefresh } from '@/composables/usePullToRefresh'
+import { initOfflineSync } from '@/composables/useOfflineScans'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -64,7 +65,7 @@ const pages = computed(() => groups.value.flatMap((g) => g.items.filter(Boolean)
 const onPaletteKey = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette.value = !palette.value }
 }
-onMounted(() => window.addEventListener('keydown', onPaletteKey))
+onMounted(() => { window.addEventListener('keydown', onPaletteKey); initOfflineSync() })
 onBeforeUnmount(() => window.removeEventListener('keydown', onPaletteKey))
 // konten di-scroll di <main>, bukan window → kembalikan ke atas saat pindah halaman;
 // tautan #jangkar digulir di dalam <main> (window tidak ikut bergerak)

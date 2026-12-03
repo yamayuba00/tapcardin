@@ -31,6 +31,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** U-06/U-07 — Koneksi (Personal) / Lead (Perusahaan). Cakupan izin lewat scopeVisibleTo (TRD §5.3). */
 class ConnectionController extends WorkspaceController
@@ -320,6 +321,81 @@ class ConnectionController extends WorkspaceController
         }
 
         return response()->json(['data' => ['updated' => count($changed)]]);
+    }
+
+    /**
+     * PUT /api/leads/bulk {ids[], action: tag_add|tag_remove|stage|delete, tags[], stage_id, lost_reason} — aksi massal.
+     * Tiap lead tetap diperiksa izinnya satu per satu (lihat/ubah/hapus); yang tidak boleh dilewati dan dihitung di `skipped`.
+     */
+    public function bulk(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'], 'ids.*' => ['string', 'size:26'],
+            'action' => ['required', Rule::in(['tag_add', 'tag_remove', 'stage', 'delete'])],
+            'tags' => ['required_if:action,tag_add,tag_remove', 'array', 'max:20'], 'tags.*' => ['string', 'max:30'],
+            'stage_id' => ['required_if:action,stage', 'string'],
+            'lost_reason' => ['nullable', 'string', 'max:80'],
+        ]);
+        $action = $data['action'];
+        $stage = null;
+        if ($action === 'stage') {
+            $stage = LeadStage::where('public_id', $data['stage_id'])->firstOrFail();
+            if ($stage->kind === StageKind::Lost) {
+                $request->validate(['lost_reason' => ['required', Rule::in($this->tenant()->setting('lost_reasons'))]], ['lost_reason.required' => 'Pilih alasan kalah.']);
+            }
+        }
+        if ($action === 'delete') {
+            $this->access()->authorize('leads.delete');
+        }
+        $leads = Connection::with('stage')->whereIn('public_id', $data['ids'])->whereNull('merged_into_id')
+            ->visibleTo($this->user(), $this->access()->context())->withinPlan($this->planLimit())->get();
+        abort_if($leads->isEmpty(), 404);
+        $tags = array_values(array_unique(array_map('trim', $data['tags'] ?? [])));
+
+        $done = 0;
+        foreach ($leads as $c) {
+            try {
+                $this->editable($c);
+            } catch (HttpException) {
+                continue;
+            }
+            match ($action) {
+                'tag_add' => $c->update(['tags' => array_slice(array_values(array_unique([...($c->tags ?? []), ...$tags])), 0, 20)]),
+                'tag_remove' => $c->update(['tags' => array_values(array_diff($c->tags ?? [], $tags))]),
+                'stage' => $this->moveStage($c, $stage, $data['lost_reason'] ?? null),
+                'delete' => $this->deleteLead($c),
+            };
+            $done++;
+        }
+
+        return response()->json(['data' => ['updated' => $done, 'skipped' => $leads->count() - $done, 'missing' => count($data['ids']) - $leads->count()]]);
+    }
+
+    private function moveStage(Connection $c, LeadStage $stage, ?string $reason): void
+    {
+        $from = $c->stage;
+        if ($from?->id === $stage->id) {
+            return;
+        }
+        $c->update([
+            'stage_id' => $stage->id,
+            'outcome' => $stage->kind === StageKind::Open ? null : $stage->kind->value,
+            'lost_reason' => $stage->kind === StageKind::Lost ? $reason : null,
+            'closed_at' => $stage->kind === StageKind::Open ? null : now(),
+            'last_activity_at' => now(),
+        ]);
+        $this->log($c, ActivityType::StageChanged, null, ['from_stage' => $from?->name, 'to_stage' => $stage->name]);
+        $ref = fn ($st) => $st ? ['id' => $st->public_id, 'name' => $st->name, 'kind' => $st->kind?->value] : null;
+        Webhooks::emit($this->tenant()->id, 'lead.stage_changed', fn () => ['lead' => WebhookPayload::lead($c->setRelation('stage', $stage)),
+            'from_stage' => $ref($from), 'to_stage' => $ref($stage), 'lost_reason' => $c->lost_reason]);
+        Followups::cancelAuto($c);
+    }
+
+    private function deleteLead(Connection $c): void
+    {
+        $c->delete();
+        Notification::forgetLead($this->tenant()->id, $c->public_id);
+        Audit::tenant($this->tenant()->id, 'lead.deleted', $c, ['name' => $c->name]);
     }
 
     /** Cakupan penugasan lead: null = semua anggota; Manager = id pengguna di tim yang dikelolanya. */

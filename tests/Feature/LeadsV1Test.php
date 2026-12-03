@@ -287,6 +287,19 @@ class LeadsV1Test extends TestCase
         $this->api('POST', '/scans', ['value' => 'http://tap.localhost/c/ZZZZZZZZzz'])->assertNotFound();
     }
 
+    public function test_offline_scan_replay_with_same_client_id_is_idempotent(): void
+    {
+        $rina = $this->makeUser();
+        $budi = $this->makeUser('budi@example.com', 'Budi Santoso');
+        $budiCard = $this->makeCard(CardStatus::Active, $budi);
+        $this->actingAs($rina);
+
+        $first = $this->api('POST', '/scans', ['value' => $budiCard->qrUrl(), 'client_id' => 'off-1'])->assertCreated();
+        $again = $this->api('POST', '/scans', ['value' => $budiCard->qrUrl(), 'client_id' => 'off-1'])->assertOk()->assertJsonPath('data.kind', 'replay');
+        $this->assertSame($first->json('data.connection.id'), $again->json('data.connection.id'));
+        $this->assertSame(1, Tap::withoutGlobalScope(TenantScope::class)->where('card_id', $budiCard->id)->where('source', 'app')->count(), 'kirim ulang tidak mencatat tap kedua');
+    }
+
     // ── Dashboard lead ──────────────────────────────────────────────
 
     public function test_lead_dashboard_layout_is_customisable_and_scoped(): void

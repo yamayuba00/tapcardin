@@ -103,6 +103,8 @@ export const leadsApi = {
   tags: () => http.get('/api/leads/tags'),
   assignees: (params) => http.get('/api/leads/assignees', params),
   assign: (ids, user) => http.put('/api/leads/assign', { ids, user: user || null }),
+  /** Aksi massal: action = tag_add | tag_remove | stage | delete (maks. 100 id per panggilan). */
+  bulk: (ids, action, extra = {}) => http.put('/api/leads/bulk', { ids, action, ...extra }),
   exportUrl: '/api/leads/export.csv',
   addReminder: (id, dueAt, note) => http.post(`/api/leads/${id}/reminders`, { due_at: dueAt, note }),
   dashboard: (days) => http.get('/api/leads/dashboard', days ? { days } : undefined),

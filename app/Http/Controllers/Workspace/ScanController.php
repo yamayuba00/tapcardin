@@ -19,6 +19,7 @@ use App\Support\Crockford;
 use App\Support\Notify;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * U-10 / AFD F-09 — Mode Reader: pemilik membaca kartu orang lain lewat NFC, kamera QR, atau kode pendek.
@@ -37,8 +38,13 @@ class ScanController extends WorkspaceController
             'note' => ['nullable', 'string', 'max:2000'],
             'tags' => ['nullable', 'array', 'max:20'],
             'tags.*' => ['string', 'max:30'],
+            'client_id' => ['nullable', 'string', 'max:64'], // id dari antrean offline: kirim ulang yang sama tidak membuat koneksi/aktivitas ganda
         ]);
         $user = $this->user();
+        $doneKey = ($data['client_id'] ?? null) ? 'scan:done:'.$this->tenant()->id.':'.$data['client_id'] : null;
+        if ($doneKey && ($known = Cache::get($doneKey)) && ($seen = Connection::where('public_id', $known)->first())) {
+            return response()->json(['data' => ['kind' => 'replay', 'duplicate' => true, 'connection' => Present::connection($seen->load('stage'))]]);
+        }
         $refs = ['event_id' => $this->activeEventId()];
         $view = ($token = self::tokenFrom($data['value'])) ? CardView::cached($token) : null;
 
@@ -69,6 +75,8 @@ class ScanController extends WorkspaceController
             }
             ProductEvent::record('scan_completed', $this->tenant()->id, $user->id, ['kind' => 'tapcard']);
 
+            $doneKey && Cache::put($doneKey, $c->public_id, now()->addDays(7));
+
             return response()->json(['data' => [
                 'kind' => 'tapcard', 'duplicate' => $dup, 'connection' => Present::connection($c->load('stage')),
             ]], $dup ? 200 : 201);
@@ -88,6 +96,8 @@ class ScanController extends WorkspaceController
             'tags' => $data['tags'] ?? [],
         ], LeadSource::ScanExternal, $user->id, $refs);
         ProductEvent::record('scan_completed', $this->tenant()->id, $user->id, ['kind' => 'external']);
+
+        $doneKey && Cache::put($doneKey, $c->public_id, now()->addDays(7));
 
         return response()->json(['data' => [
             'kind' => 'external', 'duplicate' => $dup, 'connection' => Present::connection($c->load('stage')),
