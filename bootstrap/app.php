@@ -5,6 +5,7 @@ use App\Http\Controllers\SpaController;
 use App\Http\Middleware\BioDomainHost;
 use App\Http\Middleware\CaddyAskMiddleware;
 use App\Http\Middleware\EnsureNotBlocked;
+use App\Http\Middleware\EnsureCardOrderingOpen;
 use App\Http\Middleware\EnsurePlatformStaff;
 use App\Http\Middleware\MainDomainMaintenance;
 use App\Http\Middleware\RequireTapApiKey;
@@ -48,6 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'workspace' => ResolveWorkspace::class,
             'platform' => EnsurePlatformStaff::class,
+            'card.ordering' => EnsureCardOrderingOpen::class,
         ]);
         // Tenant harus sudah diset sebelum route model binding (global scope tenant).
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveWorkspace::class);

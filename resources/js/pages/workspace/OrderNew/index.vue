@@ -3,6 +3,8 @@
 // pasangannya) → centang item yang mau dipesan → alamat kirim lengkap (cek langsung per kolom) → kode promo → bayar QRIS.
 // Harga di layar = ringkasan dari server (POST /api/orders/quote); harga final dihitung ulang saat pesanan dibuat.
 import { computed, reactive, ref, watch } from 'vue'
+import CardOrderingNotice from '@/components/orders/CardOrderingNotice/index.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { CircleAlert, CircleCheck, Link2, Minus, Package, Plus, QrCode, ShieldCheck, ShoppingCart, Tag, Trash2, Truck, X } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
@@ -28,6 +30,9 @@ import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const router = useRouter()
+// saklar dari panel: pemesanan kartu fisik ditutup sementara
+const ordering = computed(() => useAuthStore().me?.features?.card_ordering ?? { open: true, message: '' })
+const closed = computed(() => !ordering.value.open)
 const toast = useToastStore()
 const { data: cat } = useAsync(() => ordersApi.catalog())
 // pratinjau memakai data bio pengguna ({{name}}, {{title}}, …), sama dengan Design Studio
@@ -126,7 +131,7 @@ const inCart = (d) => (cart.value ?? []).some((i) => i.design.id === d.id)
 // desain dari tombol "Pesan cetak" (?design=) langsung masuk keranjang
 watch([cat, cart], ([c, items]) => {
   const id = String(route.query.design || '')
-  if (!c || !items || !id) return
+  if (!c || !items || !id || closed.value) return
   const d = c.designs.find((x) => x.id === id)
   router.replace({ query: { ...route.query, design: undefined } })
   if (d?.ready && !inCart(d)) addToCart(d)
@@ -294,7 +299,8 @@ openDraft()
 
 <template>
   <PageHeader eyebrow="Pesanan" title="Keranjang & checkout" back="/orders" back-label="Pesanan" />
-  <AppSkeleton v-if="!cat || !cart" class="!h-96" />
+  <CardOrderingNotice v-if="closed" block :message="ordering.message" />
+  <AppSkeleton v-else-if="!cat || !cart" class="!h-96" />
 
   <AppEmpty v-else-if="!designs.length" text="Belum ada desain yang bisa dipesan. Desain yang sudah dipesan terkunci dan tidak ditawarkan lagi — buat desain baru atau gandakan desain di Design Studio, lalu kembali ke sini.">
     <AppButton to="/designs">Buka Design Studio</AppButton>

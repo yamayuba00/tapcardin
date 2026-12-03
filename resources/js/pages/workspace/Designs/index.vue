@@ -3,6 +3,7 @@
 // lanyard baru berdiri sendiri atau berpasangan dengan kartu (brand kit bersama, pratinjau gabungan);
 // merchandise (jaket, kaos, tote bag, mug, topi) masih "Segera hadir" sampai MERCH_ENABLED=true di server.
 import { computed, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { CopyPlus, Link2, Pencil, Plus, Receipt, ShoppingCart, Trash2 } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
@@ -23,6 +24,7 @@ import { relative } from '@/lib/format'
 
 const route = useRoute()
 const router = useRouter()
+const orderingOpen = computed(() => useAuthStore().me?.features?.card_ordering?.open ?? true)
 const { data: designs, reload } = useAsync(() => studioApi.list())
 const removing = ref(null)
 const { data: catalog } = useAsync(() => studioApi.catalog())
@@ -141,7 +143,7 @@ async function duplicate(d) {
         </template>
         <template v-else>
           <AppButton variant="secondary" :to="open(d)"><Pencil class="size-4" /> Edit</AppButton>
-          <AppButton v-if="d.validated && d.kind !== 'merch'" :to="{ path: '/orders/new', query: { design: d.id } }"><ShoppingCart class="size-4" /> Pesan cetak</AppButton>
+          <AppButton v-if="orderingOpen && d.validated && d.kind !== 'merch'" :to="{ path: '/orders/new', query: { design: d.id } }"><ShoppingCart class="size-4" /> Pesan cetak</AppButton>
           <AppButton variant="ghost" :aria-label="`Hapus ${d.name}`" @click="removing = d"><Trash2 class="size-4" /> Hapus</AppButton>
         </template>
       </div>

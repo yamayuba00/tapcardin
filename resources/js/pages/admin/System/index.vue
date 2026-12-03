@@ -28,6 +28,14 @@ async function saveMaintenance() {
   if (res) data.value = res.data
 }
 
+// Pemesanan kartu fisik (keranjang, checkout, pesanan baru, bayar pesanan): bisa ditutup sementara dari sini.
+const ordering = reactive({ open: true, message: '' })
+watch(data, (d) => d && Object.assign(ordering, { open: d.card_ordering.open, message: d.card_ordering.message }), { immediate: true })
+async function saveOrdering() {
+  const res = await run(() => adminApi.saveCardOrdering({ open: ordering.open, message: ordering.open ? null : ordering.message || null }), ordering.open ? 'Pemesanan kartu fisik dibuka.' : 'Pemesanan kartu fisik ditutup sementara.').catch(() => null)
+  if (res) data.value = res.data
+}
+
 async function save() {
   const res = await run(() => adminApi.saveSettings(form), 'Pengaturan disimpan.').catch(() => null)
   if (res) data.value = res.data
@@ -85,6 +93,32 @@ async function save() {
             <li>app., panel., status., tap. dan subdomain workspace</li>
             <li>kartu NFC &amp; bio link</li>
             <li>webhook pembayaran dan berhenti-berlangganan email</li>
+          </ul>
+        </div>
+      </div>
+    </AppPanel>
+
+    <AppPanel title="Pemesanan kartu fisik">
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <form class="grid gap-4" @submit.prevent="saveOrdering">
+          <div class="flex flex-wrap items-center gap-3">
+            <AppBadge :tone="data.card_ordering.open ? 'ok' : 'danger'">{{ data.card_ordering.open ? 'Dibuka' : 'Ditutup sementara' }}</AppBadge>
+            <span v-if="!data.card_ordering.open && data.card_ordering.since" class="text-sm text-muted">sejak {{ new Date(data.card_ordering.since).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) }}</span>
+          </div>
+          <AppToggle v-model="ordering.open" :disabled="!data.can_manage">Pemesanan kartu fisik <b>dibuka</b></AppToggle>
+          <AppField label="Pesan untuk pengguna" hint="Opsional. Kosong = pesan standar (kartu digital online tetap bisa dipakai)."><AppTextarea v-model="ordering.message" rows="3" maxlength="300" :disabled="!data.can_manage || ordering.open" placeholder="Pemesanan kartu fisik sedang ditutup sementara. Kartu digital online tetap bisa dipakai." /></AppField>
+          <div v-if="data.can_manage"><AppButton type="submit" :variant="ordering.open ? 'primary' : 'danger'" :loading="busy">{{ ordering.open ? 'Simpan (pemesanan dibuka)' : 'Simpan & tutup pemesanan' }}</AppButton></div>
+        </form>
+        <div class="grid content-start gap-3 rounded-md bg-surface-2 p-4 text-sm">
+          <p class="font-medium">Saat ditutup</p>
+          <ul class="grid list-disc gap-1 pl-5 text-muted">
+            <li>Keranjang, checkout, pesanan baru, dan pembayaran pesanan kartu fisik ditolak</li>
+            <li>Halaman pesanan menampilkan pemberitahuan; tombol Pesan cetak disembunyikan</li>
+          </ul>
+          <p class="font-medium">Tidak terpengaruh</p>
+          <ul class="grid list-disc gap-1 pl-5 text-muted">
+            <li>Kartu digital online, bio link, dan paket</li>
+            <li>Melihat atau membatalkan pesanan yang sudah ada</li>
           </ul>
         </div>
       </div>

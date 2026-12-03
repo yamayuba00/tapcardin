@@ -14,6 +14,7 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Services\Payment\Gateways\SimulatorGateway;
 use App\Services\Payment\PaymentService;
+use App\Support\CardOrdering;
 use App\Support\Audit;
 use App\Support\Billing\DigitalTiers;
 use App\Support\Billing\InvoicePdf;
@@ -157,6 +158,9 @@ class BillingController extends WorkspaceController
     public function pay(Request $request, Invoice $invoice): JsonResponse
     {
         $this->authorizeInvoice($invoice, 'billing.manage');
+        if ($invoice->type === 'order') {
+            CardOrdering::ensureOpen(); // pesanan kartu fisik tidak boleh dibayar lewat jalur tagihan saat ditutup
+        }
         if (! $invoice->isPayable()) {
             throw new ApiError('invoice_not_payable', $invoice->status === 'paid' ? 'Invoice ini sudah lunas.' : 'Invoice ini sudah tidak berlaku. Buat pembayaran baru dari halaman Paket.');
         }

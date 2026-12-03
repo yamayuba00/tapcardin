@@ -6,6 +6,7 @@ use App\Authz\PlatformAccess;
 use App\Console\Commands\Health;
 use App\Models\PlatformSetting;
 use App\Support\Audit;
+use App\Support\CardOrdering;
 use App\Support\SiteMaintenance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,8 +26,21 @@ class SystemController extends PlatformController
                 'support_whatsapp' => PlatformSetting::get('support.whatsapp', ''),
             ],
             'maintenance' => SiteMaintenance::state() + ['active' => SiteMaintenance::active() !== null, 'domain' => config('tapcard.base_domain')],
+            'card_ordering' => CardOrdering::state(),
             'can_manage' => $access->has('system.manage'),
         ]);
+    }
+
+    /** Buka/tutup pemesanan kartu fisik (keranjang, checkout, pesanan baru, bayar pesanan). Kartu digital tidak terpengaruh. */
+    public function cardOrdering(Request $request, PlatformAccess $access): JsonResponse
+    {
+        $this->can('system.manage');
+        $data = $request->validate(['open' => ['required', 'boolean'], 'message' => ['nullable', 'string', 'max:300']]);
+        $before = CardOrdering::state();
+        $after = CardOrdering::save((bool) $data['open'], $data['message'] ?? null, auth('staff')->id());
+        Audit::platform('system.card_ordering', PlatformSetting::findOrNew(CardOrdering::KEY), $before, $after);
+
+        return $this->show($access);
     }
 
     /** Maintenance domain utama saja ({base}); subdomain (app., panel., workspace, webhook) tetap berjalan. */

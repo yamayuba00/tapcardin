@@ -150,6 +150,7 @@ export const adminApi = {
   deleteIncident: (id) => http.del(`/api/uptime/incidents/${id}`),
   saveSettings: (body) => http.put('/api/system/settings', body),
   saveMaintenance: (body) => http.put('/api/system/maintenance', body),
+  saveCardOrdering: (body) => http.put('/api/system/card-ordering', body),
 
   tickets: (params) => http.get('/api/tickets', params),
   connectorUrl: '/api/stations/connector',

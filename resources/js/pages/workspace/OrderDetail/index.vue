@@ -10,6 +10,7 @@ import AppModal from '@/components/ui/AppModal/index.vue'
 import AppPanel from '@/components/ui/AppPanel/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
+import CardOrderingNotice from '@/components/orders/CardOrderingNotice/index.vue'
 import OrderFacts from '@/components/orders/OrderFacts/index.vue'
 import OrderItems from '@/components/orders/OrderItems/index.vue'
 import OrderProduction from '@/components/orders/OrderProduction/index.vue'
@@ -17,6 +18,7 @@ import OrderShipping from '@/components/orders/OrderShipping/index.vue'
 import OrderTimeline from '@/components/orders/OrderTimeline/index.vue'
 import { ordersApi } from '@/api/workspace'
 import { useAction, useAsync } from '@/composables/useAsync'
+import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 import { dateTime, rupiah } from '@/lib/format'
 import { formatPrintRange } from '@/lib/printEta'
@@ -29,6 +31,7 @@ const { data: o, error: loadError, reload } = useAsync(() => ordersApi.get(id))
 const track = ref(null)
 watch(() => o.value?.shipping?.tracking_number, async (no) => { if (no) track.value = (await ordersApi.tracking(id).catch(() => ({ data: null }))).data }, { immediate: true })
 const { busy, run } = useAction()
+const ordering = computed(() => useAuthStore().me?.features?.card_ordering ?? { open: true, message: '' })
 const confirmCancel = ref(false)
 
 let timer = null
@@ -95,12 +98,13 @@ async function cancel() {
       <template #meta><AppBadge :tone="ORDER_STATUS[o.status]?.tone">{{ o.status_label }}</AppBadge></template>
       <template v-if="o.status === 'pending_payment' && !waiting">
         <AppButton variant="ghost" @click="confirmCancel = true"><X class="size-5" /> Batalkan</AppButton>
-        <AppButton :loading="busy" @click="pay"><QrCode class="size-5" /> Bayar {{ rupiah(o.total) }} dengan QRIS</AppButton>
+        <AppButton v-if="ordering.open" :loading="busy" @click="pay"><QrCode class="size-5" /> Bayar {{ rupiah(o.total) }} dengan QRIS</AppButton>
       </template>
       <AppButton v-if="o.status === 'shipped'" :loading="busy" @click="received">Saya sudah menerima pesanan</AppButton>
       <AppButton v-if="o.invoice" variant="secondary" :to="`/billing/invoices/${o.invoice.id}`"><Receipt class="size-5" /> {{ o.status === 'pending_payment' ? 'Invoice' : 'Kuitansi' }}</AppButton>
     </PageHeader>
 
+    <CardOrderingNotice v-if="o.status === 'pending_payment' && !ordering.open" :message="ordering.message" />
     <section v-if="justPaid" class="grid justify-items-center gap-3 rounded-lg border border-ok bg-surface px-6 py-8 text-center" aria-live="polite">
       <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-ok"><CircleCheck class="size-8" /></span>
       <h2 class="text-2xl">Pembayaran berhasil</h2>

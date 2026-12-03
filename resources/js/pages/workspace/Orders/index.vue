@@ -1,6 +1,9 @@
 <script setup>
 // Daftar pesanan kartu & lanyard milik pengguna (atau seluruh workspace untuk pengelola tagihan).
+import { computed } from 'vue'
 import { ShoppingCart } from 'lucide-vue-next'
+import CardOrderingNotice from '@/components/orders/CardOrderingNotice/index.vue'
+import { useAuthStore } from '@/stores/auth'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import DataTable from '@/components/ui/DataTable/index.vue'
@@ -10,6 +13,7 @@ import { usePagedList } from '@/composables/usePagedList'
 import { dateTime, rupiah } from '@/lib/format'
 import { ORDER_STATUS } from '@/lib/orders'
 
+const ordering = computed(() => useAuthStore().me?.features?.card_ordering ?? { open: true, message: '' })
 const list = usePagedList(ordersApi.list, { status: '' }, { sort: '-created_at', perPage: 10 })
 const COLUMNS = [
   { key: 'number', label: 'Pesanan', sortable: true }, { key: 'status', label: 'Status' },
@@ -19,8 +23,9 @@ const COLUMNS = [
 
 <template>
   <PageHeader eyebrow="Kartu" title="Pesanan">
-    <AppButton to="/orders/new"><ShoppingCart class="size-5" /> Keranjang &amp; pesan</AppButton>
+    <AppButton v-if="ordering.open" to="/orders/new"><ShoppingCart class="size-5" /> Keranjang &amp; pesan</AppButton>
   </PageHeader>
+  <CardOrderingNotice v-if="!ordering.open" :message="ordering.message" />
   <DataTable
     :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
     empty-text="Belum ada pesanan. Pesan kartu fisik dari desain Anda — kartu bisa langsung diaktifkan begitu tiba."

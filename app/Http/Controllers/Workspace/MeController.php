@@ -14,6 +14,7 @@ use App\Models\Tap;
 use App\Models\Tenant;
 use App\Models\TenantMember;
 use App\Support\Billing\DigitalTiers;
+use App\Support\CardOrdering;
 use App\Support\Billing\PlanGate;
 use App\Support\Mail\EmailContent;
 use App\Support\Phone;
@@ -119,6 +120,8 @@ class MeController extends WorkspaceController
             ],
             'workspaces' => $this->workspaces(),
             'permissions' => $this->access()->list(),
+            // saklar fitur dari panel (UI menyembunyikan/menonaktifkan aksi yang ditutup)
+            'features' => ['card_ordering' => CardOrdering::state()],
         ]]);
     }
 

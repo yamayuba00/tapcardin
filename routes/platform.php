@@ -210,4 +210,5 @@ Route::middleware(['auth:staff', 'platform'])->prefix('api')->name('api.')->grou
     Route::delete('/uptime/incidents/{incident}', [UptimeController::class, 'destroyIncident'])->name('uptime.incidents.destroy');
     Route::put('/system/settings', [SystemController::class, 'settings'])->name('system.settings');
     Route::put('/system/maintenance', [SystemController::class, 'maintenance'])->name('system.maintenance');
+    Route::put('/system/card-ordering', [SystemController::class, 'cardOrdering'])->name('system.card-ordering');
 });
