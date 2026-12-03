@@ -25,13 +25,17 @@ export const BLOCK_TYPES = [
   { type: 'contacts', group: 'Jualan & kontak', label: 'Kontak & tautan', hint: 'Daftar dari bagian Kontak (cukup satu)' },
   { type: 'social', group: 'Jualan & kontak', label: 'Ikon sosial', hint: 'Deret ikon Instagram, TikTok, dll.' },
   { type: 'product', group: 'Jualan & kontak', label: 'Katalog produk', hint: 'Foto, harga, tombol "Pesan via WA"' },
+  { type: 'pricing', group: 'Jualan & kontak', label: 'Daftar harga', hint: 'Layanan & tarif tanpa foto, mis. paket jasa' },
   { type: 'form', group: 'Jualan & kontak', label: 'Formulir', hint: 'Pertanyaan Anda sendiri; jawaban masuk ke Koneksi' },
   { type: 'testimonial', group: 'Kepercayaan', label: 'Testimoni', hint: 'Kartu ulasan yang bisa digeser' },
   { type: 'faq', group: 'Kepercayaan', label: 'Tanya jawab', hint: 'Pertanyaan yang sering ditanyakan' },
+  { type: 'hours', group: 'Kepercayaan', label: 'Jam buka', hint: 'Jadwal mingguan, tampil buka/tutup saat ini' },
   { type: 'countdown', group: 'Kepercayaan', label: 'Hitung mundur', hint: 'Menuju promo, event, atau peluncuran' },
 ]
 export const BLOCK_META = Object.fromEntries(BLOCK_TYPES.map((t) => [t.type, t]))
 
+/** Urutan hari di blok Jam buka (indeks 0 = Senin). */
+export const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
 export const MAX_GALLERY = 10
 export const MAX_ITEMS = 12
 export const MAX_FAQ = 20
@@ -82,6 +86,7 @@ const ITEM = {
   social: { network: 'instagram', value: '' },
   product: { name: '', price: '', note: '', image: null },
   faq: { q: '', a: '' },
+  pricing: { name: '', price: '', unit: '', note: '' },
   testimonial: { name: '', role: '', quote: '' },
 }
 
@@ -109,6 +114,8 @@ export function newBlock(type) {
     faq: { items: [ITEM.faq] },
     testimonial: { items: [ITEM.testimonial] },
     countdown: { label: '', target: '', ended: '' },
+    pricing: { items: [ITEM.pricing] },
+    hours: { days: DAYS.map((d, i) => ({ closed: i === 6, open: '09:00', close: '17:00' })), note: '' },
   }[type]
   const d = structuredClone(data)
   if (Array.isArray(d.items)) d.items = d.items.map((it) => ({ ...it, key: key() }))
@@ -240,6 +247,16 @@ export function countdownParts(targetIso, now = Date.now()) {
 }
 
 /** 150000 → "Rp150.000". */
+/** Status buka/tutup saat ini (WIB) dari 7 hari jadwal: {open, today, label}. */
+export function hoursStatus(days, now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now).map((x) => [x.type, x.value]))
+  const i = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday)
+  const mins = Number(p.hour) * 60 + Number(p.minute)
+  const toM = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+  const d = days[i]
+  const open = !!d && !d.closed && mins >= toM(d.open) && mins < toM(d.close)
+  return { today: i, open, label: open ? `Buka sekarang · tutup ${d.close}` : 'Tutup sekarang' }
+}
 export const rupiah = (n) => (n === null || n === undefined || n === '' ? '' : `Rp${Number(n).toLocaleString('id-ID')}`)
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
@@ -359,6 +376,16 @@ export function presentBlock(b) {
       const items = (d.items ?? []).filter((i) => i.name?.trim() && i.quote?.trim()).map((i) => ({ name: i.name.trim(), role: i.role?.trim() ?? '', quote: i.quote.trim() }))
       return items.length ? { ...base, items } : null
     }
+    case 'pricing': {
+      const items = (d.items ?? []).filter((i) => i.name?.trim()).map((i) => ({
+        name: i.name.trim(), price: /^\d+$/.test(String(i.price ?? '').trim()) ? Number(i.price) : null, unit: i.unit?.trim() ?? '', note: i.note?.trim() ?? '',
+      }))
+      return items.length ? { ...base, items } : null
+    }
+    case 'hours': {
+      const days = (d.days ?? []).map((x) => ({ closed: !!x.closed, open: x.open, close: x.close }))
+      return days.length === 7 && days.some((x) => !x.closed) ? { ...base, days, note: d.note?.trim() ?? '' } : null
+    }
     case 'countdown': {
       const target = countdownTarget(d.target)
       return target ? { ...base, label: d.label?.trim() ?? '', ended: d.ended?.trim() || COUNTDOWN_ENDED, target } : null
@@ -367,7 +394,7 @@ export function presentBlock(b) {
   }
 }
 
-const stripImage = (i) => (i?.path ? { path: i.path, w: i.w, h: i.h } : null)
+const stripImage = (i) => (i?.path ? { path: i.path, w: i.w, h: i.h, ...(i.v?.length ? { v: i.v } : {}) } : null)
 
 /** Blok yang dikirim ke PUT /api/profiles/{id}/pages/{page} (tanpa kunci lokal & URL gambar; pilihan kosong dibuang). */
 export function blockPayload(b) {

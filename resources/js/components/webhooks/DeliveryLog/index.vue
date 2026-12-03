@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Log pengiriman satu endpoint: filter status & event, detail permintaan/balasan, kirim ulang.
 import { ref, watch } from 'vue'
 import { RefreshCw, RotateCcw } from 'lucide-vue-next'
@@ -14,7 +15,7 @@ import { dateTime } from '@/lib/format'
 
 const props = defineProps({ endpoint: { type: Object, required: true }, events: { type: Array, required: true } })
 const list = usePagedList((p) => webhooksApi.deliveries(props.endpoint.id, p), { status: '', type: '' }, { url: false, sort: '-created_at', perPage: 25 })
-watch(() => props.endpoint.id, () => list.search())
+watch(() => props.endpoint.id, () => list.reload())
 const { busy, run } = useAction()
 
 const STATUS = {
@@ -43,13 +44,16 @@ defineExpose({ reload: () => list.reload() })
 
 <template>
   <div class="grid gap-3">
-    <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" @submit.prevent="list.search">
-      <AppSelect v-model="list.filters.status" placeholder="Semua status" clearable aria-label="Status" class="sm:!w-48"
-        :options="Object.entries(STATUS).map(([value, [, label]]) => ({ value, label }))" @update:model-value="list.search" />
-      <AppSelect v-model="list.filters.type" placeholder="Semua event" clearable searchable aria-label="Event" class="sm:!w-64"
-        :options="typeOptions" @update:model-value="list.search" />
-      <AppButton variant="ghost" class="col-span-2 sm:ml-auto" @click="list.reload()"><RefreshCw class="size-4" /> Muat ulang</AppButton>
-    </form>
+    <div class="flex flex-wrap items-start gap-2">
+      <FilterBar
+        class="min-w-0 flex-1" :filters="list.filters" no-search :count="list.meta.value?.total ?? null" @search="list.search"
+        :fields="[
+          { key: 'status', label: 'Status', type: 'select', primary: true, options: Object.entries(STATUS).map(([value, [, label]]) => ({ value, label })) },
+          { key: 'type', label: 'Event', type: 'select', primary: true, searchable: true, options: typeOptions },
+        ]"
+      />
+      <AppButton variant="ghost" @click="list.reload()"><RefreshCw class="size-4" /> Muat ulang</AppButton>
+    </div>
     <DataTable dense :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
       empty-text="Belum ada pengiriman. Klik Kirim uji untuk mencoba." @sort="list.toggleSort" @page="list.goto" @per-page="list.setPerPage">
       <template #cell-created_at="{ row: d }"><span class="font-mono text-xs">{{ dateTime(d.created_at) }}</span></template>

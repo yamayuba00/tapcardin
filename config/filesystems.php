@@ -117,7 +117,8 @@ return [
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'root' => 'bio',
-            'url' => rtrim((string) env('AWS_URL'), '/'), // Laravel menambahkan root (bio/) sendiri ke URL
+            // BIO_CDN_URL = CDN di depan bucket (mis. https://cdn.tapco.id); kosong = AWS_URL. Laravel menambahkan root (bio/) sendiri.
+            'url' => rtrim((string) (env('BIO_CDN_URL') ?: env('AWS_URL')), '/'),
             'retain_visibility' => false, // tanpa ACL per objek: baca publik lewat bucket policy bio/*
             'throw' => true,
         ] : [

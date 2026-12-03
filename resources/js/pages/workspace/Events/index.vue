@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // U-09 / AFD F-10 — Mode Event: buat event, aktifkan "Saya sedang di event ini" → tap & koneksi diberi label event.
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -58,11 +59,10 @@ async function stop() {
   </div>
   <p v-else class="text-sm text-muted">Sedang di pameran, seminar, atau networking? Aktifkan Mode Event agar semua koneksi dari acara itu terkumpul dan bisa diekspor sekaligus.</p>
 
-  <form class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:flex-wrap" @submit.prevent="list.search">
-    <AppInput v-model="list.filters.q" type="search" placeholder="Cari nama atau lokasi event" aria-label="Cari event" class="sm:max-w-xs" />
-    <AppButton type="submit" variant="secondary" class="sm:order-last">Cari</AppButton>
-    <AppSelect v-model="list.filters.when" placeholder="Semua event" :options="[{ value: 'upcoming', label: 'Berlangsung & akan datang' }, { value: 'past', label: 'Sudah selesai' }]" class="col-span-2 sm:col-span-1 sm:!w-64" aria-label="Waktu" />
-  </form>
+  <FilterBar
+    :filters="list.filters" search-placeholder="Cari nama atau lokasi event" views-key="events" :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[{ key: 'when', label: 'Waktu', type: 'select', primary: true, options: [{ value: 'upcoming', label: 'Berlangsung & akan datang' }, { value: 'past', label: 'Sudah selesai' }] }]"
+  />
 
   <DataTable
     :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"

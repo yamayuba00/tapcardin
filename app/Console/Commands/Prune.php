@@ -25,6 +25,10 @@ class Prune extends Command
             'notifications (belum dibaca > 180 hari)' => $this->deleteNotifications(fn () => DB::table('notifications')->whereNull('read_at')->where('created_at', '<', now()->subDays(180))),
             'monitor_checks (> 90 hari)' => DB::table('monitor_checks')->where('checked_at', '<', now()->subDays(StatusPage::DAYS))->delete(),
             'webhook_deliveries (> 30 hari)' => DB::table('webhook_deliveries')->where('created_at', '<', now()->subDays(30))->delete(),
+            'client_errors (> 90 hari)' => DB::table('client_errors')->where('last_seen_at', '<', now()->subDays(90))->delete(),
+            'failed_jobs (> 30 hari)' => DB::table('failed_jobs')->where('failed_at', '<', now()->subDays(30))->delete(),
+            // jejak audit disimpan 24 bulan (sama dengan retensi tap); invoice & payment_events TIDAK dihapus (arsip keuangan)
+            'audit_logs (> 24 bulan)' => $this->deleteChunked('audit_logs', 'created_at', now()->subMonths(24)),
             'users (hard delete > 30 hari)' => $this->purgeUsers(),
         ];
         foreach ($counts as $table => $n) {
@@ -32,6 +36,18 @@ class Prune extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** Hapus per 5.000 baris (urut kolom waktu → memakai indeks) agar tabel besar tidak terkunci lama. */
+    private function deleteChunked(string $table, string $column, \DateTimeInterface $before, int $size = 5000): int
+    {
+        $total = 0;
+        do {
+            $ids = DB::table($table)->where($column, '<', $before)->orderBy($column)->limit($size)->pluck('id');
+            $total += $ids->isEmpty() ? 0 : DB::table($table)->whereIn('id', $ids)->delete();
+        } while ($ids->count() === $size);
+
+        return $total;
     }
 
     /** Hapus notifikasi per 5.000 baris (urut created_at → memakai indeks) agar tabel besar tidak terkunci lama. */

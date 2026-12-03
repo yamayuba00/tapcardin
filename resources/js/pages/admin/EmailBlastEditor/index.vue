@@ -1,4 +1,5 @@
 <script setup>
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // Editor email blast: subjek, preheader, audiens, isi markdown (toolbar + unggah gambar), pratinjau langsung dari
 // renderer server (sama persis dengan email terkirim), kirim uji, jadwal, kirim sekarang (konfirmasi jumlah penerima), batal.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
@@ -308,7 +309,7 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
 
   <AppModal v-if="dialog === 'schedule'" size="sm" title="Jadwalkan blast" description="Blast dikirim otomatis saat waktunya tiba. Masih bisa diubah atau dibatalkan sebelum itu." @close="dialog = null">
     <form id="dlg-schedule" @submit.prevent="schedule">
-      <AppField label="Waktu kirim (waktu perangkat ini)" :error="dlg.error"><AppInput v-model="dlg.when" type="datetime-local" required /></AppField>
+      <AppField label="Waktu kirim (waktu perangkat ini)" :error="dlg.error"><AppDatePicker v-model="dlg.when" type="datetime" /></AppField>
     </form>
     <template #footer>
       <AppButton variant="secondary" @click="dialog = null">Batal</AppButton>

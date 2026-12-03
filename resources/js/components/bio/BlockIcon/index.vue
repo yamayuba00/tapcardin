@@ -3,7 +3,7 @@
 // Nama yang tidak dikenal jatuh ke ikon tautan umum.
 import { computed } from 'vue'
 import {
-  AtSign, BookOpen, Briefcase, Calendar, Camera, CircleHelp, ClipboardList, Facebook, FileText, Gift, Github, Globe, Heart, Heading,
+  AtSign, BookOpen, Briefcase, Calendar, Camera, CircleHelp, Clock, ReceiptText, ClipboardList, Facebook, FileText, Gift, Github, Globe, Heart, Heading,
   Image, Images, Instagram, LayoutGrid, LayoutList, Link, Linkedin, Mail, MapPin, MessageCircle, Minus, Music, Music2, Phone, Play,
   Quote, Send, Share2, ShoppingBag, SquareMousePointer, Star, Store, Timer, Twitter, Type, UserPlus, Youtube,
 } from 'lucide-vue-next'
@@ -17,7 +17,7 @@ const props = defineProps({
 const TYPE = {
   heading: Heading, text: Type, button: SquareMousePointer, grid: LayoutGrid, divider: Minus, image: Image, gallery: Images, video: Music,
   map: MapPin, save_contact: UserPlus, contacts: LayoutList, social: Share2, product: ShoppingBag, form: ClipboardList,
-  testimonial: Quote, faq: CircleHelp, countdown: Timer,
+  testimonial: Quote, faq: CircleHelp, countdown: Timer, pricing: ReceiptText, hours: Clock,
 }
 const GRID = {
   link: Link, globe: Globe, 'shopping-bag': ShoppingBag, calendar: Calendar, phone: Phone, mail: Mail, 'map-pin': MapPin,

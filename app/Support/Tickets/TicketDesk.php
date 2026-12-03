@@ -12,6 +12,8 @@ use App\Models\TicketMessage;
 use App\Support\Notify;
 use App\Support\PlatformAlerts;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
@@ -26,7 +28,7 @@ final class TicketDesk
         return $prioritySupport ? max(1, $h / 2) : $h;
     }
 
-    public static function dueFrom(Ticket $t): \Illuminate\Support\Carbon
+    public static function dueFrom(Ticket $t): Carbon
     {
         return now()->addMinutes((int) (self::slaHours($t->priority, $t->priority_support) * 60));
     }
@@ -63,7 +65,7 @@ final class TicketDesk
     }
 
     /** Staf aktif dengan izin tiket; bila tiket sudah ditugaskan, hanya penanggung jawabnya. */
-    public static function staffFor(Ticket $t): \Illuminate\Support\Collection
+    public static function staffFor(Ticket $t): Collection
     {
         if ($t->assignee_staff_id) {
             return StaffAccount::where('id', $t->assignee_staff_id)->where('status', 'active')->get();

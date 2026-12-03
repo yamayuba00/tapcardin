@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Daftar tiket bantuan milik pengguna: filter status, tiap tiket satu kartu yang membuka percakapannya.
 import { LifeBuoy, MessageCircle, Plus } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
@@ -23,7 +24,10 @@ const list = usePagedList(ticketsApi.list, { status: '' }, { sort: '-updated_at'
 
   <p class="max-w-prose text-muted">Kendala dengan kartu, pesanan, atau akun? Kirim tiket — tim kami membalas di halaman ini dan lewat email.</p>
 
-  <AppSegmented v-model="list.filters.status" :options="STATUS_FILTERS" label="Filter status tiket" />
+  <FilterBar
+    :filters="list.filters" no-search :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[{ key: 'status', label: 'Status', type: 'segmented', primary: true, options: STATUS_FILTERS }]"
+  />
 
   <div v-if="list.rows.value === null" class="grid gap-3"><AppSkeleton v-for="n in 3" :key="n" class="!h-24" /></div>
 

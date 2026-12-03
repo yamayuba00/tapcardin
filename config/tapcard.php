@@ -13,15 +13,15 @@ return [
     // Subdomain panel pemilik & produksi (panel.domain.com). Host lama `admin.` dialihkan ke sini.
     'panel_subdomain' => env('TAPCARD_PANEL_SUBDOMAIN', 'panel'),
 
-// Tiket dukungan: target respons pertama (jam) per prioritas — pelanggan paket dengan dukungan prioritas dihitung separuhnya;
-// lampiran maksimal 1 MB per file; tiket yang menunggu pengguna ditutup otomatis setelah `autoclose_days` hari.
-'tickets' => [
-    'sla_hours' => ['high' => 4, 'medium' => 24, 'low' => 48],
-    'attachment_max_kb' => 1024,
-    'attachment_max_files' => 3,
-    'attachment_mimes' => ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
-    'autoclose_days' => 7,
-],
+    // Tiket dukungan: target respons pertama (jam) per prioritas — pelanggan paket dengan dukungan prioritas dihitung separuhnya;
+    // lampiran maksimal 1 MB per file; tiket yang menunggu pengguna ditutup otomatis setelah `autoclose_days` hari.
+    'tickets' => [
+        'sla_hours' => ['high' => 4, 'medium' => 24, 'low' => 48],
+        'attachment_max_kb' => 1024,
+        'attachment_max_files' => 3,
+        'attachment_mimes' => ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+        'autoclose_days' => 7,
+    ],
 
     'admin_session_cookie' => env('ADMIN_SESSION_COOKIE', 'tapcard_admin'),
     'admin_reverify_hours' => 12,
@@ -57,6 +57,13 @@ return [
         'emails' => array_values(array_filter(array_map('trim', explode(',', (string) env('ALERT_EMAILS', ''))))),
         'errors_15m' => (int) env('ALERT_ERRORS_15M', 10),  // error server dalam 15 menit sebelum dianggap masalah
         'remind_hours' => (int) env('ALERT_REMIND_HOURS', 6),
+    ],
+
+    // Pantauan proses latar (scheduler, worker, Reverb). Aktif di produksi; HEARTBEAT_URL = ping dead-man's-switch
+    // (mis. https://hc-ping.com/<uuid>) yang dikirim tapcard:watchdog tiap menit selama semuanya sehat.
+    'ops' => [
+        'watch' => (bool) env('OPS_WATCH', env('APP_ENV') === 'production'),
+        'heartbeat_url' => env('HEARTBEAT_URL', ''),
     ],
 
     // Backup database harian ke disk `backups` (S3, folder backups/ — privat, di luar policy publik). Kosong = mati.

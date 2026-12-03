@@ -21,7 +21,7 @@ final class BioBlocks
 {
     public const TYPES = [
         'save_contact', 'contacts', 'button', 'text', 'video', 'divider', 'form',
-        'heading', 'grid', 'image', 'gallery', 'social', 'product', 'map', 'faq', 'testimonial', 'countdown',
+        'heading', 'grid', 'image', 'gallery', 'social', 'product', 'map', 'faq', 'testimonial', 'countdown', 'pricing', 'hours',
     ];
 
     /** Jenis isian formulir (tanpa unggah file/gambar). */
@@ -62,6 +62,9 @@ final class BioBlocks
 
     /** Path gambar di disk `bio` (root = folder bio/): {Y}/{m}/{32 acak}.{jpg|png|webp} — nama & ekstensi dipilih server. */
     public const IMAGE_PATH = '#^\d{4}/\d{2}/[a-z0-9]{32}\.(jpg|png|webp)$#';
+
+    /** Lebar versi kecil gambar (srcset); dibuat saat unggah bila gambar asli lebih lebar. */
+    public const VARIANTS = [480, 960];
 
     public const MAX_GALLERY = 10;
 
@@ -206,6 +209,47 @@ final class BioBlocks
 
                 return ['name' => $name, 'role' => self::clip($it['role'] ?? '', 60), 'quote' => $quote];
             })],
+            'pricing' => ['items' => self::items($data, $key, 1, self::MAX_ITEMS, 'layanan', function (array $it, string $k, callable $f) {
+                $name = self::clip($it['name'] ?? '', 80);
+                if ($name === '') {
+                    $f('name', 'Isi nama layanan.');
+                }
+                $price = $it['price'] ?? null;
+                $price = is_string($price) ? trim($price) : $price;
+                if ($price !== null && $price !== '' && (! preg_match('/^\d{1,11}$/', (string) $price) || (int) $price > 10_000_000_000)) {
+                    $f('price', 'Harga berupa angka rupiah tanpa titik, mis. 150000.');
+                }
+
+                return ['name' => $name, 'price' => $price === null || $price === '' ? null : (int) $price,
+                    'unit' => self::clip($it['unit'] ?? '', 20), 'note' => self::clip($it['note'] ?? '', 160)];
+            })],
+            'hours' => (function () use ($data, $str, $fail) {
+                $days = array_values((array) ($data['days'] ?? []));
+                if (count($days) !== 7) {
+                    $fail('days', 'Isi jam untuk ketujuh hari.');
+                }
+                $time = fn ($v) => is_string($v) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v : null;
+                $out = [];
+                $open = 0;
+                foreach ($days as $i => $d) {
+                    $d = is_array($d) ? $d : [];
+                    $closed = filter_var($d['closed'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                    $o = $time($d['open'] ?? null);
+                    $c = $time($d['close'] ?? null);
+                    if (! $closed) {
+                        if (! $o || ! $c) {
+                            $fail("days.$i", 'Isi jam buka dan tutup (HH:MM), atau tandai libur.');
+                        }
+                        $open++;
+                    }
+                    $out[] = ['closed' => $closed, 'open' => $closed ? ($o ?? '09:00') : $o, 'close' => $closed ? ($c ?? '17:00') : $c];
+                }
+                if ($open === 0) {
+                    $fail('days', 'Minimal satu hari buka.');
+                }
+
+                return ['days' => $out, 'note' => $str('note', 120)];
+            })(),
             'countdown' => (function () use ($data, $str, $fail) {
                 $raw = is_string($data['target'] ?? null) ? trim($data['target']) : '';
                 $at = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $raw)
@@ -338,7 +382,9 @@ final class BioBlocks
         $w = (int) ($v['w'] ?? 0);
         $h = (int) ($v['h'] ?? 0);
 
-        return ['path' => $path, 'w' => $w >= 1 && $w <= 4000 ? $w : 1200, 'h' => $h >= 1 && $h <= 4000 ? $h : 800];
+        $v = array_values(array_intersect(self::VARIANTS, array_map('intval', is_array($v['v'] ?? null) ? $v['v'] : [])));
+
+        return ['path' => $path, 'w' => $w >= 1 && $w <= 4000 ? $w : 1200, 'h' => $h >= 1 && $h <= 4000 ? $h : 800] + ($v ? ['v' => $v] : []);
     }
 
     private static function social(array $it, callable $f): array
@@ -362,6 +408,23 @@ final class BioBlocks
     }
 
     /** URL publik satu gambar di disk `bio` (absolut, juga untuk disk lokal). */
+    /** Path versi kecil: 2026/12/abc.webp + 480 → 2026/12/abc-480.webp. */
+    public static function variantPath(string $path, int $side): string
+    {
+        return preg_replace('/\.(jpg|png|webp)$/', "-$side.$1", $path);
+    }
+
+    /** Nilai atribut srcset dari URL asli + lebar versi yang ada ("a-480.webp 480w, a.webp 1600w"); null bila tidak ada versi kecil. */
+    private static function srcset(string $path, int $w, array $variants): ?string
+    {
+        $variants = array_values(array_filter($variants, fn ($s) => in_array($s, self::VARIANTS, true) && $s < $w));
+        if (! $variants) {
+            return null;
+        }
+
+        return implode(', ', [...array_map(fn ($s) => self::imageUrl(self::variantPath($path, $s))." {$s}w", $variants), self::imageUrl($path)." {$w}w"]);
+    }
+
     public static function imageUrl(string $path): string
     {
         $url = Storage::disk('bio')->url($path);
@@ -505,6 +568,9 @@ final class BioBlocks
             return null;
         }
 
-        return ['url' => self::imageUrl($img['path']), 'w' => (int) $img['w'], 'h' => (int) $img['h']] + ($alt === null ? [] : ['alt' => $alt]);
+        $srcset = self::srcset($img['path'], (int) $img['w'], (array) ($img['v'] ?? []));
+
+        return ['url' => self::imageUrl($img['path']), 'w' => (int) $img['w'], 'h' => (int) $img['h']]
+            + ($srcset ? ['srcset' => $srcset] : []) + ($alt === null ? [] : ['alt' => $alt]);
     }
 }

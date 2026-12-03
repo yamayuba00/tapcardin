@@ -1,4 +1,5 @@
 <script setup>
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // Pengaturan SATU blok bio yang sedang dipilih di builder. Mengubah `block.data` langsung (reaktif); simpan lewat
 // tombol Simpan editor. Pesan galat server per kolom: errors[`blocks.{index}.data.{field}`].
 import { computed, ref } from 'vue'
@@ -17,7 +18,7 @@ import AppToggle from '@/components/ui/AppToggle/index.vue'
 import PlanLock from '@/components/billing/PlanLock/index.vue'
 import { useAuthStore } from '@/stores/auth'
 import {
-  BLOCK_META, COUNTDOWN_ENDED, FIELD_TYPES, FORM_SUCCESS, GRID_ICONS, MAX_FAQ, MAX_FIELDS, MAX_GALLERY, MAX_ITEMS, PRODUCT_BUTTON, PRODUCT_MESSAGE,
+  BLOCK_META, COUNTDOWN_ENDED, DAYS, FIELD_TYPES, FORM_SUCCESS, GRID_ICONS, MAX_FAQ, MAX_FIELDS, MAX_GALLERY, MAX_ITEMS, PRODUCT_BUTTON, PRODUCT_MESSAGE,
   AUTOREPLY, AUTOREPLY_BODY, AUTOREPLY_SUBJECT, SAVE_LABEL, SOCIAL_NETWORKS, countdownTarget, hasOptions, newField, newItem, parseVideo, safeLink,
   scheduleLabel, scheduleState, wibTime,
 } from '@/lib/bioBlocks'
@@ -202,6 +203,38 @@ const linkHint = (url) => (url && !safeLink(url) ? 'Pakai alamat web (https://â€
       </ItemsEditor>
     </template>
 
+    <template v-else-if="b.type === 'pricing'">
+      <ItemsEditor v-model="b.data.items" noun="layanan" :max="MAX_ITEMS" :error="err('items')" :create="() => newItem('pricing')" :title="(it, i) => it.name || `Layanan ${i + 1}`">
+        <template #default="{ item, index }">
+          <AppField label="Nama layanan" :error="err(`items.${index}.name`)"><AppInput v-model="item.name" maxlength="80" :invalid="!!err(`items.${index}.name`)" /></AppField>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <AppField label="Harga (Rp)" :error="err(`items.${index}.price`)" hint="Kosong = tampil &quot;Hubungi kami&quot;."><AppInput v-model="item.price" inputmode="numeric" maxlength="11" placeholder="150000" :invalid="!!err(`items.${index}.price`)" /></AppField>
+            <AppField label="Satuan (opsional)"><AppInput v-model="item.unit" maxlength="20" placeholder="/jam, /sesi, /bulan" /></AppField>
+          </div>
+          <AppField label="Keterangan (opsional)"><AppInput v-model="item.note" maxlength="160" placeholder="mis. sudah termasuk revisi 2x" /></AppField>
+        </template>
+      </ItemsEditor>
+    </template>
+
+    <template v-else-if="b.type === 'hours'">
+      <p v-if="err('days')" class="text-sm text-danger" role="alert">{{ err('days') }}</p>
+      <div class="grid gap-2">
+        <div v-for="(d, i) in b.data.days" :key="i" class="grid grid-cols-[4.5rem_1fr] items-center gap-x-3 gap-y-1">
+          <span class="text-sm font-medium">{{ DAYS[i] }}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <AppToggle v-model="d.closed" label="Libur" />
+            <template v-if="!d.closed">
+              <AppDatePicker v-model="d.open" type="time" compact class="!w-28" :aria-label="`Buka ${DAYS[i]}`" :clearable="false" />
+              <span class="text-muted" aria-hidden="true">â€“</span>
+              <AppDatePicker v-model="d.close" type="time" compact class="!w-28" :aria-label="`Tutup ${DAYS[i]}`" :clearable="false" />
+            </template>
+          </div>
+          <p v-if="err(`days.${i}`)" class="col-span-2 text-sm text-danger" role="alert">{{ err(`days.${i}`) }}</p>
+        </div>
+      </div>
+      <AppField label="Catatan (opsional)"><AppInput v-model="b.data.note" maxlength="120" placeholder="mis. Tutup di hari libur nasional" /></AppField>
+    </template>
+
     <template v-else-if="b.type === 'testimonial'">
       <ItemsEditor v-model="b.data.items" noun="testimoni" :max="MAX_ITEMS" :error="err('items')" :create="() => newItem('testimonial')" :title="(it, i) => it.name || `Testimoni ${i + 1}`">
         <template #default="{ item, index }">
@@ -217,7 +250,7 @@ const linkHint = (url) => (url && !safeLink(url) ? 'Pakai alamat web (https://â€
     <template v-else-if="b.type === 'countdown'">
       <AppField label="Judul (opsional)"><AppInput v-model="b.data.label" maxlength="60" placeholder="mis. Promo berakhir dalam" /></AppField>
       <AppField label="Tanggal & jam (WIB)" :error="err('target')" :hint="b.data.target && !countdownTarget(b.data.target) ? 'Tanggal belum valid.' : undefined">
-        <AppInput v-model="b.data.target" type="datetime-local" :invalid="!!err('target')" />
+        <AppDatePicker v-model="b.data.target" type="datetime" :invalid="!!err('target')" />
       </AppField>
       <AppField label="Teks setelah waktu habis"><AppInput v-model="b.data.ended" maxlength="80" :placeholder="COUNTDOWN_ENDED" /></AppField>
     </template>
@@ -303,8 +336,8 @@ const linkHint = (url) => (url && !safeLink(url) ? 'Pakai alamat web (https://â€
       <div class="flex items-center gap-2"><Clock class="size-4 flex-none text-accent-text" aria-hidden="true" /><span class="font-semibold">Jadwal tampil</span></div>
       <PlanLock v-if="scheduleLock" inline text="Jadwal tampil blok" :unlock="scheduleLock" />
       <p class="text-sm text-muted">Kosongkan bila blok selalu tampil. Waktu dalam WIB; di luar jadwal, blok tidak dikirim ke pengunjung.</p>
-      <AppField label="Mulai tampil" :error="schedErr('show_from')"><AppInput v-model="b.show_from" type="datetime-local" :disabled="!!scheduleLock" :invalid="!!schedErr('show_from')" /></AppField>
-      <AppField label="Berhenti tampil" :error="schedErr('show_until')" :hint="scheduleBad ? 'Waktu berakhir harus setelah waktu mulai.' : undefined"><AppInput v-model="b.show_until" type="datetime-local" :disabled="!!scheduleLock" :invalid="!!schedErr('show_until') || scheduleBad" /></AppField>
+      <AppField label="Mulai tampil" :error="schedErr('show_from')"><AppDatePicker v-model="b.show_from" type="datetime" :disabled="!!scheduleLock" :invalid="!!schedErr('show_from')" /></AppField>
+      <AppField label="Berhenti tampil" :error="schedErr('show_until')" :hint="scheduleBad ? 'Waktu berakhir harus setelah waktu mulai.' : undefined"><AppDatePicker v-model="b.show_until" type="datetime" :disabled="!!scheduleLock" :invalid="!!schedErr('show_until') || scheduleBad" /></AppField>
       <p v-if="scheduleState(b)" :class="['text-sm', scheduleState(b) === 'live' ? 'text-ok' : 'text-warn']">{{ scheduleLabel(b) }} Â· {{ SCHEDULE_TEXT[scheduleState(b)] }}</p>
       <AppButton v-if="b.show_from || b.show_until" variant="ghost" class="w-fit" @click="b.show_from = ''; b.show_until = ''"><X class="size-4" /> Hapus jadwal</AppButton>
     </section>

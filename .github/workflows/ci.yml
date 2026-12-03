@@ -1,4 +1,5 @@
-# Setiap push & pull request: format kode, aturan desain, build frontend, tes JS, dan seluruh tes PHP (PostgreSQL 16).
+# Setiap push & pull request: format kode, aturan desain, build frontend, tes JS, dan seluruh tes PHP (PostgreSQL 16)
+# dibagi 4 pecahan paralel × 2 jam (normal & 01.30 WIB). Job `ci-ok` = satu-satunya status yang diwajibkan di branch protection.
 # Merah = jangan deploy dulu. Hasil: tab Actions di GitHub.
 name: CI
 
@@ -12,9 +13,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: intl, gd, bcmath, mbstring, zip
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Composer cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+      - name: Pasang dependensi
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          npm ci
+      - name: Format kode (Pint)
+        run: vendor/bin/pint --test
+      - name: Aturan desain & tombol
+        run: |
+          bash scripts/check-design.sh
+          python3 scripts/check-buttons.py
+      - name: Build frontend
+        run: npm run build
+      - name: Tes JS
+        run: npm test
+
+  php:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+        # 01.30 WIB = tanggal WIB sudah berganti, tanggal UTC belum → menangkap bug zona waktu
+        clock: ['', '2026-11-08T01:30:00+07:00']
+    name: php ${{ matrix.shard }}/4 ${{ matrix.clock && '(01.30 WIB)' || '' }}
 
     services:
       postgres:
@@ -30,53 +72,35 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: pdo_pgsql, pgsql, intl, gd, bcmath, mbstring, zip, redis
           coverage: none
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-
       - name: Composer cache
         uses: actions/cache@v4
         with:
           path: ~/.composer/cache/files
           key: composer-${{ hashFiles('composer.lock') }}
-
       - name: Pasang dependensi
-        run: |
-          composer install --no-interaction --no-progress --prefer-dist
-          npm ci
-
+        run: composer install --no-interaction --no-progress --prefer-dist
       - name: Siapkan .env
         run: |
           cp .env.example .env
           php artisan key:generate
-
-      - name: Format kode (Pint)
-        run: vendor/bin/pint --test
-
-      - name: Aturan desain & tombol
-        run: |
-          bash scripts/check-design.sh
-          python3 scripts/check-buttons.py
-
-      - name: Build frontend
-        run: npm run build
-
-      - name: Tes JS
-        run: npm test
-
+      - name: Bagi tes (pecahan ${{ matrix.shard }} dari 4)
+        run: php scripts/phpunit-shard.php ${{ matrix.shard }} 4
       - name: Tes PHP
-        run: vendor/bin/phpunit
-
-      # 01.30 WIB = tanggal WIB sudah berganti, tanggal UTC belum → menangkap bug zona waktu
-      - name: Tes PHP (jam rawan 01.30 WIB)
-        run: vendor/bin/phpunit
+        run: vendor/bin/phpunit -c phpunit.shard.xml
         env:
-          TEST_CLOCK: '2026-11-08T01:30:00+07:00'
+          TEST_CLOCK: ${{ matrix.clock }}
+
+  # Satu status untuk branch protection: hijau hanya bila SEMUA job di atas hijau.
+  ci-ok:
+    if: always()
+    needs: [frontend, php]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Semua job harus berhasil
+        run: |
+          [ "${{ needs.frontend.result }}" = "success" ] && [ "${{ needs.php.result }}" = "success" ] || { echo "CI gagal"; exit 1; }

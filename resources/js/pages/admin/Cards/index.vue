@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // PL-07 — cari kartu via token / kode pendek / email pemegang.
 import { Search } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton/index.vue'
@@ -17,11 +18,9 @@ const STATUSES = Object.entries(CARD_STATUS).map(([value, s]) => ({ value, label
 
 <template>
   <PageHeader title="Kartu" />
-  <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" @submit.prevent="search">
-    <AppInput v-model="filters.q" type="search" placeholder="Token, kode pendek, atau email pemegang" aria-label="Cari kartu" class="col-span-2 sm:max-w-xs" autofocus />
-    <AppSelect v-model="filters.status" placeholder="Semua status" :options="STATUSES" class="sm:!w-56" aria-label="Status" />
-    <AppSelect v-model="filters.replacement" placeholder="Semua kartu" :options="[{ value: '1', label: 'Minta pengganti' }]" class="sm:!w-56" aria-label="Permintaan pengganti" />
-    <AppButton type="submit" variant="secondary" class="col-span-2 sm:col-auto"><Search class="size-5" /> Cari</AppButton>
-  </form>
+  <FilterBar
+    :filters="filters" views-key="admin-cards" search-placeholder="Cari token, kode pendek, atau email pemegang" :count="list.meta.value?.total ?? null" @search="search"
+    :fields="[{ key: 'status', label: 'Status', type: 'select', options: STATUSES, primary: true }, { key: 'replacement', label: 'Pengganti', type: 'toggle', hint: 'Hanya kartu yang minta pengganti' }]"
+  />
   <CardsTable :list="list" />
 </template>

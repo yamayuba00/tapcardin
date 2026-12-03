@@ -41,7 +41,7 @@ final class DigitalTiers
 
     public const BLOCKS_BASIC = [...self::BLOCKS_FREE, 'heading', 'image', 'gallery', 'grid', 'social', 'form'];
 
-    public const BLOCKS_BISNIS = [...self::BLOCKS_BASIC, 'product', 'faq', 'testimonial', 'map', 'countdown'];
+    public const BLOCKS_BISNIS = [...self::BLOCKS_BASIC, 'product', 'faq', 'testimonial', 'map', 'countdown', 'pricing', 'hours'];
 
     /**
      * [key => [nama, harga 3 bulan, limits, features, untuk siapa, poin singkat]].
@@ -138,7 +138,7 @@ final class DigitalTiers
             ['Bio link', 'Kartu digital & 1 bio link', fn () => true],
             ['Bio link', 'Tombol, teks, kontak, video, pembatas', $blocks(['button', 'text', 'contacts', 'video'])],
             ['Bio link', 'Gambar, galeri, grid, media sosial, judul', $blocks(['image', 'gallery', 'grid', 'social', 'heading'])],
-            ['Bio link', 'Produk, FAQ, testimoni, peta, hitung mundur', $blocks(['product', 'faq', 'testimonial', 'map', 'countdown'])],
+            ['Bio link', 'Produk, FAQ, testimoni, peta, hitung mundur, daftar harga, jam buka', $blocks(['product', 'faq', 'testimonial', 'map', 'countdown', 'pricing', 'hours'])],
             ['Bio link', 'Tema siap pakai', fn (Plan $p) => ($p->limits['bio_theme_presets'] ?? true) !== false],
             ['Bio link', 'Warna & font bebas', fn (Plan $p) => ($p->limits['bio_theme_custom'] ?? true) !== false],
             ['Bio link', 'Jadwal tampil blok (mulai & berakhir)', $feature('block_schedule')],

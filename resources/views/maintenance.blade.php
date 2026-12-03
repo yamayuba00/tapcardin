@@ -10,8 +10,8 @@
     @media (prefers-color-scheme: light) { :root { --bg: #FBF9F4; --surface: #F3EFE6; --surface-2: #EAE4D6; --line: #D8D1C2; --text: #141210; --muted: #5B4F36; --accent: #7D6230; --ok: #2F6E58; } }
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; }
-    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: radial-gradient(120% 80% at 50% 0%, var(--surface) 0%, var(--bg) 60%); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    main { width: 100%; max-width: 540px; min-width: 0; padding: clamp(24px, 6vw, 44px) clamp(18px, 5vw, 36px); border: 1px solid var(--line); border-radius: 20px; background: var(--surface); text-align: center; box-shadow: 0 20px 60px -30px rgba(0, 0, 0, .6); }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width: 100%; max-width: 540px; min-width: 0; padding: clamp(24px, 6vw, 44px) clamp(18px, 5vw, 36px); border: 1px solid var(--line); border-radius: 20px; background: var(--surface); text-align: center; }
 
     .gears { position: relative; width: 92px; height: 72px; margin: 0 auto 18px; color: var(--accent); }
     .gears svg { position: absolute; fill: none; stroke: currentColor; }
@@ -21,7 +21,7 @@
 
     .pill { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; text-align: left; padding: 5px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); font-size: 13px; letter-spacing: .02em; }
     .pill i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.8s ease-in-out infinite; }
-    @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
     h1 { margin: 16px 0 10px; font-size: clamp(22px, 6.2vw, 29px); line-height: 1.25; overflow-wrap: anywhere; }
     .msg { margin: 0 0 22px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }

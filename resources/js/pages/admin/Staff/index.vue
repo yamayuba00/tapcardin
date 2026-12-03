@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // PL-15 — undang staf, tetapkan peran platform, cabut akses. Pemilik Platform minimal 1. Tabel staf server-side.
 import { computed, reactive, ref } from 'vue'
 import { KeyRound, Plus, Search } from 'lucide-vue-next'
@@ -54,11 +55,10 @@ async function submit() {
     <p class="mt-3 text-sm text-muted">Staf baru mendapat password sementara untuk masuk ke admin dengan email + password. Staf tidak otomatis melihat isi lead pelanggan (PRD §5.1).</p>
   </AppPanel>
 
-  <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" @submit.prevent="list.search">
-    <AppInput v-model="list.filters.q" type="search" placeholder="Nama atau email staf" aria-label="Cari staf" class="col-span-2 sm:max-w-xs" />
-    <AppSelect v-model="list.filters.status" placeholder="Semua status" :options="[{ value: 'active', label: 'Aktif' }, { value: 'revoked', label: 'Dicabut' }]" class="sm:!w-56" aria-label="Status" />
-    <AppButton type="submit" variant="secondary" class="col-span-2 sm:col-auto"><Search class="size-5" /> Cari</AppButton>
-  </form>
+  <FilterBar
+    :filters="list.filters" search-placeholder="Cari nama atau email staf" views-key="admin-staff" :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[{ key: 'status', label: 'Status', type: 'select', primary: true, options: [{ value: 'active', label: 'Aktif' }, { value: 'revoked', label: 'Dicabut' }] }]"
+  />
   <DataTable
     dense :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
     empty-text="Tidak ada staf yang cocok." @sort="list.toggleSort" @page="list.goto" @per-page="list.setPerPage"

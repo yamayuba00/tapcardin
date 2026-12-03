@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // PL-03 — cari pengguna (tabel server-side: cari, urut, halaman).
 import { Search } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
@@ -24,10 +25,7 @@ const COLUMNS = [
 
 <template>
   <PageHeader title="Pengguna" />
-  <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" @submit.prevent="search">
-    <AppInput v-model="filters.q" type="search" placeholder="Email, nama, atau handle" aria-label="Cari pengguna" class="col-span-2 sm:max-w-xs" />
-    <AppButton type="submit" variant="secondary" class="col-span-2 sm:col-auto"><Search class="size-5" /> Cari</AppButton>
-  </form>
+  <FilterBar :filters="filters" views-key="admin-users" search-placeholder="Cari email, nama, atau handle" :count="list.meta.value?.total ?? null" @search="search" />
   <DataTable
     dense :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
     empty-text="Tidak ada pengguna yang cocok." @sort="list.toggleSort" @page="list.goto" @per-page="list.setPerPage"

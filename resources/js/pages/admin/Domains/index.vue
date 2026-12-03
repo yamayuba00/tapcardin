@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Domain kustom semua workspace — tambah, instruksi DNS (TXT verifikasi + CNAME), cek DNS, aktif/nonaktif.
 import { computed } from 'vue'
 import { Info } from 'lucide-vue-next'
@@ -34,15 +35,10 @@ const setStatus = (v) => { list.filters.status = v; list.search() }
 
   <AppPanel v-if="auth.can('tenants.manage')" title="Tambah domain"><DomainAdd @added="list.reload()" /></AppPanel>
 
-  <div class="flex flex-wrap items-center gap-2">
-    <form class="flex w-full gap-2 sm:w-auto" @submit.prevent="list.search">
-      <AppInput v-model="list.filters.q" placeholder="Cari domain" aria-label="Cari domain" class="min-w-0 flex-1 sm:max-w-[240px]" />
-      <AppButton type="submit" variant="secondary">Cari</AppButton>
-    </form>
-    <AppSegmented :model-value="list.filters.status" label="Status" class="sm:ml-auto"
-      :options="[{ value: '', label: 'Semua' }, { value: 'pending', label: 'Menunggu' }, { value: 'active', label: 'Aktif' }, { value: 'disabled', label: 'Nonaktif' }]"
-      @update:model-value="setStatus" />
-  </div>
+  <FilterBar
+    :filters="list.filters" views-key="admin-domains" search-placeholder="Cari domain" :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[{ key: 'status', label: 'Status', type: 'segmented', primary: true, options: [{ value: '', label: 'Semua' }, { value: 'pending', label: 'Menunggu' }, { value: 'active', label: 'Aktif' }, { value: 'disabled', label: 'Nonaktif' }] }]"
+  />
 
   <AppSkeleton v-if="list.rows.value === null" class="!h-40" />
   <AppEmpty v-else-if="!rows.length" text="Belum ada domain kustom. Tambahkan domain untuk workspace yang paketnya mencakup Domain kustom." />

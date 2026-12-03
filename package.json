@@ -5,7 +5,8 @@
     "scripts": {
         "build": "vite build && vite build --ssr",
         "dev": "vite",
-        "test": "node --test \"resources/js/**/*.test.js\""
+        "test": "node --test \"resources/js/**/*.test.js\"",
+        "hooks": "git config core.hooksPath .githooks"
     },
     "dependencies": {
         "altcha": "3.4.0",

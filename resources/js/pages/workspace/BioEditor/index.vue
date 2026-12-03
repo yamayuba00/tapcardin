@@ -17,6 +17,7 @@ import AppToggle from '@/components/ui/AppToggle/index.vue'
 import LeaveConfirm from '@/components/common/LeaveConfirm/index.vue'
 import PageHeader from '@/components/common/PageHeader/index.vue'
 import BioPageSettings from '@/components/bio/BioPageSettings/index.vue'
+import BlockActions from '@/components/bio/BlockActions/index.vue'
 import BlockInspector from '@/components/bio/BlockInspector/index.vue'
 import BlockLibrary from '@/components/bio/BlockLibrary/index.vue'
 import BlockList from '@/components/bio/BlockList/index.vue'
@@ -232,8 +233,10 @@ function redo() {
   if (history().canRedo) restore(history().redo())
 }
 function onKey(e) {
-  if (!(e.ctrlKey || e.metaKey) || !page.value) return
-  if (e.target.closest?.('input, textarea, [contenteditable]')) return // urungkan bawaan di dalam isian teks
+  if (!page.value) return
+  if (e.target.closest?.('input, textarea, select, [contenteditable], [role=dialog]')) return // urungkan bawaan di dalam isian teks
+  if (e.key === 'Delete' && !e.ctrlKey && !e.metaKey && selIndex.value >= 0) { e.preventDefault(); remove(selIndex.value); return }
+  if (!(e.ctrlKey || e.metaKey)) return
   const k = e.key.toLowerCase()
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo() }
   else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo() }
@@ -498,7 +501,10 @@ const libraryTitle = computed(() => (insertAt.value !== null ? `Sisipkan di posi
 
       <!-- kanan (desktop): pengaturan blok terpilih / halaman -->
       <aside v-if="desktop" class="sticky top-4 max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto overscroll-contain rounded-md border border-line bg-surface p-4" aria-label="Pengaturan">
-        <BlockInspector v-if="selBlock" :key="keyOf(selBlock)" :block="selBlock" :index="selIndex" :errors="errors" :profile-id="profileId" />
+        <div v-if="selBlock">
+          <BlockActions :block="selBlock" :index="selIndex" :count="blocks.length" :can-duplicate="!full && !SINGLE.includes(selBlock.type)" @move="(to) => move({ from: selIndex, to })" @toggle="toggle(selIndex)" @duplicate="duplicate(selIndex)" @remove="remove(selIndex)" />
+          <BlockInspector :key="keyOf(selBlock)" :block="selBlock" :index="selIndex" :errors="errors" :profile-id="profileId" />
+        </div>
         <template v-else>
           <div class="mb-4 grid gap-1">
             <span class="font-semibold">Pengaturan halaman</span>
@@ -517,6 +523,7 @@ const libraryTitle = computed(() => (insertAt.value !== null ? `Sisipkan di posi
         <BlockList :blocks="blocks" :selected="selected" :errors="errorIdx" :full="full" @select="select" @toggle="toggle" @remove="remove" @move="move" @duplicate="duplicate" />
       </AppModal>
       <AppModal v-else-if="sheet === 'inspector' && selBlock" sheet :label="BLOCK_META[selBlock.type]?.label" @close="sheet = null">
+        <BlockActions :block="selBlock" :index="selIndex" :count="blocks.length" :can-duplicate="!full && !SINGLE.includes(selBlock.type)" @move="(to) => move({ from: selIndex, to })" @toggle="toggle(selIndex)" @duplicate="duplicate(selIndex)" @remove="remove(selIndex)" />
         <BlockInspector :key="keyOf(selBlock)" :block="selBlock" :index="selIndex" :errors="errors" :profile-id="profileId" />
         <template #footer>
           <AppButton variant="secondary" @click="sheet = null">Selesai</AppButton>

@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Keuangan — MRR/ARR & pendapatan, daftar invoice (tandai lunas manual/batalkan di detail), langganan, event gateway,
 // dan "beri paket" (kompensasi/mitra) tanpa pembayaran — tercatat sebagai invoice penyesuaian Rp0 + audit.
 import { computed, reactive, ref } from 'vue'
@@ -84,12 +85,10 @@ async function doGrant() {
   <AppSegmented :model-value="tab" label="Data" :options="[{ value: 'invoices', label: 'Invoice' }, { value: 'subscriptions', label: 'Langganan' }, { value: 'events', label: 'Event gateway' }]" @update:model-value="setTab" />
 
   <template v-if="tab === 'invoices'">
-    <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" @submit.prevent="invoices.search">
-      <AppInput v-model="invoices.filters.q" placeholder="Nomor invoice / workspace" aria-label="Cari invoice" class="col-span-2 sm:max-w-[260px]" />
-      <AppSelect v-model="invoices.filters.status" placeholder="Semua status" class="sm:!w-56" aria-label="Status"
-        :options="Object.entries(INV).map(([value, [, label]]) => ({ value, label }))" @update:model-value="invoices.search" />
-      <AppButton type="submit" variant="secondary" class="col-span-2 sm:col-auto">Saring</AppButton>
-    </form>
+    <FilterBar
+      :filters="invoices.filters" search-placeholder="Cari nomor invoice / workspace" :count="invoices.meta.value?.total ?? null" @search="invoices.search"
+      :fields="[{ key: 'status', label: 'Status', type: 'select', primary: true, options: Object.entries(INV).map(([value, [, label]]) => ({ value, label })) }]"
+    />
     <DataTable dense :columns="INV_COLUMNS" :rows="invoices.rows.value" :meta="invoices.meta.value" :sort="invoices.sort.value" :loading="invoices.loading.value"
       empty-text="Belum ada invoice." @sort="invoices.toggleSort" @page="invoices.goto" @per-page="invoices.setPerPage">
       <template #cell-number="{ row }"><RouterLink :to="`/finance/invoices/${row.id}`" class="font-mono">{{ row.number }}</RouterLink></template>
@@ -102,10 +101,10 @@ async function doGrant() {
   </template>
 
   <template v-else-if="tab === 'subscriptions'">
-    <div class="flex flex-wrap gap-2">
-      <AppSelect v-model="subs.filters.status" placeholder="Semua status" class="!w-56" aria-label="Status langganan"
-        :options="Object.entries(SUB).map(([value, [, label]]) => ({ value, label }))" @update:model-value="subs.search" />
-    </div>
+    <FilterBar
+      :filters="subs.filters" no-search :count="subs.meta.value?.total ?? null" @search="subs.search"
+      :fields="[{ key: 'status', label: 'Status', type: 'select', primary: true, options: Object.entries(SUB).map(([value, [, label]]) => ({ value, label })) }]"
+    />
     <DataTable dense :columns="SUB_COLUMNS" :rows="subs.rows.value" :meta="subs.meta.value" :sort="subs.sort.value" :loading="subs.loading.value"
       empty-text="Belum ada langganan." @sort="subs.toggleSort" @page="subs.goto" @per-page="subs.setPerPage">
       <template #cell-tenant="{ row }"><RouterLink :to="`/tenants/${row.tenant.id}`">{{ row.tenant.name }}</RouterLink></template>

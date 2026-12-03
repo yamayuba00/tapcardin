@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ArrowUpRight, ChevronLeft, ChevronRight, ClipboardList, MapPin, MessageCircle, Quote } from 'lucide-vue-next'
 import BioFormSheet from '@/components/profile/BioFormSheet/index.vue'
 import BlockIcon from '@/components/bio/BlockIcon/index.vue'
-import { SOCIAL_NETWORKS, countdownParts, rupiah } from '@/lib/bioBlocks'
+import { DAYS, SOCIAL_NETWORKS, countdownParts, hoursStatus, rupiah } from '@/lib/bioBlocks'
 
 const props = defineProps({
   block: { type: Object, required: true },
@@ -55,10 +55,11 @@ function go(d) {
 const now = ref(Date.now())
 let timer = null
 onMounted(() => {
-  if (props.block.type === 'countdown') timer = setInterval(() => (now.value = Date.now()), 1000)
+  if (props.block.type === 'countdown' || props.block.type === 'hours') timer = setInterval(() => (now.value = Date.now()), 1000)
 })
 onBeforeUnmount(() => clearInterval(timer))
 const left = computed(() => (props.block.type === 'countdown' ? countdownParts(props.block.target, now.value) : null))
+const hours = computed(() => (props.block.type === 'hours' ? hoursStatus(props.block.days, new Date(now.value)) : null))
 const targetLabel = computed(() => (props.block.type === 'countdown'
   ? new Date(props.block.target).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }) + ' WIB' : ''))
 </script>
@@ -121,14 +122,14 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
     v-bind="block.url && !preview ? linkAttrs(block.url) : {}"
     :class="['block overflow-hidden border border-line bg-surface-2', box]"
   >
-    <img :src="block.image.url" :width="block.image.w" :height="block.image.h" :alt="block.alt" loading="lazy" decoding="async" class="block h-auto w-full" />
+    <img :src="block.image.url" :srcset="block.image.srcset" sizes="(min-width: 480px) 480px, 100vw" :width="block.image.w" :height="block.image.h" :alt="block.alt" loading="lazy" decoding="async" class="block h-auto w-full" />
   </component>
 
   <section v-else-if="block.type === 'gallery' || block.type === 'testimonial'" class="grid gap-2" :aria-label="block.type === 'gallery' ? 'Galeri' : 'Testimoni'" aria-roledescription="carousel">
     <div ref="track" class="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scrollbar-none" tabindex="0" @scroll.passive="onScroll">
       <template v-if="block.type === 'gallery'">
         <figure v-for="(img, i) in block.items" :key="i" :class="['w-[85%] flex-none snap-center overflow-hidden border border-line bg-surface-2', block.items.length === 1 ? '!w-full' : '', box]" :aria-label="`Gambar ${i + 1} dari ${block.items.length}`">
-          <img :src="img.url" :width="img.w" :height="img.h" :alt="img.alt" loading="lazy" decoding="async" class="block aspect-[4/3] h-auto w-full object-cover" />
+          <img :src="img.url" :srcset="img.srcset" sizes="(min-width: 480px) 480px, 100vw" :width="img.w" :height="img.h" :alt="img.alt" loading="lazy" decoding="async" class="block aspect-[4/3] h-auto w-full object-cover" />
         </figure>
       </template>
       <template v-else>
@@ -164,7 +165,7 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
 
   <ul v-else-if="block.type === 'product'" class="grid grid-cols-2 gap-3">
     <li v-for="(p, i) in block.items" :key="i" :class="['grid min-w-0 content-start overflow-hidden border border-line bg-surface', box, block.items.length % 2 && i === block.items.length - 1 ? 'col-span-2' : '']">
-      <img v-if="p.image" :src="p.image.url" :width="p.image.w" :height="p.image.h" :alt="p.name" loading="lazy" decoding="async" class="block aspect-square h-auto w-full bg-surface-2 object-cover" />
+      <img v-if="p.image" :src="p.image.url" :srcset="p.image.srcset" sizes="(min-width: 480px) 240px, 50vw" :width="p.image.w" :height="p.image.h" :alt="p.name" loading="lazy" decoding="async" class="block aspect-square h-auto w-full bg-surface-2 object-cover" />
       <div class="grid gap-1 p-3">
         <span class="font-semibold leading-tight [overflow-wrap:anywhere]">{{ p.name }}</span>
         <span v-if="p.price !== null" class="text-sm font-semibold text-accent-text">{{ rupiah(p.price) }}</span>
@@ -204,6 +205,27 @@ const targetLabel = computed(() => (props.block.type === 'countdown'
       </summary>
       <p class="px-4 pb-4 whitespace-pre-line text-muted [overflow-wrap:anywhere]">{{ f.a }}</p>
     </details>
+  </section>
+
+  <section v-else-if="block.type === 'pricing'" :class="['grid divide-y divide-line border border-line bg-surface', box]" aria-label="Daftar harga">
+    <div v-for="(it, i) in block.items" :key="i" class="flex items-start justify-between gap-4 px-4 py-3">
+      <div class="min-w-0">
+        <p class="font-semibold [overflow-wrap:anywhere]">{{ it.name }}</p>
+        <p v-if="it.note" class="text-sm text-muted [overflow-wrap:anywhere]">{{ it.note }}</p>
+      </div>
+      <p class="flex-none text-right font-semibold text-accent-text">{{ it.price === null ? 'Hubungi kami' : rupiah(it.price) }}<span v-if="it.unit && it.price !== null" class="text-sm font-normal text-muted"> {{ it.unit }}</span></p>
+    </div>
+  </section>
+
+  <section v-else-if="block.type === 'hours'" :class="['grid gap-2 border border-line bg-surface p-4', box]" aria-label="Jam buka">
+    <p :class="['text-sm font-semibold', hours.open ? 'text-ok' : 'text-muted']">{{ hours.label }}</p>
+    <dl class="grid gap-1 text-sm">
+      <div v-for="(d, i) in block.days" :key="i" :class="['flex justify-between gap-3', i === hours.today && 'font-semibold']">
+        <dt>{{ DAYS[i] }}</dt>
+        <dd class="font-mono tabular-nums">{{ d.closed ? 'Libur' : `${d.open} – ${d.close}` }}</dd>
+      </div>
+    </dl>
+    <p v-if="block.note" class="text-sm text-muted [overflow-wrap:anywhere]">{{ block.note }}</p>
   </section>
 
   <section v-else-if="block.type === 'countdown'" :class="['grid justify-items-center gap-3 border border-line bg-surface p-5 text-center', box]" :aria-label="block.label || 'Hitung mundur'">

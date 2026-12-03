@@ -1,4 +1,5 @@
 <script setup>
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // Form event (buat & ubah) di dalam AppModal: Info · Waktu (tanggal + jam, chip durasi cepat) · Opsi.
 // Tombol aksi ada di footer modal; tombol submit memakai atribut form="{id}".
 import { computed, reactive, watch } from 'vue'
@@ -91,16 +92,16 @@ const OPTIONS = computed(() => [
       <legend class="label mb-3">Waktu</legend>
       <div class="grid gap-3 sm:grid-cols-[1.2fr_1fr]">
         <AppField label="Mulai">
-          <div class="relative"><CalendarDays class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden="true" /><AppInput v-model="f.startDate" type="date" class="!pl-10" aria-label="Tanggal mulai" /></div>
+          <AppDatePicker v-model="f.startDate" type="date" aria-label="Tanggal mulai" />
         </AppField>
         <AppField label="Jam mulai">
-          <div class="relative"><Clock class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden="true" /><AppInput v-model="f.startTime" type="time" class="!pl-10" aria-label="Jam mulai" /></div>
+          <AppDatePicker v-model="f.startTime" type="time" aria-label="Jam mulai" />
         </AppField>
         <AppField label="Selesai" :error="errors.ends_at?.[0] || localError || ''">
-          <div class="relative"><CalendarDays class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden="true" /><AppInput v-model="f.endDate" type="date" :min="f.startDate" class="!pl-10" aria-label="Tanggal selesai" /></div>
+          <AppDatePicker v-model="f.endDate" type="date" :min="f.startDate" aria-label="Tanggal selesai" />
         </AppField>
         <AppField label="Jam selesai">
-          <div class="relative"><Clock class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden="true" /><AppInput v-model="f.endTime" type="time" class="!pl-10" aria-label="Jam selesai" /></div>
+          <AppDatePicker v-model="f.endTime" type="time" aria-label="Jam selesai" />
         </AppField>
       </div>
       <div class="flex flex-wrap items-center gap-2">

@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Panel → Pesanan: antrean pesanan kartu & lanyard pelanggan. Yang "Dibayar" menunggu produksi dimulai.
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
@@ -25,13 +26,10 @@ const setStatus = (v) => { list.filters.status = v; list.search() }
 
 <template>
   <PageHeader eyebrow="Produksi" title="Pesanan" />
-  <div class="flex flex-wrap items-center gap-3">
-    <AppSegmented :model-value="list.filters.status" label="Status pesanan" :options="TABS" @update:model-value="setStatus" />
-    <form class="flex w-full gap-2 sm:ml-auto sm:w-auto" @submit.prevent="list.search">
-      <AppInput v-model="list.filters.q" placeholder="No. pesanan, penerima, workspace" aria-label="Cari pesanan" class="min-w-0 flex-1 sm:max-w-[260px]" />
-      <AppButton type="submit" variant="secondary">Cari</AppButton>
-    </form>
-  </div>
+  <FilterBar
+    :filters="list.filters" views-key="admin-orders" search-placeholder="Cari no. pesanan, penerima, workspace" :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[{ key: 'status', label: 'Status', type: 'segmented', primary: true, options: TABS }]"
+  />
   <DataTable
     dense :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
     empty-text="Tidak ada pesanan di status ini." @sort="list.toggleSort" @page="list.goto" @per-page="list.setPerPage"

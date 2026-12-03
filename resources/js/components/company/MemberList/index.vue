@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Karyawan: tambah dengan email akun terdaftar, ubah peran, nonaktifkan (kartunya kembali ke stok) / aktifkan lagi.
 import { ref } from 'vue'
 import { Mail, Plus, Search } from 'lucide-vue-next'
@@ -107,11 +108,10 @@ loadInvites()
     </ul>
   </AppPanel>
 
-  <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" @submit.prevent="list.search">
-    <AppInput v-model="list.filters.q" type="search" placeholder="Nama atau email" aria-label="Cari karyawan" class="col-span-2 sm:max-w-xs" />
-    <AppSelect v-model="list.filters.status" placeholder="Semua status" :options="[{ value: 'active', label: 'Aktif' }, { value: 'removed', label: 'Nonaktif' }]" class="sm:!w-56" aria-label="Status" />
-    <AppButton type="submit" variant="secondary"><Search class="size-5" /> Cari</AppButton>
-  </form>
+  <FilterBar
+    :filters="list.filters" search-placeholder="Cari nama atau email karyawan" views-key="company-members" :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[{ key: 'status', label: 'Status', type: 'select', primary: true, options: [{ value: 'active', label: 'Aktif' }, { value: 'removed', label: 'Nonaktif' }] }]"
+  />
 
   <DataTable
     dense row-key="user_id" :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"

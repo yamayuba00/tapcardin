@@ -12,6 +12,7 @@ import {
 } from 'lucide-vue-next'
 import NotificationBell from '@/components/common/NotificationBell/index.vue'
 import BrandLogo from '@/components/common/BrandLogo/index.vue'
+import CommandPalette from '@/components/common/CommandPalette/index.vue'
 import InstallApp from '@/components/common/InstallApp/index.vue'
 import MobileNav from '@/components/common/MobileNav/index.vue'
 import PullIndicator from '@/components/common/PullIndicator/index.vue'
@@ -56,6 +57,15 @@ const groups = computed(() => [
   ] },
 ])
 const active = computed(() => route.meta.nav)
+
+// pencarian cepat Ctrl/⌘+K: semua halaman di sidebar + pencarian kontak/event/kartu
+const palette = ref(false)
+const pages = computed(() => groups.value.flatMap((g) => g.items.filter(Boolean).map((i) => ({ label: i.label, to: i.to, icon: i.icon, group: g.label }))))
+const onPaletteKey = (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette.value = !palette.value }
+}
+onMounted(() => window.addEventListener('keydown', onPaletteKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onPaletteKey))
 // konten di-scroll di <main>, bukan window → kembalikan ke atas saat pindah halaman;
 // tautan #jangkar digulir di dalam <main> (window tidak ikut bergerak)
 const mainEl = ref(null)
@@ -177,9 +187,9 @@ const link = 'group flex min-h-10 cursor-pointer items-center gap-3 rounded-md p
               <span class="truncate font-medium text-fg" aria-current="page">{{ route.meta.title }}</span>
             </p>
           </nav>
-          <RouterLink to="/connections" class="hidden h-10 w-64 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-muted no-underline hover:text-fg xl:flex" aria-label="Cari kontak">
-            <Search class="size-4 flex-none" aria-hidden="true" /><span class="min-w-0 flex-1 truncate">Cari kontak…</span>
-          </RouterLink>
+          <button type="button" class="flex h-10 w-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-muted hover:text-fg xl:w-64 xl:justify-start" aria-label="Pencarian cepat (Ctrl+K)" @click="palette = true">
+            <Search class="size-4 flex-none" aria-hidden="true" /><span class="hidden min-w-0 flex-1 truncate text-left xl:block">Cari cepat…</span><kbd class="hidden rounded-sm border border-line px-1.5 font-mono text-xs xl:block">Ctrl K</kbd>
+          </button>
           <NotificationBell data-tour="bell" />
           <RouterLink to="/follow-up" class="grid size-10 flex-none place-items-center rounded-md text-muted no-underline hover:bg-surface-2 hover:text-fg" aria-label="Perlu tindak lanjut">
             <CircleAlert class="size-5" aria-hidden="true" />
@@ -206,5 +216,6 @@ const link = 'group flex min-h-10 cursor-pointer items-center gap-3 rounded-md p
         <button type="button" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-3 text-sm text-danger hover:bg-surface-2" @click="auth.askLogout()"><LogOut class="size-5" /> Keluar</button>
       </template>
     </MobileNav>
+    <CommandPalette v-model:open="palette" :pages="pages" :can-leads="true" />
   </div>
 </template>

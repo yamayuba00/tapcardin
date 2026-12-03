@@ -25,11 +25,15 @@ export function usePagedList(fetcher, defaults = {}, opts = {}) {
   const toast = useToastStore()
 
   let seq = 0
+  let lastKey = ''
+  const params = () => clean({ ...filters, page: page.value, sort: sort.value, per_page: perPage.value })
   async function load() {
     const mine = ++seq // abaikan respons lama bila pengguna cepat berganti halaman/urutan
     loading.value = true
     try {
-      const res = await fetcher(clean({ ...filters, page: page.value, sort: sort.value, per_page: perPage.value }))
+      const p = params()
+      lastKey = JSON.stringify(p)
+      const res = await fetcher(p)
       if (mine !== seq) return
       rows.value = res.data
       meta.value = res.meta
@@ -43,13 +47,23 @@ export function usePagedList(fetcher, defaults = {}, opts = {}) {
     }
   }
 
+  // Beberapa pemicu dalam satu tick (mis. "Hapus semua" mengubah banyak filter + memanggil search) digabung jadi SATU permintaan.
+  let queued = false
+  function schedule() {
+    if (queued) return
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      sync()
+    })
+  }
   function search() {
     page.value = 1
-    sync()
+    schedule()
   }
   function goto(p) {
     page.value = p
-    sync()
+    schedule()
   }
   /** Klik header: naik → turun → naik. Dengan `dir` ('asc' | 'desc') arah ditetapkan langsung (menu Urutkan di ponsel). */
   function toggleSort(key, dir) {
@@ -61,11 +75,12 @@ export function usePagedList(fetcher, defaults = {}, opts = {}) {
     search()
   }
   function sync() {
+    const same = JSON.stringify(params()) === lastKey // pemicu berulang (Enter lalu blur, klik Cari dua kali) tidak mengulang permintaan yang sama
     if (url) {
       const query = { ...filters, page: page.value > 1 ? page.value : '', sort: sort.value !== (opts.sort ?? '') ? sort.value : '', per_page: perPage.value !== (opts.perPage || 25) ? perPage.value : '' }
       router.replace({ query: clean(query) })
     }
-    load()
+    if (!same) load()
   }
 
   watch(() => ({ ...filters }), (now, before) => {

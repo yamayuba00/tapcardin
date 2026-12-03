@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Cegah push bila pemeriksaan cepat gagal: format (Pint), aturan desain, dan tes JS. Tes PHP penuh jalan di CI (GitHub Actions).
+# Pasang sekali: npm run hooks   (atau: git config core.hooksPath .githooks). Lewati darurat: git push --no-verify
+set -e
+echo "▶ pre-push: Pint…";   vendor/bin/pint --test
+echo "▶ pre-push: aturan desain…"; bash scripts/check-design.sh && python3 scripts/check-buttons.py
+echo "▶ pre-push: tes JS…"; npm test --silent
+echo "✓ pre-push lolos"

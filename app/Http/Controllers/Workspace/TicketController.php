@@ -131,7 +131,7 @@ class TicketController extends WorkspaceController
     {
         Gate::authorize('view', $ticket);
         abort_unless($attachment->ticket_id === $ticket->id, 404);
-        abort_if($attachment->message_id && \App\Models\TicketMessage::whereKey($attachment->message_id)->where('internal', true)->exists(), 404);
+        abort_if($attachment->message_id && TicketMessage::whereKey($attachment->message_id)->where('internal', true)->exists(), 404);
 
         return Storage::disk('ticket')->download($attachment->path, $attachment->name);
     }

@@ -13,17 +13,20 @@ export function useAsync(fn, { immediate = true } = {}) {
   const loading = ref(false)
   const error = ref(null)
 
+  let seq = 0
   async function reload() {
+    const mine = ++seq // respons lama (reload beruntun) tidak menimpa yang terbaru
     loading.value = true
     error.value = null
     try {
       const res = await fn()
+      if (mine !== seq) return data.value
       data.value = res?.data ?? null
       meta.value = res?.meta ?? null
     } catch (e) {
-      error.value = e
+      if (mine === seq) error.value = e
     } finally {
-      loading.value = false
+      if (mine === seq) loading.value = false
     }
     return data.value
   }

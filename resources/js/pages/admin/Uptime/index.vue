@@ -1,4 +1,5 @@
 <script setup>
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // Pemantauan uptime (ala Uptime Kuma): monitor HTTP/SSL, status & grafik realtime (Reverb), serta info gangguan /
 // maintenance yang tampil di halaman status publik. Lihat: dashboard.ops · ubah: system.manage.
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
@@ -308,8 +309,8 @@ async function removeIncident(i) {
         <AppField label="Judul" :error="incidentErrors.title?.[0]"><AppInput v-model="incidentForm.title" maxlength="150" placeholder="mis. Tap kartu lambat" required /></AppField>
         <AppField v-if="incidentForm.kind === 'incident'" label="Dampak"><AppSegmented v-model="incidentForm.impact" label="Dampak" :options="IMPACT" /></AppField>
         <div v-else class="grid gap-4 sm:grid-cols-2">
-          <AppField label="Mulai (WIB)" :error="incidentErrors.starts_at?.[0]"><AppInput v-model="incidentForm.starts_at" type="datetime-local" /></AppField>
-          <AppField label="Perkiraan selesai (WIB)" :error="incidentErrors.ends_at?.[0]"><AppInput v-model="incidentForm.ends_at" type="datetime-local" /></AppField>
+          <AppField label="Mulai (WIB)" :error="incidentErrors.starts_at?.[0]"><AppDatePicker v-model="incidentForm.starts_at" type="datetime" /></AppField>
+          <AppField label="Perkiraan selesai (WIB)" :error="incidentErrors.ends_at?.[0]"><AppDatePicker v-model="incidentForm.ends_at" type="datetime" /></AppField>
         </div>
       </template>
       <AppField label="Status"><AppSelect v-model="incidentForm.status" :options="statusOptions(incidentForm.kind)" /></AppField>

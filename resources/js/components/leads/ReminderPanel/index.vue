@@ -1,4 +1,5 @@
 <script setup>
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // LD-05 — pengingat follow-up untuk satu lead: pilihan cepat (besok 09.00, 3 hari, 1 minggu) atau waktu sendiri,
 // tandai selesai, tunda 1 hari. Pengingat otomatis (24 jam setelah lead baru) ikut tampil di sini.
 import { computed, ref } from 'vue'
@@ -74,7 +75,7 @@ const snooze = (r) => act(() => remindersApi.update(r.id, { due_at: new Date(Mat
         <div class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <AppButton v-for="q in QUICK" :key="q.label" variant="secondary" class="max-sm:!px-2 max-sm:text-sm" :disabled="busy" @click="add(q.date)"><BellPlus class="hidden size-5 sm:block" /> {{ q.label }}</AppButton>
           <form class="col-span-3 flex min-w-0 gap-2 sm:w-auto" @submit.prevent="custom && add(new Date(custom))">
-            <AppInput v-model="custom" type="datetime-local" :min="minLocal" aria-label="Waktu pengingat" class="min-w-0 flex-1 sm:!w-auto sm:flex-none" />
+            <AppDatePicker v-model="custom" type="datetime" :min="minLocal" aria-label="Waktu pengingat" class="min-w-0 flex-1 sm:!w-auto sm:flex-none" />
             <AppButton type="submit" variant="ghost" :disabled="busy || !custom">Jadwalkan</AppButton>
           </form>
         </div>

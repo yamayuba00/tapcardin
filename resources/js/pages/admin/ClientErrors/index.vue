@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Error JavaScript dari browser pengguna dan staf, dikelompokkan per sumber: jumlah kejadian, terakhir terlihat, stack.
 // Muncul lagi setelah ditandai selesai = dibuka kembali otomatis (regresi).
 import AppBadge from '@/components/ui/AppBadge/index.vue'
@@ -32,10 +33,13 @@ async function resolve(row) {
 <template>
   <PageHeader eyebrow="Sistem" title="Error aplikasi" />
   <p class="max-w-prose text-muted">Error JavaScript yang terjadi di browser pengguna dan staf, dikelompokkan per sumber. Kelompok yang sudah selesai dibuka lagi otomatis bila muncul kembali.</p>
-  <div class="flex flex-wrap items-center gap-3">
-    <AppSegmented v-model="list.filters.status" :options="FILTER" label="Status" />
-    <AppSegmented v-model="list.filters.app" :options="APPS" label="Sumber" />
-  </div>
+  <FilterBar
+    :filters="list.filters" no-search :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[
+      { key: 'status', label: 'Status', type: 'segmented', primary: true, options: FILTER, default: 'open' },
+      { key: 'app', label: 'Sumber', type: 'segmented', primary: true, options: APPS },
+    ]"
+  />
   <DataTable
     :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
     empty-text="Tidak ada error di filter ini. Bagus."

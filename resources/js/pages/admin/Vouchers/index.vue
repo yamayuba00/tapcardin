@@ -1,4 +1,6 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // Voucher checkout paket — persen/nominal, kuota, masa berlaku, paket tertentu. Terpakai dihitung saat invoice lunas
 // (1× per workspace). Voucher 100% langsung mengaktifkan paket tanpa gateway.
 import { computed, reactive, ref } from 'vue'
@@ -61,11 +63,10 @@ async function save() {
   <PageHeader eyebrow="Bisnis" title="Voucher">
     <AppButton @click="open(null)"><Plus class="size-5" /> Voucher baru</AppButton>
   </PageHeader>
-  <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" @submit.prevent="list.search">
-    <AppInput v-model="list.filters.q" placeholder="Cari kode / deskripsi" aria-label="Cari voucher" class="col-span-2 sm:max-w-[260px]" />
-    <AppSelect v-model="list.filters.active" placeholder="Semua voucher" class="sm:!w-56" aria-label="Filter" :options="[{ value: '1', label: 'Sedang berlaku' }]" @update:model-value="list.search" />
-    <AppButton type="submit" variant="secondary" class="col-span-2 sm:col-auto">Saring</AppButton>
-  </form>
+  <FilterBar
+    :filters="list.filters" search-placeholder="Cari kode / deskripsi" :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[{ key: 'active', label: 'Masa berlaku', type: 'toggle', hint: 'Hanya yang sedang berlaku' }]"
+  />
   <DataTable dense :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
     empty-text="Belum ada voucher." @sort="list.toggleSort" @page="list.goto" @per-page="list.setPerPage">
     <template #cell-code="{ row: v }"><span class="font-mono font-semibold">{{ v.code }}</span><span v-if="v.description" class="block text-xs text-muted">{{ v.description }}</span></template>
@@ -100,8 +101,8 @@ async function save() {
         <AppSelect v-model="form.plan_keys" multiple :options="planOptions" placeholder="Semua paket" />
       </AppField>
       <div class="grid gap-4 sm:grid-cols-2">
-        <AppField label="Mulai" :error="errors.starts_at?.[0]"><AppInput v-model="form.starts_at" type="date" /></AppField>
-        <AppField label="Berakhir" :error="errors.ends_at?.[0]"><AppInput v-model="form.ends_at" type="date" /></AppField>
+        <AppField label="Mulai" :error="errors.starts_at?.[0]"><AppDatePicker v-model="form.starts_at" type="date" /></AppField>
+        <AppField label="Berakhir" :error="errors.ends_at?.[0]"><AppDatePicker v-model="form.ends_at" type="date" /></AppField>
       </div>
       <AppToggle v-model="form.is_active" label="Aktif" />
     </form>

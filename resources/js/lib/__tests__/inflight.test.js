@@ -16,3 +16,15 @@ test('shareInflight: galat dibagikan lalu bisa dicoba lagi', async () => {
   await assert.rejects(Promise.all([load(), load()]))
   assert.equal(await load(), 'ok')
 })
+
+import { sharedByKey } from '../inflight.js'
+
+test('sharedByKey: kunci sama berbagi satu panggilan, kunci berbeda terpisah, selesai → panggilan baru', async () => {
+  let calls = 0
+  const get = sharedByKey(async (x) => { calls++; await new Promise((r) => setTimeout(r, 5)); return x })
+  const [a, b, c] = await Promise.all([get('u1', 'A'), get('u1', 'A'), get('u2', 'B')])
+  assert.deepEqual([a, b, c], ['A', 'A', 'B'])
+  assert.equal(calls, 2)
+  await get('u1', 'A')
+  assert.equal(calls, 3)
+})

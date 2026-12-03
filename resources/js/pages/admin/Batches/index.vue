@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // PL-06 — batch produksi, dipisah per jalur kartu (ditentukan otomatis dari asal batch):
 //   Jual langsung — stok desain seragam untuk dijual petugas (Jual kartu); cukup isi jumlah.
 //   Custom        — kartu perorangan dengan desain pemesan (biasanya dari Pesanan; manual: jumlah + email pembeli).
@@ -120,11 +121,10 @@ async function create() {
 
   <p v-else class="text-sm text-muted">Batch perusahaan dibuat dari pesanan workspace perusahaan (panel → Pesanan). Kartunya dibagikan admin perusahaan ke anggotanya.</p>
 
-  <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" @submit.prevent="list.search">
-    <AppInput v-model="list.filters.q" type="search" placeholder="Kode batch" aria-label="Cari batch" class="col-span-2 sm:max-w-xs" />
-    <AppSelect v-model="list.filters.status" placeholder="Semua status" :options="STATUSES" class="sm:!w-56" aria-label="Status" />
-    <AppButton type="submit" variant="secondary" class="col-span-2 sm:col-auto">Cari</AppButton>
-  </form>
+  <FilterBar
+    :filters="list.filters" search-placeholder="Cari kode batch" :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[{ key: 'status', label: 'Status', type: 'select', primary: true, options: STATUSES }]"
+  />
   <DataTable
     dense :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
     empty-text="Belum ada batch di jalur ini." @sort="list.toggleSort" @page="list.goto" @per-page="list.setPerPage"

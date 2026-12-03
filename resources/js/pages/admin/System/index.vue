@@ -1,4 +1,5 @@
 <script setup>
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // PL-16 — kesehatan sistem (ambang Redis TRD §3.2) & pengaturan umum.
 import { computed, reactive, watch } from 'vue'
 import { CircleAlert } from 'lucide-vue-next'
@@ -103,7 +104,7 @@ async function save() {
           </div>
           <AppToggle v-model="maint.enabled" :disabled="!data.can_manage">Aktifkan maintenance di <b class="font-mono">{{ data.maintenance.domain }}</b></AppToggle>
           <AppField label="Pesan untuk pengunjung" hint="Opsional. Kosong = pesan standar."><AppTextarea v-model="maint.message" rows="3" maxlength="300" :disabled="!data.can_manage || !maint.enabled" placeholder="Kami sedang memperbarui sistem. Mohon kembali sebentar lagi." /></AppField>
-          <AppField label="Selesai otomatis (opsional)" hint="Situs kembali normal sendiri pada waktu ini. Kosong = tetap maintenance sampai dimatikan."><AppInput v-model="maint.until" type="datetime-local" :disabled="!data.can_manage || !maint.enabled" /></AppField>
+          <AppField label="Selesai otomatis (opsional)" hint="Situs kembali normal sendiri pada waktu ini. Kosong = tetap maintenance sampai dimatikan."><AppDatePicker v-model="maint.until" type="datetime" :disabled="!data.can_manage || !maint.enabled" /></AppField>
           <div v-if="data.can_manage"><AppButton type="submit" :variant="maint.enabled ? 'danger' : 'primary'" :loading="busy">{{ maint.enabled ? 'Simpan & aktifkan maintenance' : 'Simpan (maintenance mati)' }}</AppButton></div>
         </form>
         <div class="grid content-start gap-3 rounded-md bg-surface-2 p-4 text-sm">

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\Payment\PaymentService;
 use App\Support\ErrorRate;
+use App\Support\Ops\Beat;
 use App\Support\Queues;
 use App\Support\Shipping\ShippingProvider;
 use Illuminate\Console\Command;
@@ -67,6 +68,9 @@ class Health extends Command
             $checks[] = ['label' => 'Job menunggu', 'value' => (string) $pending, 'ok' => $pending < 1000];
         } catch (Throwable $e) {
             $checks[] = ['label' => 'Antrean ('.config('queue.default').')', 'value' => mb_substr($e->getMessage(), 0, 120), 'ok' => false];
+        }
+        foreach (Beat::checks() as $c) {
+            $checks[] = $c;
         }
         $failed = DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count();
         $checks[] = ['label' => 'Job gagal 24 jam', 'value' => (string) $failed, 'ok' => $failed === 0];

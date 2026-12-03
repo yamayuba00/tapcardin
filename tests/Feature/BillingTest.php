@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\CardStatus;
 use App\Models\Invoice;
+use App\Models\PaymentEvent;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Services\Payment\PaymentService;
@@ -156,7 +157,7 @@ class BillingTest extends TestCase
         // tanda tangan salah / tanpa tanda tangan → ditolak
         $this->signedWebhook(['event_type' => 'webhook.test'], 'evt_bad', 'secret-lain')->assertStatus(400);
         $this->call('POST', 'http://localhost/webhooks/payment', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['event_type' => 'x']))->assertStatus(400);
-        $this->assertSame(0, \App\Models\PaymentEvent::count());
+        $this->assertSame(0, PaymentEvent::count());
     }
 
     public function test_return_urls_can_be_rebased_to_a_public_https_host_for_local_testing(): void

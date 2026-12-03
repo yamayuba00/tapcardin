@@ -45,10 +45,19 @@ class BioImageController extends WorkspaceController
         }
         $bytes = ImageResizer::webp($img, 82);
         $path = now()->format('Y/m').'/'.Str::lower(Str::random(32)).'.webp';
-        Storage::disk('bio')->put($path, $bytes, ['ContentType' => 'image/webp', 'CacheControl' => 'public, max-age=31536000, immutable']);
+        $put = ['ContentType' => 'image/webp', 'CacheControl' => 'public, max-age=31536000, immutable'];
+        Storage::disk('bio')->put($path, $bytes, $put);
+        // versi kecil untuk srcset (ponsel memuat 480/960 px, bukan 1600): {path tanpa .webp}-{lebar}.webp
+        $variants = [];
+        foreach (BioBlocks::VARIANTS as $side) {
+            if (imagesx($img) > $side + 40) {
+                Storage::disk('bio')->put(BioBlocks::variantPath($path, $side), ImageResizer::webp(ImageResizer::fit($img, $side), 78), $put);
+                $variants[] = $side;
+            }
+        }
 
         return response()->json(['data' => [
-            'path' => $path, 'url' => BioBlocks::imageUrl($path), 'w' => imagesx($img), 'h' => imagesy($img),
+            'path' => $path, 'url' => BioBlocks::imageUrl($path), 'w' => imagesx($img), 'h' => imagesy($img), 'v' => $variants,
         ]], 201);
     }
 }

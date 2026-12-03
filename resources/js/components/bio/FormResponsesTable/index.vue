@@ -1,4 +1,6 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // Tabel jawaban satu formulir bio: kolom dibangkitkan dari pertanyaan (berkunci ID) + Nama/Kontak/Waktu. Cari, filter
 // pilihan & tanggal, urut, halaman, dan ekspor CSV semuanya di server. Ponsel: DataTable menampilkan kartu bertumpuk.
 // Jawaban selalu dirender sebagai teks ({{ }}).
@@ -47,21 +49,19 @@ async function exportCsv() {
 
 <template>
   <div class="grid min-w-0 gap-4">
-    <form class="grid gap-3 rounded-md border border-line bg-surface p-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end" role="search" @submit.prevent="search">
-      <AppField label="Cari" class="lg:min-w-60 lg:flex-1">
-        <AppInput v-model="filters.q" placeholder="Nama, kontak, atau isi jawaban" maxlength="100" />
-      </AppField>
-      <AppField v-for="c in choice" :key="c.id" :label="c.label" class="lg:w-48">
-        <AppSelect v-model="filters[`opt_${c.id}`]" :options="c.options.map((o) => ({ value: o, label: o }))" placeholder="Semua" clearable :aria-label="`Saring ${c.label}`" />
-      </AppField>
-      <AppField label="Dari tanggal" class="lg:w-44"><AppInput v-model="filters.from" type="date" /></AppField>
-      <AppField label="Sampai tanggal" class="lg:w-44"><AppInput v-model="filters.to" type="date" /></AppField>
-      <div class="flex flex-wrap gap-2 sm:col-span-2">
-        <AppButton type="submit" variant="secondary"><Search class="size-5" /> Cari</AppButton>
+    <div class="grid gap-3">
+      <FilterBar
+        :filters="filters" search-placeholder="Cari nama, kontak, atau isi jawaban" :count="meta?.total ?? null" @search="search"
+        :fields="[
+          { key: 'range', label: 'Tanggal masuk', type: 'range', fromKey: 'from', toKey: 'to', primary: false },
+          ...choice.map((c) => ({ key: `opt_${c.id}`, label: c.label, type: 'select', options: c.options.map((o) => ({ value: o, label: o })) })),
+        ]"
+      />
+      <div>
         <AppButton v-if="form.can_export" variant="secondary" @click="exportCsv"><Download class="size-5" /> Unduh CSV</AppButton>
         <span v-else class="inline-flex min-h-11 items-center"><PlanLock inline text="Unduh CSV" :unlock="form.unlock ?? { name: upgrade }" /></span>
       </div>
-    </form>
+    </div>
 
     <DataTable class="min-w-0" :columns="columns" :rows="rows" :meta="meta" :sort="sort" :loading="loading" empty-text="Belum ada jawaban yang cocok." @sort="toggleSort" @page="goto" @per-page="setPerPage">
       <template #cell-name="{ row }">

@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\WorkerBeat;
+use App\Support\Ops\Beat;
 use Illuminate\Support\Facades\Schedule;
 
 /* BSD §7.5 — jadwal (WIB). Dijalankan oleh `php artisan schedule:work` di Supervisor. */
@@ -22,3 +24,7 @@ Schedule::command('tapcard:domains-recheck')->dailyAt('04:10')->timezone('Asia/J
 Schedule::command('tapcard:tickets-autoclose')->dailyAt('03:00')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('tapcard:orders-autodeliver')->dailyAt('03:20')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('tapcard:blasts')->everyMinute()->withoutOverlapping();
+
+// detak proses latar → dibaca tapcard:health & tapcard:watchdog (cron sistem)
+Schedule::call(fn () => Beat::stamp(Beat::SCHEDULER))->everyMinute()->name('ops-beat-scheduler');
+Schedule::job(new WorkerBeat)->everyMinute()->name('ops-beat-worker');

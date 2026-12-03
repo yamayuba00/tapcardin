@@ -1,0 +1,2 @@
+# /etc/cron.d/tapcard-watchdog — penjaga di luar supervisor: bila scheduler/worker/Reverb mati, kirim alarm & hentikan ping HEARTBEAT_URL.
+* * * * * www-data php /var/www/tapcard/current/artisan tapcard:watchdog >> /var/log/tapcard/watchdog.log 2>&1

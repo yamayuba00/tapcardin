@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Antrean tiket dukungan untuk staf: ringkasan (terlambat, belum ditugaskan, milik saya, rating), filter, dan tabel server-side.
 import { computed, onMounted, ref } from 'vue'
 import { MessageSquareText, Star } from 'lucide-vue-next'
@@ -66,12 +67,15 @@ const COLUMNS = [
     </div>
   </div>
 
-  <div class="flex flex-wrap items-center gap-3">
-    <AppSegmented v-model="list.filters.status" :options="statusOptions" label="Filter status" />
-    <AppSegmented v-model="list.filters.assignee" :options="assigneeOptions" label="Filter penanggung jawab" />
-    <div class="w-full sm:w-52"><AppSelect v-model="list.filters.priority" :options="priorityOptions" /></div>
-    <div class="w-full sm:w-56"><AppSelect v-model="list.filters.category" :options="categoryOptions" /></div>
-  </div>
+  <FilterBar
+    :filters="list.filters" views-key="admin-tickets" no-search :count="list.meta.value?.total ?? null" @search="list.search"
+    :fields="[
+      { key: 'status', label: 'Status', type: 'segmented', primary: true, options: statusOptions, default: 'open' },
+      { key: 'assignee', label: 'Penanggung jawab', type: 'segmented', options: assigneeOptions },
+      { key: 'priority', label: 'Prioritas', type: 'select', options: priorityOptions },
+      { key: 'category', label: 'Kategori', type: 'select', options: categoryOptions },
+    ]"
+  />
 
   <DataTable
     :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"

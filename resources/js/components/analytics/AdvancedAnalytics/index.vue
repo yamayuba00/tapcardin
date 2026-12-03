@@ -1,4 +1,5 @@
 <script setup>
+import AppDatePicker from '@/components/ui/AppDatePicker/index.vue'
 // Analitik lanjutan (Pro+): sumber kunjungan (NFC / QR / tautan / langsung), UTM, kota, perangkat, dan klik per
 // tombol/blok. Data dari ringkasan harian server (card_daily_dims), difilter rentang tanggal di server; unduh CSV.
 // Paket lain: penjelasan singkat + "Buka di paket Pro+".
@@ -89,8 +90,8 @@ async function exportCsv() {
 
     <template v-else>
       <form class="grid gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-end" @submit.prevent>
-        <AppField label="Dari tanggal"><AppInput v-model="filters.from" type="date" :max="filters.to" /></AppField>
-        <AppField label="Sampai tanggal"><AppInput v-model="filters.to" type="date" :min="filters.from" :max="today" /></AppField>
+        <AppField label="Dari tanggal"><AppDatePicker v-model="filters.from" type="date" :max="filters.to" /></AppField>
+        <AppField label="Sampai tanggal"><AppDatePicker v-model="filters.to" type="date" :min="filters.from" :max="today" /></AppField>
         <AppField label="Kartu"><AppSelect v-model="filters.card" :options="cardOptions" :searchable="false" aria-label="Kartu" /></AppField>
         <AppButton variant="secondary" :loading="exporting" @click="exportCsv"><Download class="size-5" /> Unduh CSV</AppButton>
       </form>

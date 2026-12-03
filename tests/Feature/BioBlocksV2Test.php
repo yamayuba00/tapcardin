@@ -8,6 +8,7 @@ use App\Http\Controllers\Workspace\FormResponseController;
 use App\Models\Card;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Bio\BioBlocks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -62,6 +63,8 @@ class BioBlocksV2Test extends TestCase
             ['type' => 'faq', 'data' => ['items' => [['q' => self::XSS, 'a' => 'Ya.']]]],
             ['type' => 'testimonial', 'data' => ['items' => [['name' => 'Budi', 'role' => 'Pelanggan', 'quote' => self::XSS]]]],
             ['type' => 'countdown', 'data' => ['label' => 'Promo', 'target' => '2027-01-15T19:30']],
+            ['type' => 'pricing', 'data' => ['items' => [['name' => self::XSS, 'price' => '150000', 'unit' => '/jam'], ['name' => 'Konsultasi', 'price' => '']]]],
+            ['type' => 'hours', 'data' => ['note' => 'Tutup tanggal merah', 'days' => array_merge(array_fill(0, 6, ['closed' => false, 'open' => '09:00', 'close' => '17:00']), [['closed' => true]])]],
         ];
         $saved = $this->save($id, $page, $blocks)->assertOk()->json('data.blocks');
         $this->assertSame(self::XSS, $saved[0]['data']['text'], 'teks disimpan apa adanya, dirender sebagai teks');
@@ -112,6 +115,9 @@ class BioBlocksV2Test extends TestCase
         $this->rejects($this->save($id, $page, [['type' => 'faq', 'data' => ['items' => [['q' => 'Tanya', 'a' => ' ']]]]]), 'blocks.0.data.items.0.a');
         $this->rejects($this->save($id, $page, [['type' => 'testimonial', 'data' => ['items' => [['name' => '', 'quote' => 'x']]]]]), 'blocks.0.data.items.0.name');
         $this->rejects($this->save($id, $page, [['type' => 'heading', 'data' => ['text' => '']]]), 'blocks.0.data.text');
+        $this->rejects($this->save($id, $page, [['type' => 'pricing', 'data' => ['items' => [['name' => 'A', 'price' => '1e5']]]]]), 'blocks.0.data.items.0.price');
+        $this->rejects($this->save($id, $page, [['type' => 'hours', 'data' => ['days' => [['closed' => false, 'open' => '09:00', 'close' => '17:00']]]]]), 'blocks.0.data.days');
+        $this->rejects($this->save($id, $page, [['type' => 'hours', 'data' => ['days' => array_fill(0, 7, ['closed' => false, 'open' => '25:00', 'close' => '17:00'])]]]), 'blocks.0.data.days.0');
     }
 
     public function test_image_upload_accepts_real_images_only_and_reencodes(): void
@@ -123,6 +129,10 @@ class BioBlocksV2Test extends TestCase
         $res = $this->post($url, ['image' => UploadedFile::fake()->image('foto.png', 2400, 1200)], ['Accept' => 'application/json'])->assertCreated();
         $this->assertMatchesRegularExpression('#^\d{4}/\d{2}/[a-z0-9]{32}\.webp$#', $res->json('data.path'));
         $this->assertSame([1600, 800], [$res->json('data.w'), $res->json('data.h')], 'diperkecil ke 1600 px, rasio tetap');
+        $this->assertSame([480, 960], $res->json('data.v'), 'versi kecil untuk srcset');
+        foreach ([480, 960] as $side) {
+            Storage::disk('bio')->assertExists(BioBlocks::variantPath($res->json('data.path'), $side));
+        }
         Storage::disk('bio')->assertExists($res->json('data.path'));
         $this->assertSame('image/webp', (new \finfo(FILEINFO_MIME_TYPE))->buffer(Storage::disk('bio')->get($res->json('data.path'))));
 
@@ -132,7 +142,7 @@ class BioBlocksV2Test extends TestCase
         foreach ([$svg, $html, $gifPng] as $file) {
             $this->rejects($this->post($url, ['image' => $file], ['Accept' => 'application/json']), 'image');
         }
-        $this->assertCount(1, Storage::disk('bio')->allFiles());
+        $this->assertCount(3, Storage::disk('bio')->allFiles(), 'gambar utama + 2 versi kecil; file ditolak tidak tersimpan');
 
         // bukan pemilik profil → 404
         $other = $this->makeUser('lain@example.com', 'Lain');

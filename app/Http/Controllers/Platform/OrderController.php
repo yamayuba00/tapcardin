@@ -20,10 +20,10 @@ use App\Support\OrderRisk;
 use App\Support\Qr\SvgRenderer;
 use App\Support\Shipping\ShippingProvider;
 use App\Support\Shipping\Waybill;
-use Illuminate\Validation\Rule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Panel → Pesanan (platform.orders.*): pesanan kartu & lanyard dari pelanggan.

@@ -1,4 +1,5 @@
 import { config } from '@/config'
+import { sharedByKey } from '@/lib/inflight'
 
 // Klien HTTP (fetch) dengan CSRF & error seragam BSD §8.1 `{error:{code,message,fields}}`.
 
@@ -29,7 +30,16 @@ export const setUnauthenticatedHandler = (fn) => (onUnauthenticated = fn)
  * @param {string} url
  * @param {object|FormData} [body]
  */
-export async function request(method, url, body) {
+const sharedGet = sharedByKey((url) => send('GET', url))
+
+export function request(method, url, body) {
+  // GET identik yang sedang berjalan dipakai bersama (router guard + halaman + komponen memanggil URL yang sama
+  // bersamaan → satu permintaan jaringan). Tiap pemanggil menerima salinan sendiri agar mutasi data tidak saling mengganggu.
+  if (method !== 'GET') return send(method, url, body)
+  return sharedGet(url, url).then((data) => (data === null || typeof data !== 'object' ? data : structuredClone(data)))
+}
+
+async function send(method, url, body) {
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
   const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
   // Laravel memperbarui cookie XSRF-TOKEN di setiap respons, jadi token tetap valid setelah login/logout.

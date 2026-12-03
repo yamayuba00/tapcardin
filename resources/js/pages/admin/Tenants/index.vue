@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // PL-02 — workspace dipisah per tab: Perusahaan (subdomain, kartu aktif/maks, masa aktif 6 bulan) & Perorangan.
 import { computed, ref } from 'vue'
 import { Plus, Search } from 'lucide-vue-next'
@@ -52,11 +53,10 @@ function badge(t) {
     <template v-if="company">Langganan workspace & subdomain per 6 bulan, dibedakan batas kartu aktif. Kartu fisik dipesan terpisah.</template>
     <template v-else>Workspace pribadi tiap pengguna di app. Paket bulanan / tahunan.</template>
   </p>
-  <form class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" @submit.prevent="search">
-    <AppInput v-model="filters.q" type="search" :placeholder="company ? 'Nama, subdomain, atau email owner' : 'Nama atau email'" aria-label="Cari workspace" class="col-span-2 sm:max-w-xs" />
-    <AppSelect v-model="filters.status" placeholder="Semua status" :options="STATUSES" class="sm:!w-56" aria-label="Status" />
-    <AppButton type="submit" variant="secondary"><Search class="size-5" /> Cari</AppButton>
-  </form>
+  <FilterBar
+    :filters="filters" views-key="admin-tenants" :search-placeholder="company ? 'Cari nama, subdomain, atau email owner' : 'Cari nama atau email'" :count="list.meta.value?.total ?? null" @search="search"
+    :fields="[{ key: 'status', label: 'Status', type: 'select', options: STATUSES, primary: true }]"
+  />
 
   <DataTable
     dense :columns="COLUMNS" :rows="list.rows.value" :meta="list.meta.value" :sort="list.sort.value" :loading="list.loading.value"
