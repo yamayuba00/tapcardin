@@ -3,7 +3,7 @@
 // Penjualan langsung (aktivasi di tempat): tandai pembayaran QRIS / manual.
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CopyPlus, Eye, RefreshCw, UserCheck, Wallet } from 'lucide-vue-next'
+import { CopyPlus, Eye, MapPinned, RefreshCw, UserCheck, Wallet } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
@@ -80,6 +80,7 @@ async function reissue() {
           <AppBadge tone="outline">{{ card.serial ?? card.short_code }}</AppBadge>
         </div>
       </template>
+      <AppButton variant="secondary" :to="{ path: '/track', query: { q: card.serial } }"><MapPinned class="size-5" /> Lacak</AppButton>
       <AppButton variant="secondary" :href="card.url" target="_blank" rel="noopener"><Eye class="size-5" /> Buka resolver</AppButton>
     </PageHeader>
 
@@ -178,7 +179,7 @@ async function reissue() {
       <AppPanel title="Tap terbaru">
         <ul>
           <li v-for="(t, i) in card.taps" :key="i" class="flex justify-between gap-3 border-b border-line py-3 last:border-b-0">
-            <div><span class="block font-medium uppercase">{{ t.source }} · {{ t.device }}</span><span class="text-sm text-muted">{{ t.city ?? 'Kota tidak diketahui' }}</span></div>
+            <div><span class="block font-medium uppercase">{{ t.source }} · {{ t.device }}<template v-if="t.browser"> · {{ t.browser }}</template></span><span class="text-sm text-muted">{{ [t.city, t.country].filter(Boolean).join(', ') || 'Kota tidak diketahui' }}</span></div>
             <span class="font-mono text-sm">{{ dateTime(t.at) }}</span>
           </li>
           <li v-if="!card.taps.length" class="text-muted">Belum ada tap.</li>

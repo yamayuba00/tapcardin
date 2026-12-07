@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Landing page (domain utama). Urutan bagian = urutan pertanyaan pengunjung: ini apa (hero: kartu asli + hasil tap)
 // → bagaimana cara kerjanya → untuk siapa → kartu digital vs fisik → desain → bio link → setelah tap → perusahaan
 // → pesan cetak → kenapa beralih → harga → keandalan → FAQ → mulai.
@@ -293,7 +294,7 @@ const RELIABLE = [
             </article>
             <article v-reveal class="st-1 lift-card grid content-start gap-4 rounded-lg border border-accent bg-bg p-6">
               <span class="flex items-center gap-3"><Nfc class="size-7 text-accent-text" aria-hidden="true" /><h3 class="font-display text-2xl font-bold">Kartu fisik NFC</h3></span>
-              <p class="font-display text-[32px] font-bold">{{ cardFrom ? `Mulai ${rupiah(cardFrom)}` : '—' }} <span class="text-base font-normal text-muted">per kartu</span></p>
+              <p class="font-display text-[32px] font-bold">{{ cardFrom ? `Mulai ${rupiah(cardFrom)}` : '—' }} <span class="text-base font-normal whitespace-nowrap text-muted">per kartu</span></p>
               <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
                 <dt class="text-muted">Ukuran</dt><dd>85,6 × 54 mm (seukuran kartu ATM), cetak penuh dua sisi</dd>
                 <dt class="text-muted">Teknologi</dt><dd>Chip NFC + QR di setiap kartu — tanpa baterai</dd>

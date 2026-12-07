@@ -3,6 +3,8 @@
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\TenantInviteController;
+use App\Http\Controllers\Mobile\MobileAuthController;
+use App\Http\Controllers\Public\WellKnownController;
 use App\Http\Controllers\Workspace\ActivationController;
 use App\Http\Controllers\Workspace\AddonController;
 use App\Http\Controllers\Workspace\AnalyticsController;
@@ -52,6 +54,20 @@ Route::controller(AuthController::class)->prefix('api/auth')->group(function () 
     Route::post('/dev', 'dev')->middleware('throttle:30,1')->name('auth.dev');
     Route::post('/logout', 'logout')->name('logout');
 });
+// Aplikasi native: login kartu/Google → token bearer; perangkat & push. Selebihnya memakai /api/* yang sama dengan header Authorization.
+Route::controller(MobileAuthController::class)->prefix('api/mobile')->name('mobile.')->group(function () {
+    Route::get('/config', 'config')->middleware('throttle:60,1')->name('config');
+    Route::post('/login/card', 'card')->middleware('throttle:10,1')->name('login.card');
+    Route::post('/login/google', 'google')->middleware('throttle:20,1')->name('login.google');
+    Route::middleware('auth')->group(function () {
+        Route::post('/logout', 'logout')->name('logout');
+        Route::get('/devices', 'devices')->name('devices');
+        Route::delete('/devices/{id}', 'revoke')->where('id', 'all|[0-9]+')->name('devices.revoke');
+        Route::post('/push-token', 'push')->middleware('throttle:30,1')->name('push');
+    });
+});
+Route::get('/.well-known/apple-app-site-association', [WellKnownController::class, 'apple'])->name('wk.apple');
+Route::get('/.well-known/assetlinks.json', [WellKnownController::class, 'android'])->name('wk.android');
 // Undangan karyawan (host perusahaan): cek tautan & aktivasi — tamu belum punya sesi
 Route::controller(TenantInviteController::class)->prefix('api/invites')->name('invites.')->group(function () {
     Route::get('/{token}', 'show')->middleware('throttle:60,1')->name('show');

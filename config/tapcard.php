@@ -59,6 +59,16 @@ return [
         'remind_hours' => (int) env('ALERT_REMIND_HOURS', 6),
     ],
 
+    // Aplikasi native (iOS/Android): login token, versi minimum, dan tautan universal ke aplikasi.
+    'mobile' => [
+        'min_version' => env('MOBILE_MIN_VERSION', ''),       // mis. 1.2.0 — versi lebih lama mendapat 426 upgrade_required
+        'latest_version' => env('MOBILE_LATEST_VERSION', ''),
+        'google_client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('MOBILE_GOOGLE_CLIENT_IDS', ''))))),
+        'ios_app_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('MOBILE_IOS_APP_IDS', ''))))),   // TEAMID.id.tapco.app
+        'android_package' => env('MOBILE_ANDROID_PACKAGE', ''),                                                              // id.tapco.app
+        'android_sha256' => array_values(array_filter(array_map('trim', explode(',', (string) env('MOBILE_ANDROID_SHA256', ''))))),
+    ],
+
     // Cache halaman kartu publik (/c/{token}). 0 = mati (bawaan): tiap tap mencatat di server dan HTML tidak di-cache.
     // > 0 = HTML profil aktif (tanpa pixel) boleh di-cache edge/Nginx `ttl` detik, tap dicatat beacon dari browser —
     // beban PHP per tap turun drastis. Perubahan profil tampil paling lama `ttl` detik kemudian. Lihat deploy/nginx/card-cache.conf.

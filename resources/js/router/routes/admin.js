@@ -18,6 +18,7 @@ export default [
       { path: 'tenants/:id', name: 'tenant-detail', component: page('TenantDetail'), meta: { title: 'Workspace', nav: 'tenants', perm: 'tenants.view' } },
       { path: 'users', name: 'users', component: page('Users'), meta: { prefetch: true, title: 'Pengguna', nav: 'users', perm: 'users.view' } },
       { path: 'users/:id', name: 'user-detail', component: page('UserDetail'), meta: { title: 'Pengguna', nav: 'users', perm: 'users.view' } },
+      { path: 'track', name: 'track-card', component: page('TrackCard'), meta: { title: 'Lacak kartu', nav: 'track', perm: 'cards.view' } },
       { path: 'cards', name: 'cards', component: page('Cards'), meta: { title: 'Kartu', nav: 'cards', perm: 'cards.view' } },
       { path: 'aktivasi-kartu', name: 'card-activation', component: page('FieldActivation'), meta: { title: 'Jual kartu', nav: 'field', perm: 'cards.manage' } },
       { path: 'field-activation', redirect: '/aktivasi-kartu' },

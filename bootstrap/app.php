@@ -2,12 +2,14 @@
 
 use App\Exceptions\ApiError;
 use App\Http\Controllers\SpaController;
+use App\Http\Middleware\AuthenticateMobileToken;
 use App\Http\Middleware\BioDomainHost;
 use App\Http\Middleware\CaddyAskMiddleware;
 use App\Http\Middleware\EnsureCardOrderingOpen;
 use App\Http\Middleware\EnsureNotBlocked;
 use App\Http\Middleware\EnsurePlatformStaff;
 use App\Http\Middleware\MainDomainMaintenance;
+use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequireTapApiKey;
 use App\Http\Middleware\ResolveWorkspace;
 use App\Http\Middleware\SecurityHeaders;
@@ -38,6 +40,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Maintenance hanya untuk domain utama (subdomain tidak tersentuh); dipasang sebelum CaddyAsk di bawah → berjalan sesudahnya
         $middleware->prepend(MainDomainMaintenance::class);
+        // Token bearer aplikasi native: sebelum sesi/auth, agar seluruh /api/* menerima login token
+        $middleware->prepend(AuthenticateMobileToken::class);
         // Caddy on-demand TLS bertanya sebelum routing (agar tidak tertangkap rute host); lihat CaddyAskMiddleware
         $middleware->prepend(CaddyAskMiddleware::class);
         // Caddy berjalan di depan di server yang sama: percayai X-Forwarded-* dari loopback saja (IP klien & https asli)
@@ -56,7 +60,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // API murni: tamu mendapat 401 JSON; SPA sendiri yang mengarahkan ke /login.
         $middleware->redirectGuestsTo('/login');
         // Webhook gateway pembayaran (v1) tidak memakai CSRF.
-        $middleware->preventRequestForgery(except: ['webhooks/*']);
+        // Login aplikasi native (guest, dibatasi throttle) tidak membawa cookie → tanpa CSRF; permintaan bearer ditangani PreventRequestForgery sendiri.
+        $middleware->preventRequestForgery(except: ['webhooks/*', 'api/mobile/login/*']);
+        $middleware->web(replace: [Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => PreventRequestForgery::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // ApiError = error bisnis yang diharapkan (4xx, sudah dijawab ke klien) — bukan bug, jangan masuk log.

@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // LD-05 — daftar "Terlambat / Hari ini / Mendatang / Selesai" (server-side). Selesaikan, tunda, buka lagi, atau hapus dari baris.
 import { computed, ref } from 'vue'
 import { Check, MessageCircle, Phone, Trash2 } from 'lucide-vue-next'
@@ -102,7 +103,7 @@ const waUrl = (r) => followupWhatsAppUrl(r.lead?.phone, FOLLOWUP_WA_TEMPLATE)
           <span class="font-mono text-xs text-muted">{{ m.overdue }} terlambat · {{ m.today }} hari ini · {{ m.open }} terbuka</span>
         </button>
       </div>
-      <AppSelect v-model="list.filters.member" :options="memberOptions" searchable placeholder="Semua anggota" aria-label="Filter penanggung jawab" />
+      <FilterBar :filters="list.filters" no-search @search="list.search" :fields="[{ key: 'member', label: 'Penanggung jawab', type: 'select', primary: true, searchable: true, options: memberOptions }]" />
     </div>
   </template>
 

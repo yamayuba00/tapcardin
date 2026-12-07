@@ -23,6 +23,9 @@ final class WebhookSender
 
     private const RESPONSE_MAX = 2048;
 
+    /** Batas ukuran balasan penerima (curl menghentikan unduhan bila Content-Length melebihi ini). */
+    private const BODY_LIMIT = 1_048_576;
+
     public function attempt(WebhookDelivery $d, bool $retry = true): ?int
     {
         $ep = $d->endpoint;
@@ -40,7 +43,7 @@ final class WebhookSender
             $target = WebhookUrl::resolve($ep->url);
             $ts = now()->timestamp;
             $res = Http::timeout(5)->connectTimeout(2)->withoutRedirecting()
-                ->withOptions(['curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$target['ip']}"]]])
+                ->withOptions(['curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$target['ip']}"], CURLOPT_MAXFILESIZE => self::BODY_LIMIT]])
                 ->withHeaders([
                     'User-Agent' => 'TapCard-Webhooks/1.0',
                     'X-TapCard-Event' => $d->type,
@@ -59,7 +62,9 @@ final class WebhookSender
         } catch (InvalidWebhookUrl $e) {
             $error = $e->getMessage();
         } catch (ConnectionException $e) {
-            $error = 'Tidak bisa terhubung: '.Str::limit($e->getMessage(), 200);
+            $error = str_contains($e->getMessage(), 'cURL error 63')
+                ? 'Balasan penerima terlalu besar (> 1 MB). Balas ringkas (mis. 200 OK) dan proses di latar.'
+                : 'Tidak bisa terhubung: '.Str::limit($e->getMessage(), 200);
         } catch (Throwable $e) {
             $error = 'Galat: '.Str::limit($e->getMessage(), 200);
         }

@@ -6,7 +6,8 @@
         "build": "vite build && vite build --ssr",
         "dev": "vite",
         "test": "node --test \"resources/js/**/*.test.js\"",
-        "hooks": "git config core.hooksPath .githooks"
+        "hooks": "git config core.hooksPath .githooks",
+        "e2e": "playwright test"
     },
     "dependencies": {
         "altcha": "3.4.0",
@@ -19,6 +20,8 @@
         "vue-router": "^4.6.4"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
+        "@playwright/test": "^1.65.2",
         "@tailwindcss/vite": "^4.3.3",
         "@vitejs/plugin-vue": "^6.0.0",
         "laravel-vite-plugin": "^3.1",

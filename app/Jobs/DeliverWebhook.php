@@ -32,6 +32,16 @@ class DeliverWebhook implements ShouldQueue
         if (! $d || in_array($d->status, ['success', 'failed'], true)) {
             return;
         }
+        // pemutus sirkuit: penerima sedang mati → jangan menghabiskan worker bersama (5 dtk per percobaan × ribuan event);
+        // antre ulang setelah jeda sebagai job BARU (percobaan job ini tidak terpakai). Hanya untuk delivery yang masih muda.
+        $ep = $d->endpoint;
+        if ($ep && $ep->is_active && $d->type !== 'ping' && $ep->failure_count >= Webhooks::BREAKER_AT
+            && $ep->last_failure_at?->gt(now()->subSeconds(Webhooks::BREAKER_COOLDOWN))
+            && $d->created_at?->gt(now()->subHours(Webhooks::BREAKER_MAX_AGE_HOURS))) {
+            self::dispatch($d->id)->delay(now()->addSeconds(Webhooks::BREAKER_COOLDOWN));
+
+            return;
+        }
         // satu pengirim per delivery: job ganda (antrean dipulihkan, kirim ulang bersamaan) tidak boleh mengirim dua kali
         $lock = Cache::lock('webhook:send:'.$this->deliveryId, 30);
         if (! $lock->get()) {

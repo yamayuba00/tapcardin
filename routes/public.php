@@ -3,6 +3,7 @@
 use App\Http\Controllers\Public\CardResolverController;
 use App\Http\Controllers\Public\PublicCardController;
 use App\Http\Controllers\Public\PublicFormController;
+use App\Http\Controllers\Public\WellKnownController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -20,6 +21,9 @@ Route::middleware('throttle:tap')->where(['token' => '[0-9A-Za-z]{10}'])->group(
     // QR kartu digital yang berganti berkala (paket Free)
     Route::get('/s/{code}', [CardResolverController::class, 'shared'])->where('code', '[0-9A-Za-z]{12}')->name('card.shared');
 });
+
+Route::get('/.well-known/apple-app-site-association', [WellKnownController::class, 'apple'])->name('tap.wk.apple');
+Route::get('/.well-known/assetlinks.json', [WellKnownController::class, 'android'])->name('tap.wk.android');
 
 Route::controller(PublicCardController::class)->where(['token' => '[0-9A-Za-z]{10}'])->group(function () {
     Route::post('/api/c/{token}/connect', 'connect')->middleware('throttle:connect')->name('card.connect');

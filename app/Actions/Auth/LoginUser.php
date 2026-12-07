@@ -16,6 +16,12 @@ final class LoginUser
 
     public function byEmail(string $email, ?string $name = null, ?string $googleId = null, bool $remember = true): User
     {
+        return $this->login($this->userFor($email, $name, $googleId), $remember);
+    }
+
+    /** Temukan atau buat akun dari email (+ id Google) TANPA memulai sesi — dipakai login token aplikasi native. */
+    public function userFor(string $email, ?string $name = null, ?string $googleId = null): User
+    {
         $user = User::whereRaw('lower(email) = ?', [strtolower($email)])->first();
         if ($googleId) {
             $user = User::where('google_id', $googleId)->first() ?? $user;
@@ -28,7 +34,7 @@ final class LoginUser
             $user->forceFill(['google_id' => $googleId])->save();
         }
 
-        return $this->login($user, $remember);
+        return $user;
     }
 
     public function login(User $user, bool $remember): User

@@ -77,9 +77,37 @@ class CardController extends PlatformController
             ] : null,
             'history' => CardStatusHistory::where('card_id', $card->id)->latest('id')->get()
                 ->map(fn ($h) => ['from' => $h->from_status, 'to' => $h->to_status, 'reason' => $h->reason, 'at' => self::dt($h->created_at)]),
-            'taps' => Tap::acrossTenants()->where('card_id', $card->id)->latest('created_at')->limit(15)->get()
-                ->map(fn ($t) => ['source' => $t->source->value, 'device' => $t->device, 'city' => $t->city, 'at' => self::dt($t->created_at)]),
+            'taps' => Tap::acrossTenants()->where('card_id', $card->id)->latest('created_at')->limit(15)->get()->map(self::tapRow(...)),
+            'contact' => $card->holder ? ['name' => $card->holder->name, 'email' => $card->holder->email, 'phone' => $card->holder->phone] : null,
+            'trace' => $this->trace($card),
         ]);
+    }
+
+    private static function tapRow(Tap $t): array
+    {
+        return ['source' => $t->source->value, 'device' => $t->device, 'browser' => $t->browser, 'city' => $t->city, 'country' => $t->country, 'at' => self::dt($t->created_at)];
+    }
+
+    /**
+     * Pelacakan kartu (hilang/dicuri): tap terakhir + semua tap sejak dilaporkan hilang. Pemegang kartu tidak melihat ini —
+     * hanya staf panel (izin `cards.view`). Tap dari kartu hilang tetap tercatat dan memberi tahu pemilik (RecordTap).
+     *
+     * @return array{serial:string, lost_at:?string, last_seen:?array, taps_since_lost:int, places_since_lost:int, since_lost:list<array>}
+     */
+    private function trace(Card $card): array
+    {
+        $taps = fn () => Tap::acrossTenants()->where('card_id', $card->id);
+        $lostAt = $card->status === CardStatus::Lost ? $card->lost_at : null;
+        $since = $lostAt ? $taps()->where('created_at', '>=', $lostAt) : null;
+
+        return [
+            'serial' => $card->serial(),
+            'lost_at' => self::dt($lostAt),
+            'last_seen' => ($t = $taps()->latest('created_at')->first()) ? self::tapRow($t) : null,
+            'taps_since_lost' => $since ? (clone $since)->count() : 0,
+            'places_since_lost' => $since ? (int) (clone $since)->whereNotNull('city')->distinct()->count('city') : 0,
+            'since_lost' => $since ? (clone $since)->latest('created_at')->limit(30)->get()->map(self::tapRow(...))->all() : [],
+        ];
     }
 
     public function status(Request $request, string $token, ChangeCardStatus $status): JsonResponse

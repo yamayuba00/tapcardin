@@ -23,6 +23,14 @@ final class Webhooks
 {
     public const QUEUE = Queues::WEBHOOKS;
 
+    /** Pemutus sirkuit per endpoint: gagal berturut-turut sebanyak ini + gagal terakhir < jeda → delivery lain menunggu (tanpa menahan worker). */
+    public const BREAKER_AT = 5;
+
+    public const BREAKER_COOLDOWN = 120; // detik
+
+    /** Delivery yang lebih tua dari ini tetap dicoba walau sirkuit terbuka (jangan menunda tanpa batas). */
+    public const BREAKER_MAX_AGE_HOURS = 6;
+
     /** Jeda percobaan ulang setelah gagal ke-1..6 (detik): 1m, 5m, 30m, 2j, 6j, 12j. */
     public const BACKOFF = [60, 300, 1800, 7200, 21600, 43200];
 

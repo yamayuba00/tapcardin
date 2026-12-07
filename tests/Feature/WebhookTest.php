@@ -26,6 +26,7 @@ use App\Support\Webhooks\Webhooks;
 use App\Support\Webhooks\WebhookSender;
 use App\Tenancy\CurrentTenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -245,6 +246,57 @@ class WebhookTest extends TestCase
         Queue::assertPushed(DeliverWebhook::class, fn ($j) => $j->deliveryId === $stuckPending->id);
         Queue::assertPushed(DeliverWebhook::class, fn ($j) => $j->deliveryId === $stuckRetry->id);
         Queue::assertNotPushed(DeliverWebhook::class, fn ($j) => in_array($j->deliveryId, [$fresh->id, $waiting->id, $done->id], true));
+    }
+
+    public function test_circuit_breaker_defers_deliveries_to_a_failing_endpoint_without_network_calls(): void
+    {
+        Http::fake(['hook.example.com/*' => Http::response('ok', 200)]);
+        $this->actingAs($this->owner);
+        $e = $this->endpoint();
+        $ep = WebhookEndpoint::acrossTenants()->where('public_id', $e['id'])->first();
+        $mk = fn () => WebhookDelivery::create(['tenant_id' => $this->org->id, 'endpoint_id' => $ep->id, 'event_id' => 'evt_'.uniqid(), 'type' => 'lead.created', 'body' => '{}']);
+        $run = function (WebhookDelivery $d) {
+            $job = new DeliverWebhook($d->id);
+            $job->withFakeQueueInteractions();
+            $job->handle(app(WebhookSender::class));
+        };
+
+        // sirkuit terbuka: gagal 5x berturut-turut, baru saja → tidak ada panggilan jaringan, job baru ditunda
+        $ep->forceFill(['failure_count' => Webhooks::BREAKER_AT, 'last_failure_at' => now()])->save();
+        Queue::fake();
+        $run($d1 = $mk());
+        Http::assertNothingSent();
+        Queue::assertPushed(DeliverWebhook::class, fn ($j) => $j->deliveryId === $d1->id && $j->delay !== null);
+        $this->assertSame('pending', $d1->fresh()->status);
+
+        // jeda lewat → dicoba lagi (sirkuit setengah terbuka), sukses menutup sirkuit
+        Queue::fake();
+        $ep->forceFill(['last_failure_at' => now()->subSeconds(Webhooks::BREAKER_COOLDOWN + 5)])->save();
+        $run($d2 = $mk());
+        Http::assertSentCount(1);
+        $this->assertSame('success', $d2->fresh()->status);
+        $this->assertSame(0, $ep->fresh()->failure_count);
+
+        // delivery tua (> 6 jam) tetap dicoba walau sirkuit terbuka — tidak ditunda tanpa batas
+        $ep->forceFill(['failure_count' => Webhooks::BREAKER_AT, 'last_failure_at' => now()])->save();
+        $old = $mk();
+        $old->forceFill(['created_at' => now()->subHours(Webhooks::BREAKER_MAX_AGE_HOURS + 1)])->save();
+        $run($old);
+        Http::assertSentCount(2);
+
+        // uji kirim (ping) tidak pernah tertahan sirkuit
+        $ep->forceFill(['failure_count' => Webhooks::BREAKER_AT, 'last_failure_at' => now()])->save();
+        $this->api('POST', "/webhooks/{$e['id']}/test")->assertOk()->assertJsonPath('data.status', 'success');
+    }
+
+    public function test_oversized_receiver_response_is_reported_clearly(): void
+    {
+        Http::fake(['hook.example.com/*' => fn () => throw new ConnectionException('cURL error 63: Maximum file size exceeded')]);
+        $this->actingAs($this->owner);
+        $e = $this->endpoint();
+        $d = $this->api('POST', "/webhooks/{$e['id']}/test")->assertOk()->json('data');
+        $this->assertSame('failed', $d['status']);
+        $this->assertStringContainsString('terlalu besar', $d['error']);
     }
 
     public function test_job_does_not_send_while_another_worker_holds_the_delivery_lock(): void

@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\CardStatus;
+use App\Jobs\RecordTap;
+use App\Jobs\TapContext;
 use App\Models\Batch;
 use App\Models\Card;
 use App\Models\Role;
 use App\Models\StaffAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** PRD §10.9 / AFD F-04 — API panel pemilik, peran platform, alur produksi ujung ke ujung. */
@@ -254,5 +257,37 @@ class PlatformTest extends TestCase
         $this->assertSame($old->profile_id, $new->fresh()->profile_id);
         $this->assertSame(CardStatus::Revoked, $old->fresh()->status);
         $this->getJson($this->host('tap', "/api/c/{$old->card_token}"))->assertJsonPath('data.state', 'inactive');
+    }
+
+    public function test_card_trace_gives_last_seen_and_taps_since_it_was_reported_lost(): void
+    {
+        $this->actingAs($this->staff('production'));
+        $owner = $this->makeUser('pemilik2@example.com', 'Pemilik Dua');
+        $card = $this->makeCard(CardStatus::Active, $owner);
+        $tap = function (string $city, \DateTimeInterface $at) use ($card) {
+            RecordTap::dispatchSync($card->tenant_id, $card->id, new TapContext(
+                source: 'nfc', sunResult: null, ipHash: str_repeat('a', 64), visitorHash: str_repeat('b', 64), country: 'ID', city: $city,
+                device: 'ios', browser: 'Safari', at: $at->format(DATE_ATOM), id: (string) Str::ulid(),
+            ));
+        };
+
+        $before = $this->api('GET', "/cards/{$card->card_token}")->assertOk()->assertJsonPath('data.serial', $card->serial())
+            ->assertJsonPath('data.contact.name', 'Pemilik Dua')->assertJsonPath('data.trace.lost_at', null)->json('data');
+        $this->assertSame([], $before['trace']['since_lost']);
+        $this->assertNull($before['trace']['last_seen']);
+
+        $tap('Jakarta', now()->subDays(2));
+        $card->update(['status' => CardStatus::Lost, 'lost_at' => now()->subDay()]);
+        $tap('Bandung', now()->subHours(12));
+        $tap('Bandung', now()->subHours(3));
+        $tap('Surabaya', now()->subHour());
+
+        $t = $this->api('GET', "/cards/{$card->card_token}")->assertOk()->json('data.trace');
+        $this->assertNotNull($t['lost_at']);
+        $this->assertSame(3, $t['taps_since_lost'], 'tap sebelum dilaporkan hilang tidak dihitung');
+        $this->assertSame(2, $t['places_since_lost']);
+        $this->assertSame('Surabaya', $t['last_seen']['city']);
+        $this->assertSame(['Surabaya', 'Bandung', 'Bandung'], array_column($t['since_lost'], 'city'));
+        $this->assertSame(['ID', 'Safari'], [$t['last_seen']['country'], $t['last_seen']['browser']]);
     }
 }

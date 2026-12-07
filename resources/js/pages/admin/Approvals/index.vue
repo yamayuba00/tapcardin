@@ -1,4 +1,5 @@
 <script setup>
+import FilterBar from '@/components/common/FilterBar/index.vue'
 // Persetujuan & tinjauan keuangan: (1) permintaan aksi sensitif (lunas manual, batal invoice, beri paket) yang harus
 // disetujui ORANG LAIN, (2) refund (diputuskan → transfer ke pembayar asal dicatat), (3) pembayaran bermasalah.
 import { reactive, ref } from 'vue'
@@ -74,7 +75,7 @@ const needsNote = () => ['reject', 'resolve'].includes(modal.value?.kind)
 
   <!-- permintaan -->
   <template v-if="tab === 'approvals'">
-    <AppSegmented v-model="approvals.filters.status" label="Status" :options="[{ value: 'pending', label: 'Menunggu' }, { value: '', label: 'Semua' }]" @update:model-value="approvals.search" />
+    <FilterBar :filters="approvals.filters" no-search :count="approvals.meta.value?.total ?? null" @search="approvals.search" :fields="[{ key: 'status', label: 'Status', type: 'segmented', primary: true, default: 'pending', options: [{ value: 'pending', label: 'Menunggu' }, { value: '', label: 'Semua' }] }]" />
     <DataTable dense :columns="A_COLS" :rows="approvals.rows.value" :meta="approvals.meta.value" :sort="approvals.sort.value" :loading="approvals.loading.value"
       empty-text="Tidak ada permintaan." @sort="approvals.toggleSort" @page="approvals.goto" @per-page="approvals.setPerPage">
       <template #cell-summary="{ row }">
@@ -102,7 +103,7 @@ const needsNote = () => ['reject', 'resolve'].includes(modal.value?.kind)
 
   <!-- refund -->
   <template v-else-if="tab === 'refunds'">
-    <AppSegmented v-model="refunds.filters.status" label="Status refund" :options="[{ value: 'requested', label: 'Menunggu keputusan' }, { value: 'approved', label: 'Menunggu transfer' }, { value: 'paid', label: 'Dibayar' }, { value: '', label: 'Semua' }]" @update:model-value="refunds.search" />
+    <FilterBar :filters="refunds.filters" no-search :count="refunds.meta.value?.total ?? null" @search="refunds.search" :fields="[{ key: 'status', label: 'Status refund', type: 'segmented', primary: true, default: 'requested', options: [{ value: 'requested', label: 'Menunggu keputusan' }, { value: 'approved', label: 'Menunggu transfer' }, { value: 'paid', label: 'Dibayar' }, { value: '', label: 'Semua' }] }]" />
     <DataTable dense :columns="R_COLS" :rows="refunds.rows.value" :meta="refunds.meta.value" :sort="refunds.sort.value" :loading="refunds.loading.value"
       empty-text="Tidak ada refund." @sort="refunds.toggleSort" @page="refunds.goto" @per-page="refunds.setPerPage">
       <template #cell-order="{ row }">
@@ -132,7 +133,7 @@ const needsNote = () => ['reject', 'resolve'].includes(modal.value?.kind)
 
   <!-- pembayaran bermasalah -->
   <template v-else>
-    <AppSegmented v-model="reviews.filters.status" label="Status tinjauan" :options="[{ value: 'open', label: 'Terbuka' }, { value: '', label: 'Semua' }]" @update:model-value="reviews.search" />
+    <FilterBar :filters="reviews.filters" no-search :count="reviews.meta.value?.total ?? null" @search="reviews.search" :fields="[{ key: 'status', label: 'Status tinjauan', type: 'segmented', primary: true, default: 'open', options: [{ value: 'open', label: 'Terbuka' }, { value: '', label: 'Semua' }] }]" />
     <DataTable dense :columns="P_COLS" :rows="reviews.rows.value" :meta="reviews.meta.value" :sort="reviews.sort.value" :loading="reviews.loading.value"
       empty-text="Tidak ada pembayaran bermasalah." @sort="reviews.toggleSort" @page="reviews.goto" @per-page="reviews.setPerPage">
       <template #cell-message="{ row }">
