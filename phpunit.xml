@@ -42,7 +42,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="PUBLIC_DISK_DRIVER" value="local" force="true"/>
         <env name="PAYMENT_DRIVER" value="simulator" force="true"/>
-        <env name="PAYMENT_INVOICE_TTL_MINUTES" value="30" force="true"/>
+        <env name="PAYMENT_INVOICE_TTL_MINUTES" value="15" force="true"/>
         <env name="PAYMENT_CONFIRM_WINDOW_MINUTES" value="60" force="true"/>
         <env name="PAYMENT_GATEWAY_NAME" value="Payment Gateway" force="true"/>
         <env name="PAYMENT_GATEWAY_CODE" value="gateway" force="true"/>

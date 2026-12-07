@@ -174,6 +174,21 @@ class OrderController extends WorkspaceController
         return response()->json(['data' => self::detail($order->fresh())]);
     }
 
+    /**
+     * POST /api/orders/{id}/abandon-payment {reason} — kembali dari gateway tanpa membayar: invoice terbuka pesanan ini dibatalkan
+     * sekarang juga. Pesanan tetap "menunggu pembayaran"; tombol Bayar membuat invoice baru. Idempoten.
+     */
+    public function abandonPayment(Request $request, Order $order): JsonResponse
+    {
+        $this->own($order);
+        $request->validate(['reason' => ['required', Rule::in(['cancelled', 'canceled', 'expired', 'failed'])]]);
+        if ($order->status === 'pending_payment') {
+            Invoice::withoutGlobalScopes()->where('order_id', $order->id)->whereIn('status', ['issued', 'overdue'])->get()->each->abandon();
+        }
+
+        return response()->json(['data' => self::detail($order->fresh())]);
+    }
+
     public function cancel(Order $order): JsonResponse
     {
         $this->own($order);

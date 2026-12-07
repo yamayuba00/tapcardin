@@ -27,7 +27,7 @@ class PaymentClarityTest extends TestCase
         $this->assertSame('issued', $inv['status']);
         $this->assertNotNull($inv['expires_at']);
         $this->assertNotNull($inv['server_now']);
-        $this->assertGreaterThan(now()->addMinutes(20)->timestamp, strtotime($inv['expires_at']));
+        $this->assertGreaterThan(now()->addMinutes(10)->timestamp, strtotime($inv['expires_at']));
         $this->assertNull($inv['active_period']);
         $this->assertSame('/billing', $inv['renew_to']);
 

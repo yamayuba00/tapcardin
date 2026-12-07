@@ -1,9 +1,9 @@
 <script setup>
 // Invoice / kuitansi: rincian, status, metode bayar; tombol bayar bila masih terbuka; cetak / simpan PDF dari browser.
 // Setelah kembali dari gateway, status ditanyakan langsung ke gateway beberapa saat sampai pembayaran terkonfirmasi.
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CircleCheck, Clock, Download, House, Printer, RefreshCw, TimerOff } from 'lucide-vue-next'
+import { CircleCheck, Clock, Download, House, Printer, RefreshCw, TimerOff, XCircle } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppSkeleton from '@/components/ui/AppSkeleton/index.vue'
@@ -42,6 +42,19 @@ onBeforeUnmount(unsubscribe)
 const justPaid = computed(() => state.value === 'paid' && !!route.query.paid)
 // nama workspace hanya ditampilkan bila berbeda dari nama penerima (workspace personal = nama pengguna)
 const showTenant = computed(() => inv.value?.tenant && inv.value.tenant !== inv.value.bill_to?.name)
+
+// Gateway menambahkan ?order_id=…&status=cancelled|expired|failed saat pengguna kembali TANPA membayar: batalkan invoice sekarang
+// (tidak menunggu batas waktu), tampilkan alasannya, dan bersihkan alamat.
+const LEFT = { cancelled: 'cancelled', canceled: 'cancelled', expired: 'expired', failed: 'failed' }
+const leftReason = ref(LEFT[String(route.query.status ?? '').toLowerCase()] ?? null)
+onMounted(async () => {
+  if (route.query.order_id || route.query.status) router.replace({ query: route.query.paid ? { paid: route.query.paid } : {} })
+  if (!leftReason.value || route.query.paid) return
+  try {
+    inv.value = { ...inv.value, ...(await billingApi.abandon(id, leftReason.value)).data }
+  } catch { /* invoice tetap batal otomatis oleh batas waktu */ }
+})
+const LEFT_TEXT = { cancelled: 'Anda membatalkan pembayaran.', expired: 'Waktu di halaman pembayaran habis.', failed: 'Pembayaran tidak berhasil.' }
 
 const print = () => window.print()
 // PDF dari server (unduhan dengan sesi login)
@@ -96,7 +109,8 @@ async function pay() {
       <Clock class="size-5 text-accent-text" /> Bayar dalam <span :class="['font-mono', left < 300 ? 'text-warn' : 'text-fg']">{{ clock(left) }}</span> — setelah itu tagihan batal otomatis.
     </p>
     <div v-if="!waiting && (state === 'expired' || (state === 'void' && inv.status !== 'draft'))" class="flex flex-wrap items-center gap-3 rounded-md border border-warn px-4 py-3 text-sm print:hidden">
-      <TimerOff class="size-5 text-warn" /> <span class="flex-1">Tagihan ini sudah tidak berlaku. Tidak ada uang yang ditarik.</span>
+      <component :is="leftReason ? XCircle : TimerOff" class="size-5 text-warn" />
+      <span class="flex-1"><b v-if="leftReason">{{ LEFT_TEXT[leftReason] }}</b> Tagihan ini sudah tidak berlaku. Tidak ada uang yang ditarik. Jika Anda terlanjur membayar, jangan bayar lagi — dana otomatis dicek dan dikembalikan bila tidak terpakai; hubungi support dengan nomor {{ inv.number }}.</span>
       <AppButton v-if="auth.can('billing.manage')" :to="inv.renew_to ?? '/billing'">Buat tagihan baru</AppButton>
     </div>
     <p v-if="inv.status === 'paid' && !justPaid" class="flex items-center gap-2 rounded-md border border-ok px-4 py-3 text-sm print:hidden">

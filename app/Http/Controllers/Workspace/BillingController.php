@@ -171,6 +171,21 @@ class BillingController extends WorkspaceController
     }
 
     /**
+     * POST /api/billing/invoices/{id}/abandon {reason: cancelled|expired|failed} — pengguna kembali dari gateway tanpa membayar
+     * (`?status=cancelled` di alamat kembali): invoice langsung dibatalkan, tidak menggantung sampai batas waktu. Idempoten.
+     */
+    public function abandon(Request $request, Invoice $invoice): JsonResponse
+    {
+        $this->authorizeInvoice($invoice, 'billing.manage');
+        $request->validate(['reason' => ['required', Rule::in(['cancelled', 'canceled', 'expired', 'failed'])]]);
+        if ($invoice->abandon()) {
+            Audit::tenant($invoice->tenant_id, 'invoice.abandoned', $invoice, null, ['reason' => $request->input('reason')]);
+        }
+
+        return response()->json(['data' => self::presentInvoice($invoice->fresh('plan'))]);
+    }
+
+    /**
      * POST /api/billing/invoices/{id}/check â€” tanya status pembayaran langsung ke gateway (dipakai saat pengguna kembali
      * dari halaman bayar, sebelum/tanpa menunggu webhook). Hasilnya lewat jalur yang sama: ApplyPayment.
      */

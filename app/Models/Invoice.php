@@ -74,6 +74,20 @@ class Invoice extends Model
         }
     }
 
+    /**
+     * Pengguna meninggalkan pembayaran (batal / kedaluwarsa di halaman gateway): invoice yang belum dibayar langsung `void`,
+     * tidak menunggu batas waktu. Tidak menyentuh invoice yang sudah lunas atau yang pembayarannya sedang dikonfirmasi.
+     * Aman: bila uang ternyata masuk lewat tautan lama, ApplyPayment mengantrekannya sebagai "perlu tinjauan" (bukan hilang).
+     */
+    public function abandon(): bool
+    {
+        if (! in_array($this->status, ['issued', 'overdue'], true) || $this->awaitingConfirmation()) {
+            return false;
+        }
+
+        return (bool) static::acrossTenants()->whereKey($this->id)->whereIn('status', ['issued', 'overdue'])->update(['status' => 'void']);
+    }
+
     public function isPayable(): bool
     {
         // lewat batas waktu bayar = tidak berlaku walau tapcard:expire-invoices belum sempat membatalkannya

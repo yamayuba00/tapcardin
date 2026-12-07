@@ -57,7 +57,15 @@ function recheck() {
 const waiting = computed(() => o.value?.status === 'pending_payment' && (!!o.value.payment_pending || !!route.query.paid))
 const justPaid = computed(() => !!route.query.paid && !!o.value && !['pending_payment', 'cancelled'].includes(o.value.status))
 // gateway menambahkan ?order_id=…&status=… ke alamat kembali — dibuang agar alamat tetap bersih (paid tetap untuk polling)
-onMounted(() => { if (route.query.order_id || route.query.status) router.replace({ query: { paid: route.query.paid } }) })
+// Kembali dari gateway tanpa bayar (?status=cancelled|expired|failed): batalkan invoice terbuka sekarang (pesanan tetap bisa dibayar lagi)
+const LEFT_STATUS = ['cancelled', 'canceled', 'expired', 'failed']
+const leftReason = LEFT_STATUS.includes(String(route.query.status ?? '').toLowerCase()) && !route.query.paid ? String(route.query.status).toLowerCase() : null
+onMounted(async () => {
+  if (route.query.order_id || route.query.status) router.replace({ query: route.query.paid ? { paid: route.query.paid } : {} })
+  if (leftReason) {
+    try { o.value = (await ordersApi.abandonPayment(id, leftReason)).data } catch { /* batal otomatis oleh batas waktu */ }
+  }
+})
 watch(o, (v) => {
   if (!v || !route.query.paid || v.status !== 'pending_payment' || timer) return
   check()
@@ -123,6 +131,10 @@ async function cancel() {
         <AppButton variant="secondary" to="/orders">Semua pesanan</AppButton>
       </div>
     </section>
+    <p v-if="leftReason && o.status === 'pending_payment' && !waiting" class="rounded-md border border-warn px-4 py-3 text-sm" role="status">
+      <b>{{ leftReason === 'expired' ? 'Waktu di halaman pembayaran habis.' : leftReason === 'failed' ? 'Pembayaran tidak berhasil.' : 'Anda membatalkan pembayaran.' }}</b>
+      Tagihan sebelumnya sudah dibatalkan dan tidak ada uang yang ditarik. Tekan <b>Bayar</b> untuk membuat tagihan baru.
+    </p>
     <div v-if="waiting" class="grid gap-2 rounded-md bg-surface-2 px-4 py-3 text-sm" aria-live="polite">
       <p v-if="!gaveUp" class="flex items-center gap-2"><Clock class="size-5 animate-pulse text-accent-text" /> Menunggu konfirmasi pembayaran… halaman ini diperbarui otomatis.</p>
       <template v-else>

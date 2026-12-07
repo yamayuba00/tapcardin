@@ -225,6 +225,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/pay', [OrderController::class, 'pay'])->middleware(['card.ordering', 'throttle:20,1'])->name('orders.pay');
     Route::post('/orders/{order}/check', [OrderController::class, 'check'])->middleware('throttle:30,1')->name('orders.check');
+    Route::post('/orders/{order}/abandon-payment', [OrderController::class, 'abandonPayment'])->middleware('throttle:30,1')->name('orders.abandon');
     Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('/orders/{order}/received', [OrderController::class, 'received'])->name('orders.received');
     Route::get('/orders/{order}/tracking', [OrderController::class, 'tracking'])->name('orders.tracking');
@@ -234,6 +235,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
     Route::get('/billing/invoices/{invoice}', [BillingController::class, 'invoice'])->name('billing.invoice');
     Route::get('/billing/invoices/{invoice}/pdf', [BillingController::class, 'invoicePdf'])->name('billing.invoice.pdf');
     Route::post('/billing/invoices/{invoice}/pay', [BillingController::class, 'pay'])->name('billing.pay');
+    Route::post('/billing/invoices/{invoice}/abandon', [BillingController::class, 'abandon'])->middleware('throttle:30,1')->name('billing.abandon');
     Route::post('/billing/invoices/{invoice}/check', [BillingController::class, 'check'])->middleware('throttle:30,1')->name('billing.check');
     Route::post('/billing/invoices/{invoice}/simulate', [BillingController::class, 'simulate'])->name('billing.simulate');
 

@@ -196,6 +196,7 @@ export const ordersApi = {
   pay: (id) => http.post(`/api/orders/${id}/pay`),
   // returned: halaman baru kembali dari gateway (?paid=1) → server mengunci invoice sampai kabar lunas datang
   check: (id, returned = false) => http.post(`/api/orders/${id}/check`, returned ? { returned: true } : {}),
+  abandonPayment: (id, reason) => http.post(`/api/orders/${id}/abandon-payment`, { reason }),
   cancel: (id) => http.post(`/api/orders/${id}/cancel`),
   received: (id) => http.post(`/api/orders/${id}/received`),
   tracking: (id) => http.get(`/api/orders/${id}/tracking`),
@@ -234,6 +235,8 @@ export const billingApi = {
   pay: (id) => http.post(`/api/billing/invoices/${id}/pay`),
   /** tanya status ke gateway pembayaran (setelah kembali dari halaman bayar) */
   check: (id, returned = false) => http.post(`/api/billing/invoices/${id}/check`, returned ? { returned: true } : {}),
+  /** kembali dari gateway tanpa bayar (?status=cancelled|expired|failed): batalkan invoice sekarang, jangan menggantung */
+  abandon: (id, reason) => http.post(`/api/billing/invoices/${id}/abandon`, { reason }),
   simulate: (id, result, method) => http.post(`/api/billing/invoices/${id}/simulate`, { result, method }),
   cancel: (resume = false) => http.post('/api/billing/cancel', { resume }),
 }

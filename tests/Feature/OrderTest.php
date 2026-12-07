@@ -67,6 +67,26 @@ class OrderTest extends TestCase
         ]);
     }
 
+    public function test_abandoning_the_gateway_voids_the_open_invoice_but_the_order_can_be_paid_again(): void
+    {
+        $rina = $this->makeUser();
+        $id = $this->order($this->designs($rina))->assertCreated()->json('data.order.id');
+        $open = fn () => Invoice::withoutGlobalScopes()->whereIn('order_id', Order::withoutGlobalScopes()->where('public_id', $id)->select('id'))->whereIn('status', ['issued', 'overdue'])->count();
+        $this->assertSame(1, $open());
+
+        $this->app_('POST', "/orders/$id/abandon-payment", ['reason' => 'nope'])->assertStatus(422);
+        $this->app_('POST', "/orders/$id/abandon-payment", ['reason' => 'cancelled'])->assertOk()->assertJsonPath('data.status', 'pending_payment');
+        $this->assertSame(0, $open(), 'invoice terbuka langsung batal');
+        $this->app_('POST', "/orders/$id/abandon-payment", ['reason' => 'expired'])->assertOk(); // idempoten
+
+        $this->app_('POST', "/orders/$id/pay")->assertOk(); // Bayar membuat invoice baru
+        $this->assertSame(1, $open());
+
+        $this->actingAs($this->makeUser('lain@example.com', 'Lain'));
+        $this->app_('POST', "/orders/$id/abandon-payment", ['reason' => 'cancelled'])->assertNotFound();
+        $this->assertSame(1, $open(), 'pesanan orang lain tidak tersentuh');
+    }
+
     public function test_unpaid_order_gets_reminder_then_is_cancelled_after_three_days(): void
     {
         Mail::fake();
