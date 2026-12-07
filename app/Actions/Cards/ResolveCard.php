@@ -23,19 +23,17 @@ use Illuminate\Support\Facades\Storage;
 final class ResolveCard
 {
     /** @return array{status:int, data:array, indexable:bool, meta:?array} */
-    public function handle(Request $request, string $token): array
+    public function handle(Request $request, string $token, bool $record = true): array
     {
         $view = CardView::cached($token);
         if ($view === null) {
             return ['status' => 404, 'data' => ['state' => 'unknown'], 'indexable' => false, 'meta' => null];
         }
 
-        // NTAG 424 DNA (SUN) masuk v1.5; tap dari chip biasa tidak membawa e & m.
-        // Kartu digital tanpa kuota tap: profil selalu terbuka. Penyalahgunaan dibatasi throttle `tap` (per perangkat
-        // & per jaringan, AppServiceProvider), bot & kunjungan ulang tidak dihitung (countable).
-        if ($view->tenantId && in_array($view->status, ['active', 'lost', 'paused'], true) && ! $view->expired()
-            && self::countable($request, $view->cardId)) {
-            RecordTap::dispatch($view->tenantId, $view->cardId, TapContext::fromRequest($request, digital: $view->digital));
+        // `$record = false`: halaman kartu yang boleh di-cache (CARD_CACHE_TTL) tidak mencatat tap di sini —
+        // pencatatan dilakukan beacon `POST /api/c/{token}/hit` dari browser (lihat record()).
+        if ($record) {
+            $this->recordView($request, $view);
         }
 
         $inactive = fn (string $reason) => ['state' => 'inactive', 'reason' => $reason, 'brand' => $this->brand($view)];
@@ -73,6 +71,25 @@ final class ResolveCard
                 'font' => $p['theme']['font'] ?? 'Syne', // judul profil: font di-preload agar nama tidak berkedip
             ] : null,
         ];
+    }
+
+    /** Catat satu tap (aturan sama dengan handle()): dipakai beacon halaman kartu yang di-cache & shell non-cache untuk kartu tak-cacheable. */
+    public function record(Request $request, string $token): void
+    {
+        if ($view = CardView::cached($token)) {
+            $this->recordView($request, $view);
+        }
+    }
+
+    private function recordView(Request $request, CardView $view): void
+    {
+        // NTAG 424 DNA (SUN) masuk v1.5; tap dari chip biasa tidak membawa e & m.
+        // Kartu digital tanpa kuota tap: profil selalu terbuka. Penyalahgunaan dibatasi throttle `tap` (per perangkat
+        // & per jaringan, AppServiceProvider), bot & kunjungan ulang tidak dihitung (countable).
+        if ($view->tenantId && in_array($view->status, ['active', 'lost', 'paused'], true) && ! $view->expired()
+            && self::countable($request, $view->cardId)) {
+            RecordTap::dispatch($view->tenantId, $view->cardId, TapContext::fromRequest($request, digital: $view->digital));
+        }
     }
 
     private function brand(CardView $view): ?array

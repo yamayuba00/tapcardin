@@ -14,6 +14,8 @@ Route::middleware('throttle:tap')->where(['token' => '[0-9A-Za-z]{10}'])->group(
     Route::get('/c/{token}', [CardResolverController::class, 'shell'])->name('card.shell');
     // navigasi di dalam SPA (mis. dari /k)
     Route::get('/api/c/{token}', CardResolverController::class)->name('card.resolve');
+    // beacon pencatatan tap untuk halaman kartu yang di-cache (CARD_CACHE_TTL); sumber & UTM lewat query string, bukan isi
+    Route::post('/api/c/{token}/hit', [CardResolverController::class, 'hit'])->name('card.hit');
     Route::get('/q/{qr}', [CardResolverController::class, 'dynamic'])->where('qr', '[0-9A-Za-z]{24}')->name('card.dynamic');
     // QR kartu digital yang berganti berkala (paket Free)
     Route::get('/s/{code}', [CardResolverController::class, 'shared'])->where('code', '[0-9A-Za-z]{12}')->name('card.shared');

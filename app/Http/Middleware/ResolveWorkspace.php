@@ -8,6 +8,7 @@ use App\Exceptions\ApiError;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Models\TenantMember;
+use App\Support\TenantCache;
 use App\Tenancy\CurrentTenant;
 use App\Tenancy\TenantScope;
 use Closure;
@@ -56,7 +57,7 @@ class ResolveWorkspace
                 ->where(['tenant_id' => $tenant->id, 'user_id' => $user->id, 'status' => 'active'])->exists();
             $isMember || self::notMember($tenant);
         } elseif ($slug === 'app') {
-            $tenant = $user->personalTenant;
+            $tenant = TenantCache::find($user->personal_tenant_id) ?? $user->personalTenant;
         } else {
             $tenant = $this->companyBySlug($slug, $request);
             if ($tenant instanceof Response) {
@@ -94,7 +95,7 @@ class ResolveWorkspace
     private function tenantByDomain(string $host): ?Tenant
     {
         $id = Cache::remember("tenant:domain:$host", 300, fn () => TenantDomain::where('domain', strtolower($host))->where('status', 'active')->whereNull('card_id')->value('tenant_id') ?? 0);
-        $tenant = $id ? Tenant::find($id) : null;
+        $tenant = $id ? TenantCache::find($id) : null;
 
         // paket yang sudah kehilangan fitur tidak lagi membuka domain (sinkron juga lewat DomainPlanGuard)
         return $tenant && PlanFeatures::has($tenant, 'custom_domain') ? $tenant : null;
@@ -105,7 +106,7 @@ class ResolveWorkspace
         $id = Cache::remember("tenant:slug:$slug", 300, fn () => Tenant::where('slug', $slug)
             ->where('type', '!=', TenantType::Personal->value)->value('id'));
         if ($id) {
-            return Tenant::findOrFail($id);
+            return TenantCache::find($id) ?? abort(404);
         }
 
         // slug lama → redirect 301 ke slug baru selama masa redirect (WS-04)

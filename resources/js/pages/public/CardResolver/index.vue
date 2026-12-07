@@ -60,9 +60,14 @@ onMounted(async () => {
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }
   try {
-    // Kunjungan dari chip/QR: server sudah menyisipkan data & mencatat tap → tidak perlu panggilan API kedua.
+    // Kunjungan dari chip/QR: server sudah menyisipkan data → tidak perlu panggilan API kedua. Tap dicatat server di shell,
+    // kecuali halaman ini disajikan dari cache (`beacon: true`): browser mencatatnya sendiri lewat beacon.
     const initial = takeInitial('card')
     state.value = initial?.token === token ? initial : (await publicApi.resolve(token, route.query.src)).data
+    if (initial?.token === token && initial.beacon) {
+      const q = route.query
+      publicApi.hit(token, { src: q.src, utm_source: q.utm_source, utm_medium: q.utm_medium, utm_campaign: q.utm_campaign, k: chipKey ? '1' : '' })
+    }
   } catch (e) {
     state.value = e.data?.data ?? { state: 'unknown' }
     failed.value = e.status !== 404

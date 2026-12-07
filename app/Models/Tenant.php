@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Enums\TenantStatus;
 use App\Enums\TenantType;
 use App\Support\Domains\DomainPlanGuard;
+use App\Support\TenantCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Cache;
 
 class Tenant extends Model
 {
@@ -29,6 +31,17 @@ class Tenant extends Model
 
     protected static function booted(): void
     {
+        // cache model per ID (TenantCache) & cache slug → id harus ikut berubah saat tenant diubah/dihapus/dipulihkan
+        static::saved(function (self $tenant) {
+            TenantCache::forget($tenant->id);
+            if ($tenant->wasChanged('slug')) {
+                foreach ([$tenant->getOriginal('slug'), $tenant->slug] as $slug) {
+                    $slug && Cache::forget("tenant:slug:$slug");
+                }
+            }
+        });
+        static::deleted(fn (self $tenant) => TenantCache::forget($tenant->id));
+        static::restored(fn (self $tenant) => TenantCache::forget($tenant->id));
         static::updated(function (self $tenant) {
             if ($tenant->wasChanged('plan_id') || $tenant->wasChanged('limit_overrides')) {
                 DomainPlanGuard::sync($tenant);

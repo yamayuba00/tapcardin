@@ -59,6 +59,14 @@ return [
         'remind_hours' => (int) env('ALERT_REMIND_HOURS', 6),
     ],
 
+    // Cache halaman kartu publik (/c/{token}). 0 = mati (bawaan): tiap tap mencatat di server dan HTML tidak di-cache.
+    // > 0 = HTML profil aktif (tanpa pixel) boleh di-cache edge/Nginx `ttl` detik, tap dicatat beacon dari browser —
+    // beban PHP per tap turun drastis. Perubahan profil tampil paling lama `ttl` detik kemudian. Lihat deploy/nginx/card-cache.conf.
+    'card_cache' => [
+        'ttl' => (int) env('CARD_CACHE_TTL', 0),
+        'swr' => (int) env('CARD_CACHE_SWR', 30), // stale-while-revalidate (detik)
+    ],
+
     // Google Tag Manager hanya di beranda marketing (bukan app, panel, atau halaman kartu pengguna). Kosong = mati.
     // Di luar production kosong kecuali GTM_ID diisi, agar data uji tidak masuk ke kontainer produksi.
     'gtm_id' => env('GTM_ID', env('APP_ENV') === 'production' ? 'GTM-KB9SXR9H' : ''),

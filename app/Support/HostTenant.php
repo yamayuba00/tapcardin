@@ -31,7 +31,7 @@ final class HostTenant
             $id = Cache::remember("tenant:domain:$host", 300, fn () => TenantDomain::where('domain', $host)->where('status', 'active')->whereNull('card_id')->value('tenant_id') ?? 0);
         }
 
-        return $id ? Tenant::find($id) : null;
+        return $id ? TenantCache::find($id) : null;
     }
 
     /** Merek publik minimal untuk halaman login (tanpa data lain). */
