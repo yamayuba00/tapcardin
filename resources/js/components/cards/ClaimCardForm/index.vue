@@ -38,7 +38,7 @@ async function submit() {
 <template>
   <form class="grid gap-4" novalidate @submit.prevent="submit">
     <p class="text-sm text-muted">Pakai cara ini jika Anda sedang di laptop atau chip kartu tidak terbaca.</p>
-    <AppField label="Kode kartu" hint="8 karakter tercetak kecil di dekat QR, mis. TC·7K2M-9QXP.">
+    <AppField label="Kode kartu" hint="8 karakter tercetak kecil di dekat QR, mis. TC-7K2M-9QXP.">
       <AppInput v-model="shortCode" code maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" autofocus />
     </AppField>
     <AppField label="Kode aktivasi" hint="Dari kartu kecil di kemasan. Kosongkan jika Anda pembeli kartu ini.">

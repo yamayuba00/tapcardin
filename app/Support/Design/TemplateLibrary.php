@@ -11,6 +11,9 @@ use InvalidArgumentException;
  */
 final class TemplateLibrary
 {
+    /** Tampilan bawaan kartu digital (tanpa chip). Tidak masuk TEMPLATES: bukan pilihan galeri, hanya bawaan CardVisual. */
+    public const DIGITAL = 'digital';
+
     public const TEMPLATES = [
         'kosong' => ['Kosong', 'Kanvas putih — hanya QR, NFC, dan TapCard. Desain dari nol.'],
         'onyx' => ['Onyx', 'Hitam matte, bilah champagne, cincin sinyal — kartu referensi brand.'],
@@ -71,7 +74,7 @@ final class TemplateLibrary
     /** @return array{front: array, back: array} */
     public static function make(string $key, CardGeometry $g): array
     {
-        if (! isset(self::TEMPLATES[$key])) {
+        if (! isset(self::TEMPLATES[$key]) && $key !== self::DIGITAL) {
             throw new InvalidArgumentException("Template $key tidak dikenal.");
         }
         [$frontBg, $front, $backBg, $back] = self::$key($g);
@@ -87,7 +90,8 @@ final class TemplateLibrary
 
         return [
             'front' => self::side($g, $frontBg, $front, 'front'),
-            'back' => self::side($g, $backBg, $key === 'kosong' ? $back : array_merge($back, self::backCopy($g, $backBg)), 'back'),
+            // kosong: tanpa teks; digital: teks belakang sendiri ("Scan", bukan "Tap" — tidak ada chip)
+            'back' => self::side($g, $backBg, in_array($key, ['kosong', self::DIGITAL], true) ? $back : array_merge($back, self::backCopy($g, $backBg)), 'back'),
         ];
     }
 
@@ -154,6 +158,40 @@ final class TemplateLibrary
     private static function kosong(CardGeometry $g): array
     {
         return [self::c('bone-0'), [], self::c('bone-0'), []];
+    }
+
+    /**
+     * Kartu digital: gelap pekat, lencana "KARTU DIGITAL", nama besar, garis pemisah, telepon & situs di dasar kartu.
+     * Belakang: ajakan scan (bukan tap) di samping pelat QR. Data kosong (telepon/situs) otomatis disembunyikan.
+     */
+    private static function digital(CardGeometry $g): array
+    {
+        $W = $g->width();
+        $H = $g->height();
+        $p = $g->portrait();
+        $ink = self::c('bone-50');
+
+        $front = [
+            ['type' => 'rings', 'cx' => $W + 2, 'cy' => $H + 2, 'from' => 8, 'to' => $p ? 52 : 40, 'step' => 5, 'color' => self::c('champagne-500'), 'opacity' => 0.2],
+            ['type' => 'rect', 'x' => 8, 'y' => 7.5, 'w' => 25, 'h' => 5.4, 'rx' => 2.7, 'fill' => self::c('onyx-950'), 'stroke' => self::c('champagne-500'), 'strokeWidth' => 0.25],
+            self::label('Kartu digital', 20.5, 11.2, self::c('champagne-500'), ['id' => 'badge', 'size' => 6, 'align' => 'center']),
+            self::text('{{name}}', 8, $H - ($p ? 36 : 27), $p ? 15 : 17, $ink, ['id' => 'name']),
+            self::label('{{title}}', 8, $H - ($p ? 29 : 20.2), self::c('champagne-500'), ['id' => 'title']),
+            self::label('{{company}}', 8, $H - ($p ? 24.6 : 15.8), self::c('ash-400'), ['id' => 'company']),
+            ['type' => 'line', 'x1' => 8, 'y1' => $H - ($p ? 20 : 11.6), 'x2' => $W - 8, 'y2' => $H - ($p ? 20 : 11.6), 'color' => self::c('onyx-700'), 'width' => 0.25],
+            self::text('{{phone}}', 8, $H - ($p ? 14.6 : 7), 6.6, self::c('bone-100'), ['id' => 'phone', 'font' => 'IBM Plex Mono', 'weight' => 500]),
+            self::text('{{website}}', $p ? 8 : $W - 8, $H - ($p ? 9.4 : 7), 6.6, self::c('champagne-500'), ['id' => 'website', 'font' => 'IBM Plex Mono', 'weight' => 500, 'align' => $p ? 'left' : 'right']),
+        ];
+        $back = $p ? [
+            self::text('Scan untuk simpan kontak', $W / 2, $H - 25, 8.5, $ink, ['id' => 'cta', 'align' => 'center']),
+            self::body('Arahkan kamera HP. Tanpa aplikasi.', $W / 2, $H - 20.2, self::c('ash-400'), ['id' => 'cta-sub', 'align' => 'center', 'size' => 6.2]),
+        ] : [
+            self::text('Scan untuk', 8, $H / 2 - 5.5, 11, $ink, ['id' => 'cta']),
+            self::text('simpan kontak', 8, $H / 2 + 0.8, 11, self::c('champagne-500'), ['id' => 'cta-2']),
+            self::body('Arahkan kamera HP. Tanpa aplikasi.', 8, $H / 2 + 7, self::c('ash-400'), ['id' => 'cta-sub', 'size' => 6.4]),
+        ];
+
+        return [self::c('onyx-950'), $front, self::c('onyx-900'), $back];
     }
 
     private static function onyx(CardGeometry $g): array

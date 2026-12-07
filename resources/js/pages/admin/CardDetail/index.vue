@@ -77,7 +77,7 @@ async function reissue() {
         <div class="flex flex-wrap gap-2">
           <AppBadge :tone="card.tone">{{ card.status_label }}</AppBadge>
           <AppBadge tone="outline">{{ card.chip_type }}</AppBadge>
-          <AppBadge tone="outline">{{ card.short_code }}</AppBadge>
+          <AppBadge tone="outline">{{ card.serial ?? card.short_code }}</AppBadge>
         </div>
       </template>
       <AppButton variant="secondary" :href="card.url" target="_blank" rel="noopener"><Eye class="size-5" /> Buka resolver</AppButton>

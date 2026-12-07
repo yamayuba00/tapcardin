@@ -136,6 +136,41 @@ class DigitalCardTest extends TestCase
         $this->assertContains('sys-nfc', array_column($p['front']['layers'], 'id'), 'kartu fisik tetap utuh');
     }
 
+    public function test_digital_card_uses_its_own_default_look_and_shows_serial_and_uid_on_the_back(): void
+    {
+        $rina = $this->makeUser();
+        $card = $this->digitalOf($rina);
+        $this->actingAs($rina);
+
+        $v = $this->api('GET', "/cards/{$card->card_token}/visual")->assertOk()->json('data');
+        $front = array_column($v['front']['layers'], null, 'id');
+        $this->assertSame('KARTU DIGITAL', strtoupper($front['badge']['text']), 'tampilan bawaan khusus kartu digital');
+        $this->assertSame('Scan untuk', collect($v['back']['layers'])->firstWhere('id', 'cta')['text'], 'belakang mengajak scan, bukan tap');
+        $this->assertNull(collect($v['back']['layers'])->firstWhere('id', 'sys-tapzone'));
+
+        $back = array_column($v['back']['layers'], null, 'id');
+        $this->assertSame($card->serial(), $back['sys-serial']['text'], 'satu-satunya penanda: TC-XXXX-XXXX');
+        $this->assertMatchesRegularExpression('/^TC-[0-9A-Z]{4}-[0-9A-Z]{4}$/', $back['sys-serial']['text']);
+        $this->assertArrayNotHasKey('sys-uid', $back, 'tanpa baris UID');
+        $this->assertStringNotContainsString('NO. SERI', json_encode($v['back']), 'tanpa label "No. Seri"');
+        $this->assertSame('right', $back['sys-serial']['align']);
+
+        // potret: di atas, tengah (tidak menabrak teks ajakan di bawah)
+        $this->api('PUT', "/cards/{$card->card_token}/design", ['template' => 'ivory', 'orientation' => 'portrait'])->assertOk();
+        $p = array_column($this->api('GET', "/cards/{$card->card_token}/visual")->json('data.back.layers'), null, 'id');
+        $this->assertSame('center', $p['sys-serial']['align']);
+        $this->assertLessThan(15, $p['sys-serial']['y']);
+
+        // kartu fisik: elemen kode pendek bawaan diisi kode asli (TC-…), tidak ada baris tambahan
+        $physical = $this->makeCard(CardStatus::Active, $rina);
+        $pb = $this->api('GET', "/cards/{$physical->card_token}/visual")->json('data.back.layers');
+        $short = collect($pb)->firstWhere('id', 'sys-shortcode');
+        $this->assertSame($physical->serial(), $short['text']);
+        $this->assertNull(collect($pb)->firstWhere('id', 'sys-serial'));
+        $this->assertNull(collect($pb)->firstWhere('id', 'sys-uid'));
+        $this->assertSame($physical->serial(), $this->api('GET', "/cards/{$physical->card_token}")->json('data.serial'));
+    }
+
     public function test_digital_card_design_can_be_changed_to_template_or_own_design_only(): void
     {
         $rina = $this->makeUser();

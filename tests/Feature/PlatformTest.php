@@ -138,6 +138,11 @@ class PlatformTest extends TestCase
         $this->api('POST', "/cards/{$card->card_token}/assign", ['email' => 'pemilik@example.com'])
             ->assertOk()->assertJsonPath('data.assigned.email', 'pemilik@example.com')->assertJsonPath('data.uid_bound', true);
         $this->api('GET', '/cards?q=pemilik@example.com')->assertJsonPath('data.0.assigned.email', 'pemilik@example.com');
+        // panel melacak kartu lewat No. seri TC-XXXX-XXXX (juga tanpa tanda hubung / huruf kecil); daftar menampilkannya
+        $serial = $card->serial();
+        foreach ([$serial, strtolower($serial), str_replace('-', '', $serial), $card->formattedShortCode()] as $q) {
+            $this->api('GET', '/cards?q='.urlencode($q))->assertJsonPath('data.0.token', $card->card_token)->assertJsonPath('data.0.serial', $serial);
+        }
 
         // pemilik yang ditandai aktif tanpa kode; pengguna lain tanpa kode ditolak
         $this->actingAs($other)->postJson($this->host('app', '/api/cards/activate'), ['token' => $card->card_token])->assertStatus(422);

@@ -26,6 +26,7 @@ final class Present
         return [
             'token' => $c->card_token,
             'short_code' => $c->formattedShortCode(),
+            'serial' => $c->serial(),
             'label' => $c->label,
             'status' => $c->status->value,
             'status_label' => $c->status->label(),

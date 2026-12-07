@@ -22,7 +22,7 @@ const print = () => window.print()
   <div v-else class="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
     <div v-for="c in data.cards" :key="c.sequence" class="grid justify-items-center gap-2 rounded-md bg-bone-0 p-4 text-center text-ink-950">
       <div class="size-[140px] [&_svg]:size-full" v-html="c.svg"></div>
-      <span class="font-mono">TC·{{ c.short_code }}</span>
+      <span class="font-mono">TC-{{ c.short_code }}</span>
       <span class="text-sm">#{{ c.sequence }}</span>
     </div>
   </div>

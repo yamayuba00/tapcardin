@@ -142,6 +142,12 @@ class Card extends Model
         return $this->resolverUrl().'?k='.$this->chipKey();
     }
 
+    /** No. seri kartu `TC-XXXX-XXXX`: satu-satunya penanda yang dicetak/ditampilkan untuk kartu fisik & digital; panel mencari kartu hilang dengannya. */
+    public function serial(): string
+    {
+        return 'TC-'.$this->formattedShortCode();
+    }
+
     /** Kode pendek tercetak `XXXX-XXXX`. */
     public function formattedShortCode(): string
     {

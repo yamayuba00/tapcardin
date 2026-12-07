@@ -367,7 +367,7 @@ function up() {
           </svg>
         </g>
         <text v-else-if="l.type === 'shortcode'" :x="l.x" :y="l.y" :fill="l.color" font-family="IBM Plex Mono" font-weight="500"
-          :font-size="ptToMm(l.size)" :text-anchor="anchor(l.align)" :letter-spacing="0.12 * ptToMm(l.size)">TC·{{ shortCode }}</text>
+          :font-size="ptToMm(l.size)" :text-anchor="anchor(l.align)" :letter-spacing="0.12 * ptToMm(l.size)">{{ l.text ?? `TC-${shortCode}` }}</text>
         <g v-else-if="l.type === 'brand'" :transform="`translate(${l.align === 'center' ? l.x - ptToMm(l.size) * 2.6 : l.x} ${l.y - ptToMm(l.size) * 0.95})`">
           <svg :width="ptToMm(l.size) * 1.15" :height="ptToMm(l.size) * 1.15" viewBox="0 0 24 24" fill="none" :stroke="l.color" stroke-width="1.8" stroke-linecap="round">
             <rect x="2.75" y="2.75" width="18.5" height="18.5" rx="2" /><path d="M6.5 9.5h7M10 9.5v8" />

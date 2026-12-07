@@ -92,7 +92,7 @@ async function copy() {
         <div class="flex flex-wrap gap-2">
           <AppBadge :tone="card.tone">{{ card.status_label }}</AppBadge>
           <AppBadge v-if="card.form === 'digital'" tone="info"><Smartphone class="size-3.5" /> Digital</AppBadge>
-          <AppBadge v-else tone="outline">{{ card.short_code }}</AppBadge>
+          <AppBadge v-else tone="outline">{{ card.serial ?? card.short_code }}</AppBadge>
         </div>
       </template>
       <AppButton v-if="card.status === 'active'" :to="`/cards/${card.token}/share`"><Share2 class="size-5" /> Bagikan</AppButton>

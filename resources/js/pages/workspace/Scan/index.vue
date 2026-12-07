@@ -219,7 +219,7 @@ const pending = computed(() => inbound.value.filter((i) => !i.saved_back && i.ca
           </p>
 
           <form class="grid gap-2 border-t border-line pt-5" @submit.prevent="submitManual">
-            <AppField label="Kode kartu, tautan, atau isi QR" hint="Contoh: TC·7K2M-9QXP, atau https://tap.…/c/…">
+            <AppField label="Kode kartu, tautan, atau isi QR" hint="Contoh: TC-7K2M-9QXP, atau https://tap.…/c/…">
               <div class="flex gap-2">
                 <AppInput v-model="manual" class="min-w-0 flex-1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="XXXX-XXXX atau URL" />
                 <AppButton type="submit" variant="secondary" :disabled="!manual.trim()"><Keyboard class="size-5" /> <span class="hidden min-[400px]:inline">Simpan</span><span class="sr-only min-[400px]:hidden">Simpan</span></AppButton>

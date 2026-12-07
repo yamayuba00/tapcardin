@@ -121,7 +121,7 @@ const fresh = computed(() => result.value?.status === 'checked_in')
         </p>
 
         <form class="grid gap-2 border-t border-line pt-5" @submit.prevent="submitManual">
-          <AppField label="Kode kartu atau tautan" hint="Contoh: TC·7K2M-9QXP">
+          <AppField label="Kode kartu atau tautan" hint="Contoh: TC-7K2M-9QXP">
             <div class="flex gap-2">
               <AppInput v-model="manual" class="min-w-0 flex-1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="XXXX-XXXX atau URL" />
               <AppButton type="submit" variant="secondary" :disabled="!manual.trim()"><Keyboard class="size-5" /> Check-in</AppButton>

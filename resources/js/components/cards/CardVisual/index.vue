@@ -97,7 +97,7 @@ defineExpose({ reload })
       </button>
 
       <div v-if="!compact" class="flex flex-wrap items-center justify-center gap-2">
-        <AppButton variant="ghost" @click="flipped = !flipped"><RefreshCw class="size-4" /> {{ flipped ? 'Lihat depan' : 'Lihat belakang (QR)' }}</AppButton>
+        <AppButton variant="ghost" @click="flipped = !flipped"><RefreshCw class="size-4" /> {{ flipped ? 'Lihat depan' : 'Lihat belakang (QR + No. seri)' }}</AppButton>
         <AppButton :loading="exporting" @click="save('both')"><Download class="size-5" /> Unduh gambar (2 sisi)</AppButton>
         <AppButton variant="secondary" :disabled="exporting" @click="save('front')">Unduh depan</AppButton>
         <AppButton variant="secondary" :disabled="exporting" @click="save('back')">Unduh belakang</AppButton>

@@ -16,7 +16,7 @@ const props = defineProps({
 const columns = computed(() => [
   props.show.includes('sequence') && { key: 'sequence', label: '#', sortable: true },
   { key: 'token', label: 'Token', sortable: true },
-  { key: 'short_code', label: 'Kode', sortable: true },
+  { key: 'short_code', label: 'No. seri', sortable: true },
   { key: 'status', label: 'Status', sortable: true },
   props.show.includes('holder') && { key: 'holder', label: 'Pemegang' },
   props.show.includes('batch') && { key: 'batch', label: 'Batch' },
@@ -35,7 +35,7 @@ const columns = computed(() => [
   >
     <template #cell-sequence="{ row }"><span class="font-mono">{{ row.sequence }}</span></template>
     <template #cell-token="{ row }"><RouterLink :to="`/cards/${row.token}`" class="font-mono">{{ row.token }}</RouterLink></template>
-    <template #cell-short_code="{ row }"><span class="font-mono">{{ row.short_code }}</span></template>
+    <template #cell-short_code="{ row }"><span class="font-mono">{{ row.serial ?? row.short_code }}</span></template>
     <template #cell-status="{ row }"><AppBadge :tone="row.tone">{{ row.status_label }}</AppBadge></template>
     <template #cell-holder="{ row }">
       <template v-if="row.holder">{{ row.holder.email }}</template>
