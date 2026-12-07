@@ -3,7 +3,7 @@
 // tabel perbandingan; perusahaan: per 6 bulan), checkout (ringkasan → halaman bayar gateway), tagihan terbuka / masa
 // tenggang, batal/lanjutkan langganan, riwayat invoice (server-side). ?plan=X memilih paket (dari "Buka di paket X"),
 // ?plan=X&checkout=1 langsung membuka ringkasan checkout.
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, Check, CircleCheck, Info, Lock, QrCode, Receipt, Smartphone, TriangleAlert, X } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
@@ -22,6 +22,7 @@ import { billingApi, receiptsApi } from '@/api/workspace'
 import { config } from '@/config'
 import { useAction, useAsync } from '@/composables/useAsync'
 import { usePagedList } from '@/composables/usePagedList'
+import { clock, secondsLeft } from '@/lib/countdown'
 import { date, dateTime } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -136,9 +137,26 @@ async function toggleCancel(resume) {
   const res = await run(() => billingApi.cancel(resume), resume ? 'Langganan dilanjutkan' : 'Langganan akan berhenti di akhir periode').catch(() => null)
   if (res) { b.value = res.data; cancelling.value = false }
 }
+// Riwayat tagihan: tagihan yang belum dibayar menampilkan hitung mundur hidup; yang lewat batas = Kedaluwarsa
+const tickNow = ref(Date.now())
+const ticker = setInterval(() => (tickNow.value = Date.now()), 1000)
+onBeforeUnmount(() => clearInterval(ticker))
+let listFetchedAt = Date.now()
+watch(() => invoices.rows.value, () => (listFetchedAt = Date.now()))
+const leftOf = (row) => secondsLeft(row.expires_at, row.server_now, listFetchedAt, tickNow.value)
+/** [nada, label, sisa detik|null] — void yang lewat batas bayar = kedaluwarsa, yang dibatalkan sebelum batas = dibatalkan. */
+function rowState(row) {
+  const left = leftOf(row)
+  if (row.status === 'paid') return ['ok', 'Lunas', null]
+  if (row.status === 'void') return left === 0 ? ['muted', 'Kedaluwarsa', null] : ['muted', 'Dibatalkan', null]
+  if (['issued', 'overdue'].includes(row.status)) return left === 0 ? ['muted', 'Kedaluwarsa', null] : ['warn', 'Belum dibayar', left]
+  return STATUS[row.status] ?? ['muted', row.status, null]
+}
+// begitu hitung mundur baris habis, muat ulang daftar sekali agar status mengikuti server
+watch(() => invoices.rows.value.some((r) => ['issued', 'overdue'].includes(r.status) && leftOf(r) === 0), (expired) => { if (expired) invoices.reload() })
 const COLUMNS = [
   { key: 'number', label: 'Nomor', sortable: true }, { key: 'plan', label: 'Paket' }, { key: 'total', label: 'Total', sortable: true, align: 'right' },
-  { key: 'status', label: 'Status' }, { key: 'created_at', label: 'Tanggal', sortable: true },
+  { key: 'status', label: 'Status' }, { key: 'deadline', label: 'Batas bayar' }, { key: 'created_at', label: 'Tanggal', sortable: true },
 ]
 </script>
 
@@ -286,7 +304,12 @@ const COLUMNS = [
         <template #cell-number="{ row }"><RouterLink :to="`/billing/invoices/${row.id}`" class="font-mono">{{ row.number }}</RouterLink></template>
         <template #cell-plan="{ row }">{{ row.plan }}<template v-if="row.cycle"> · {{ cycleLabel(row.cycle) }}</template></template>
         <template #cell-total="{ row }"><span class="font-mono">{{ rupiah(row.total) }}</span></template>
-        <template #cell-status="{ row }"><AppBadge :tone="STATUS[row.status][0]">{{ STATUS[row.status][1] }}</AppBadge></template>
+        <template #cell-status="{ row }"><AppBadge :tone="rowState(row)[0]">{{ rowState(row)[1] }}</AppBadge></template>
+        <template #cell-deadline="{ row }">
+          <span v-if="rowState(row)[2] !== null" class="font-mono text-sm" :class="rowState(row)[2] < 300 ? 'text-warn' : ''" aria-live="off">{{ clock(rowState(row)[2]) }}</span>
+          <span v-else-if="rowState(row)[1] === 'Kedaluwarsa' && row.expires_at" class="font-mono text-sm text-muted">Berakhir {{ dateTime(row.expires_at) }}</span>
+          <span v-else class="text-muted">—</span>
+        </template>
         <template #cell-created_at="{ row }"><span class="font-mono text-sm">{{ dateTime(row.issued_at) }}</span></template>
       </DataTable>
     </section>
