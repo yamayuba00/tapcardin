@@ -36,3 +36,5 @@ docs
 # panduan worker (tidak di-commit)
 /deploy/worker.md
 phpunit.shard.xml
+scripts/loadtest/tokens.json
+loadtest-summary.json
