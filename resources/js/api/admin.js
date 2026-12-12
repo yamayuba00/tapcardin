@@ -44,6 +44,8 @@ export const adminApi = {
   batches: (params) => http.get('/api/batches', params),
   /** desain kartu milik petugas (Design Studio app.) + data contoh & QR untuk pratinjau */
   batchDesigns: () => http.get('/api/batches/designs'),
+  chips: () => http.get('/api/chips'),
+  saveChip: (id, body) => (id ? http.patch(`/api/chips/${id}`, body) : http.post('/api/chips', body)),
   setBatchDesign: (id, design) => http.patch(`/api/batches/${id}/design`, { design }),
   createBatch: (body) => http.post('/api/batches', body),
   batch: (id) => http.get(`/api/batches/${id}`),

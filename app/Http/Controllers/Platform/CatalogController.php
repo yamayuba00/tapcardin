@@ -30,7 +30,7 @@ class CatalogController extends PlatformController
         return $this->ok([
             'card_renewal' => ['price' => CardPeriod::renewalPrice(), 'months' => CardPeriod::months(), 'grace_days' => CardPeriod::graceDays()],
             'production' => ['cards_per_day' => PrintSchedule::capacity()],
-            'card_products' => CardProduct::orderBy('sort')->get()->map(fn (CardProduct $p) => $p->only(['public_id', 'key', 'name', 'description', 'price', 'min_qty', 'print_min_days', 'print_max_days', 'sort', 'is_active']) + ['chip_type' => $p->chip_type->value]),
+            'card_products' => CardProduct::orderBy('sort')->get()->map(fn (CardProduct $p) => $p->only(['public_id', 'key', 'name', 'description', 'price', 'min_qty', 'print_min_days', 'print_max_days', 'sort', 'is_active']) + ['chip_type' => $p->chip_type]),
             'shipping_methods' => ShippingMethod::orderBy('sort')->get()->map(fn ($m) => $m->only(['public_id', 'key', 'name', 'eta', 'price', 'needs_address', 'sort', 'is_active'])),
             'shipping_rates' => ShippingZoneRate::orderBy('zone_code')->orderBy('courier')->orderBy('service')->get()->map(fn ($r) => ['id' => $r->id, 'zone' => $r->zone_code, 'courier' => $r->courier, 'service' => $r->service, 'base_cost' => $r->base_cost, 'per_kg_cost' => $r->per_kg_cost, 'etd_min_days' => $r->etd_min_days, 'etd_max_days' => $r->etd_max_days, 'is_placeholder' => $r->is_placeholder]),
             'lanyard_widths' => LanyardWidth::orderBy('sort')->get()->map(fn ($w) => $w->only(['public_id', 'width_mm', 'label', 'price_single', 'price_double', 'min_qty', 'sort', 'is_active'])),
@@ -96,7 +96,7 @@ class CatalogController extends PlatformController
         $data = $request->validate([
             'name' => [$s, 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:200'],
-            'chip_type' => [$s, Rule::in(['ntag213', 'ntag215', 'ntag216', 'ntag424'])],
+            'chip_type' => [$s, Rule::exists('chip_models', 'key')],
             'price' => [$s, 'integer', 'min:0', 'max:100000000'],
             'min_qty' => ['sometimes', 'integer', 'min:1', 'max:5000'],
             'print_min_days' => ['sometimes', 'integer', 'min:1', 'max:60'],

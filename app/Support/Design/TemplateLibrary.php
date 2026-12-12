@@ -82,7 +82,7 @@ final class TemplateLibrary
             $layers = [];
             foreach ($side['layers'] as $l) {
                 if (($l['type'] ?? null) === 'shortcode') {
-                    continue;
+                    $l['text'] = 'TC-XXXX-XXXX'; // contoh posisi nomor seri; tiap kartu mendapat nomornya sendiri
                 }
                 if (($l['type'] ?? null) === 'text' && str_contains((string) ($l['text'] ?? ''), '{{')) {
                     $l['text'] = Variables::fill($l['text'], $vars);

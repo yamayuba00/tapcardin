@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\CardStatus;
-use App\Enums\ChipType;
 use App\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,7 +27,6 @@ class Card extends Model
     {
         return [
             'status' => CardStatus::class,
-            'chip_type' => ChipType::class,
             'activation_locked_until' => 'datetime',
             'valid_until' => 'datetime',
             'period_reminders' => 'array',

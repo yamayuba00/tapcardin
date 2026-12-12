@@ -198,7 +198,7 @@ class CardController extends PlatformController
             'status_label' => $c->status->label(),
             'tone' => $c->status->tone(),
             'form' => $c->form,
-            'chip_type' => $c->chip_type?->value,
+            'chip_type' => $c->chip_type,
             'holder' => $c->relationLoaded('holder') && $c->holder ? ['id' => $c->holder->public_id, 'email' => $c->holder->email] : null,
             // pemilik yang ditandai sebelum kartu diaktifkan (setelah aktif, pemegang yang berlaku)
             'assigned' => $c->relationLoaded('assignee') && $c->assignee ? ['id' => $c->assignee->public_id, 'email' => $c->assignee->email] : null,

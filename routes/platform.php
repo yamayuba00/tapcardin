@@ -8,6 +8,7 @@ use App\Http\Controllers\Platform\AuditController;
 use App\Http\Controllers\Platform\BatchController;
 use App\Http\Controllers\Platform\CardController;
 use App\Http\Controllers\Platform\CatalogController;
+use App\Http\Controllers\Platform\ChipController;
 use App\Http\Controllers\Platform\ClientErrorController;
 use App\Http\Controllers\Platform\DashboardController;
 use App\Http\Controllers\Platform\DomainController;
@@ -152,6 +153,10 @@ Route::middleware(['auth:staff', 'platform'])->prefix('api')->name('api.')->grou
     Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers');
     Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
     Route::patch('/vouchers/{voucher}', [VoucherController::class, 'update'])->name('vouchers.update');
+
+    Route::get('/chips', [ChipController::class, 'index'])->name('chips');
+    Route::post('/chips', [ChipController::class, 'save'])->name('chips.store');
+    Route::patch('/chips/{id}', [ChipController::class, 'save'])->name('chips.update');
 
     Route::get('/catalog', [CatalogController::class, 'show'])->name('catalog');
     Route::patch('/catalog/shipping-rates/{id}', [CatalogController::class, 'saveZoneRate'])->whereNumber('id')->name('catalog.rates.update');

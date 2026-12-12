@@ -121,7 +121,7 @@ final class CardView
             token: $card->card_token,
             shortCode: $card->short_code,
             status: $card->status->value,
-            chipType: $card->chip_type?->value,
+            chipType: $card->chip_type,
             tenantId: $card->tenant_id,
             tenantSuspended: $tenant?->status === TenantStatus::Suspended,
             isCompanyPool: $isCompany && $card->holder_user_id === null,

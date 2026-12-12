@@ -76,7 +76,7 @@ class ShowcaseController extends Controller
                 'digital_card' => ['bio_pages' => (int) config('tapcard.digital_card.bio_pages')],
                 'physical_bio_pages' => BioBlocks::MAX_PAGES,
                 'card_products' => CardProduct::where('is_active', true)->orderBy('sort')->get()
-                    ->map(fn (CardProduct $c) => ['name' => $c->name, 'price' => $c->price, 'description' => $c->description, 'chip' => $c->chip_type?->value])->values()->all(),
+                    ->map(fn (CardProduct $c) => ['name' => $c->name, 'price' => $c->price, 'description' => $c->description, 'chip' => $c->chip_type])->values()->all(),
                 'lanyard_from' => LanyardWidth::where('is_active', true)->min('price_single'),
                 'merch' => MerchProduct::where('is_active', true)->orderBy('sort')->get()
                     ->map(fn (MerchProduct $m) => ['name' => $m->name, 'coming_soon' => $m->status === 'coming_soon'])->values()->all(),

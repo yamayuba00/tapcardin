@@ -32,7 +32,7 @@ final class Present
             'status_label' => $c->status->label(),
             'tone' => $c->status->tone(),
             'form' => $c->form ?? Card::PHYSICAL,
-            'chip_type' => $c->chip_type?->value,
+            'chip_type' => $c->chip_type,
             'profile' => $profile ? ['id' => $profile->public_id, 'label' => $profile->label, 'display_name' => $profile->display_name] : null,
             'url' => $c->resolverUrl(),
             'qr_url' => ShareQr::url($c),

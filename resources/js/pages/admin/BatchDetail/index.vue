@@ -77,6 +77,8 @@ async function act(fn, message) {
           <AppBadge tone="ok">{{ b.channel_label }}</AppBadge>
           <AppBadge v-if="b.tenant" tone="outline">{{ b.tenant }}</AppBadge>
           <AppBadge tone="outline">{{ b.quantity }} kartu</AppBadge>
+          <AppBadge v-if="b.unit_cost != null" tone="outline">Modal chip Rp {{ Number(b.unit_cost).toLocaleString('id-ID') }}/kartu</AppBadge>
+          <AppBadge v-if="b.uniform" tone="outline">Harga jual {{ b.unit_price != null ? `Rp ${Number(b.unit_price).toLocaleString('id-ID')}/kartu` : 'belum ditentukan' }}</AppBadge>
           <RouterLink v-if="b.order" :to="`/orders/${b.order.id}`" class="text-sm">Pesanan {{ b.order.number }}</RouterLink>
           <AppBadge v-if="b.holder" tone="outline">{{ b.holder.email }}</AppBadge>
         </div>

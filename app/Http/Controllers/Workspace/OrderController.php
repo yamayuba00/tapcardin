@@ -51,7 +51,7 @@ class OrderController extends WorkspaceController
 
         return response()->json(['data' => [
             'card_products' => CardProduct::where('is_active', true)->orderBy('sort')->get()->map(fn (CardProduct $p) => [
-                'key' => $p->key, 'name' => $p->name, 'description' => $p->description, 'price' => $p->price, 'min_qty' => $p->min_qty, 'chip' => $p->chip_type->value,
+                'key' => $p->key, 'name' => $p->name, 'description' => $p->description, 'price' => $p->price, 'min_qty' => $p->min_qty, 'chip' => $p->chip_type,
                 'form_factor' => $p->form_factor,
             ]),
             'shipping' => ShippingMethod::where('is_active', true)->orderBy('sort')->get()->map(fn (ShippingMethod $m) => [

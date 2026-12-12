@@ -7,7 +7,6 @@ use App\Actions\Production\GenerateBatchTokens;
 use App\Actions\Production\ShipBatch;
 use App\Enums\BatchStatus;
 use App\Enums\CardStatus;
-use App\Enums\ChipType;
 use App\Enums\TenantType;
 use App\Exceptions\ApiError;
 use App\Models\Batch;
@@ -71,7 +70,7 @@ class BatchController extends PlatformController
     {
         $this->can('production.manage');
         $data = $request->validate([
-            'chip_type' => ['required', Rule::in(['ntag213', 'ntag215', 'ntag216'])], // 424 DNA: v1.5
+            'chip_type' => ['required', Rule::exists('chip_models', 'key')->where('is_active', true)],
             'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
             'holder_email' => ['nullable', 'email'],
             'vendor' => ['nullable', 'string', 'max:80'],
@@ -85,7 +84,7 @@ class BatchController extends PlatformController
         }
         $stock = in_array($data['design'] ?? null, TemplateLibrary::STOCK, true) ? $data['design'] : null;
         $design = ! $stock && ! empty($data['design']) ? self::myDesign($data['design']) : null;
-        $batch = $create->handle(ChipType::from($data['chip_type']), (int) $data['quantity'], $holder, $data['vendor'] ?? null, uniform: (bool) ($data['uniform'] ?? false), design: $design, stockTemplate: $stock);
+        $batch = $create->handle($data['chip_type'], (int) $data['quantity'], $holder, $data['vendor'] ?? null, uniform: (bool) ($data['uniform'] ?? false), design: $design, stockTemplate: $stock);
 
         return $this->ok(self::summary($batch->load('holder')), 201);
     }
@@ -258,7 +257,9 @@ class BatchController extends PlatformController
         return [
             'id' => $b->public_id,
             'code' => $b->code,
-            'chip_type' => $b->chip_type->value,
+            'chip_type' => $b->chip_type,
+            'unit_cost' => $b->unit_cost,
+            'unit_price' => $b->unit_price,
             'quantity' => $b->quantity,
             'status' => $b->status->value,
             'status_label' => $b->status->label(),

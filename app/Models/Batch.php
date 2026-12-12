@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\BatchStatus;
-use App\Enums\ChipType;
 use App\Enums\TenantType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +19,6 @@ class Batch extends Model
     {
         return [
             'status' => BatchStatus::class,
-            'chip_type' => ChipType::class,
             'completed_at' => 'datetime',
             'tokens_started_at' => 'datetime',
             'uniform' => 'boolean',

@@ -57,7 +57,16 @@ const { data: studio } = useAsync(async () => {
 const designOptions = computed(() => (studio.value?.designs ?? []).map((d) => ({ value: d.id, label: d.name })))
 const picked = computed(() => studio.value?.designs.find((d) => d.id === form.design) ?? null)
 const errors = ref({})
-const CHIPS = ['ntag213', 'ntag215', 'ntag216'].map((c) => ({ value: c, label: c.toUpperCase() }))
+// seri chip dari master (Katalog → Master chip); hanya yang aktif
+const { data: chipList } = useAsync(async () => {
+  const res = await adminApi.chips()
+  const active = res.data.filter((c) => c.is_active)
+  if (!active.some((c) => c.key === form.chip_type) && active[0]) form.chip_type = active[0].key
+  return res
+})
+const CHIPS = computed(() => (chipList.value?.data ?? []).filter((c) => c.is_active).map((c) => ({ value: c.key, label: c.name })))
+const chip = computed(() => (chipList.value?.data ?? []).find((c) => c.key === form.chip_type) ?? null)
+const rp = (n) => `Rp ${Number(n).toLocaleString('id-ID')}`
 
 async function create() {
   errors.value = {}
@@ -87,10 +96,15 @@ async function create() {
         </AppField>
 <p class="text-sm text-muted">Pilih salah satu dari 3 desain bawaan. Semua kartu dicetak sama: merek TapCard di depan, QR dan zona tap di belakang.</p>
         <div class="grid items-end gap-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)_auto]">
-          <AppField label="Jumlah kartu" :error="errors.quantity?.[0]"><AppInput v-model.number="form.quantity" type="number" min="1" max="1000" inputmode="numeric" /></AppField>
+          <AppField label="Jumlah kartu" :error="errors.quantity?.[0]"><AppInput v-model.number="form.quantity" type="number" min="1" max="1000" step="1" required inputmode="numeric" /></AppField>
           <AppField label="Chip"><AppSelect v-model="form.chip_type" :options="CHIPS" /></AppField>
           <AppButton type="submit" :loading="busy"><Plus class="size-5" /> Tambah stok</AppButton>
         </div>
+        <p v-if="chip" class="rounded-md bg-surface-2 p-3 text-sm">
+          <b>{{ chip.name }}</b> · modal chip {{ rp(chip.unit_cost) }}/kartu
+          · harga jual langsung <b>{{ chip.direct_price != null ? `${rp(chip.direct_price)}/kartu` : 'belum ditentukan' }}</b>
+          <template v-if="form.quantity > 0"> · modal {{ form.quantity }} kartu ≈ {{ rp(chip.unit_cost * form.quantity) }}</template>
+        </p>
         <p class="text-sm text-muted">Tempelkan kartu polos di menu <b class="text-fg">Jual</b> — chip ditulis & kartu siap dijual saat itu juga.</p>
       </form>
       <div v-if="picked" class="grid grid-cols-2 gap-3 lg:grid-cols-1">
@@ -105,7 +119,7 @@ async function create() {
   <!-- Custom: batch manual untuk satu pembeli (pesanan dari aplikasi membuat batch-nya sendiri) -->
   <AppPanel v-else-if="channel === 'custom'" title="Batch custom manual">
     <form class="grid items-end gap-4 sm:grid-cols-[minmax(0,8rem)_minmax(0,1fr)_minmax(0,10rem)_auto]" @submit.prevent="create">
-      <AppField label="Jumlah" :error="errors.quantity?.[0]"><AppInput v-model.number="form.quantity" type="number" min="1" max="1000" inputmode="numeric" /></AppField>
+      <AppField label="Jumlah" :error="errors.quantity?.[0]"><AppInput v-model.number="form.quantity" type="number" min="1" max="1000" step="1" required inputmode="numeric" /></AppField>
       <AppField label="Email pembeli" :error="errors.holder_email?.[0]"><AppInput v-model="form.holder_email" type="email" required /></AppField>
       <AppField label="Chip"><AppSelect v-model="form.chip_type" :options="CHIPS" /></AppField>
       <AppButton type="submit" :loading="busy"><Plus class="size-5" /> Buat batch</AppButton>

@@ -6,7 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  Activity, BadgeCheck, BadgePercent, Bell, Boxes, Bug, Building2, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, CircleUser, ClipboardList, Cpu, CreditCard, Gem, Globe, HeartPulse, House, MapPinned, LogOut, Mail, Megaphone, Moon, Package, PanelLeft, Search, ShieldCheck, ShoppingCart, Stamp, Ticket, User, Users, Wallet,
+  Activity, BadgeCheck, BadgePercent, Bell, Boxes, Bug, Building2, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, CircleUser, ClipboardList, Contact, Cpu, CreditCard, Gem, Globe, HeartPulse, House, MapPinned, LogOut, Mail, Megaphone, Moon, Package, PanelLeft, Puzzle, Ribbon, Search, ShieldCheck, ShoppingCart, Stamp, Ticket, Truck, User, Users, Wallet,
 } from 'lucide-vue-next'
 import BrandLogo from '@/components/common/BrandLogo/index.vue'
 import InstallApp from '@/components/common/InstallApp/index.vue'
@@ -57,9 +57,15 @@ const groups = [
     { key: 'finance', label: 'Keuangan', icon: Wallet, to: '/finance', perm: 'finance.view' },
     { key: 'approvals', label: 'Persetujuan', icon: Stamp, to: '/approvals', perm: 'finance.view' },
     { key: 'vouchers', label: 'Voucher', icon: BadgePercent, to: '/vouchers', perm: 'vouchers.manage' },
-    { key: 'catalog', label: 'Katalog', icon: Package, to: '/catalog', perm: 'catalog.manage' },
     { key: 'announcements', label: 'Pengumuman', icon: Megaphone, to: '/announcements', perm: 'comms.manage' },
     { key: 'email-blasts', label: 'Email blast', icon: Mail, to: '/email-blasts', perm: 'comms.manage' },
+  ] },
+  { label: 'Katalog', items: [
+    { key: 'catalog-cards', label: 'Chip & kartu fisik', icon: Package, to: '/catalog/kartu', perm: 'catalog.manage' },
+    { key: 'catalog-shipping', label: 'Pengiriman', icon: Truck, to: '/catalog/pengiriman', perm: 'catalog.manage' },
+    { key: 'catalog-lanyard', label: 'Lanyard', icon: Ribbon, to: '/catalog/lanyard', perm: 'catalog.manage' },
+    { key: 'catalog-addons', label: 'Add-on', icon: Puzzle, to: '/catalog/addon', perm: 'catalog.manage' },
+    { key: 'catalog-contacts', label: 'Jenis kontak', icon: Contact, to: '/catalog/kontak', perm: 'catalog.manage' },
   ] },
   { label: 'Sistem', items: [
     { key: 'staff', label: 'Staf & peran', icon: ShieldCheck, to: '/staff', perm: 'staff.manage' },

@@ -54,7 +54,7 @@ class DashboardController extends PlatformController
 
         $m['batches_open'] = Batch::whereNotIn('status', ['completed', 'cancelled'])->latest()->limit(5)->get()
             ->map(fn (Batch $b) => ['id' => $b->public_id, 'code' => $b->code, 'quantity' => $b->quantity,
-                'chip' => $b->chip_type->value, 'status' => $b->status->value, 'status_label' => $b->status->label()]);
+                'chip' => $b->chip_type, 'status' => $b->status->value, 'status_label' => $b->status->label()]);
         // antrean "perlu tindakan" — hitungan hanya untuk yang berwenang menanganinya, tidak di-cache
         $m['attention'] = [
             'payment_reviews' => $access->has('finance.reviews') ? PaymentReview::where('status', 'open')->count() : null,

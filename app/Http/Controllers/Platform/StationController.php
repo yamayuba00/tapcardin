@@ -21,7 +21,7 @@ class StationController extends PlatformController
 
         return $this->ok(Batch::whereIn('status', ['tokens_generated', 'sent_to_print', 'printed', 'encoding', 'qc'])
             ->latest()->get()
-            ->map(fn ($b) => ['id' => $b->public_id, 'code' => $b->code, 'quantity' => $b->quantity, 'chip' => $b->chip_type->value, 'status' => $b->status->label()]));
+            ->map(fn ($b) => ['id' => $b->public_id, 'code' => $b->code, 'quantity' => $b->quantity, 'chip' => $b->chip_type, 'status' => $b->status->label()]));
     }
 
     /** Paket Konektor NFC USB untuk Windows (hasil tools/nfc-bridge/scripts/bundle.mjs), diunggah ke storage/app/nfc-bridge/. */

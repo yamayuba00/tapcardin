@@ -109,7 +109,8 @@ class FieldSellTest extends TestCase
             $this->assertStringNotContainsString('{{', $front, 'tidak ada teks variabel: stok dicetak sama semua');
             $this->assertStringContainsString('TapCard', $front, 'depan tidak kosong');
             $this->assertContains('qr', array_column($d['back']['layers'], 'type'), 'belakang memuat QR');
-            $this->assertNotContains('shortcode', array_column($d['back']['layers'], 'type'), 'kode per kartu tidak ikut');
+            $serial = collect($d['back']['layers'])->firstWhere('type', 'shortcode');
+            $this->assertSame('TC-XXXX-XXXX', $serial['text'] ?? null, 'posisi nomor seri TC ada di belakang');
             $this->assertSame([], $d['per_card']);
         }
         $this->assertNotEmpty($list['qr']);
@@ -123,6 +124,32 @@ class FieldSellTest extends TestCase
         $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => 2, 'uniform' => true, 'design' => 'bukan-desain'])
             ->assertStatus(422)->assertJsonStructure(['error' => ['fields' => ['design']]]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'batch.design_changed']);
+    }
+
+    public function test_chip_master_drives_batches_and_snapshots_prices(): void
+    {
+        $this->actingAs($this->staff('andi@tapcard.test'));
+        $chips = $this->panel('GET', '/chips')->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(['ntag213', 'ntag215', 'ntag216', 'ntag424'], array_column($chips, 'key'));
+        $n215 = collect($chips)->firstWhere('key', 'ntag215');
+        $this->panel('PATCH', "/chips/{$n215['id']}", ['unit_cost' => 1])->assertForbidden(); // produksi boleh membaca, bukan mengubah harga
+
+        $this->actingAs($this->makeStaff('platform_admin', 'dewi@tapcard.test', 'Dewi'));
+
+        $this->panel('PATCH', "/chips/{$n215['id']}", ['unit_cost' => 4500, 'direct_price' => 85000])->assertOk();
+        $this->panel('POST', '/chips', ['key' => 'NTAG 215', 'name' => 'dup'])->assertStatus(422)->assertJsonPath('error.fields.key.0', 'Kode seri ini sudah ada di daftar. Ubah baris yang ada, atau pakai kode lain.');
+        $this->panel('POST', '/chips', ['key' => 'bad-key!', 'name' => 'x'])->assertStatus(422);
+        $this->panel('POST', '/chips', ['key' => 'ntag21x', 'name' => 'NTAG21x Baru', 'unit_cost' => 3000])->assertOk();
+
+        $id = $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => 2, 'uniform' => true])->assertCreated()->json('data.id');
+        $this->panel('GET', "/batches/$id")->assertJsonPath('data.unit_cost', 4500)->assertJsonPath('data.unit_price', 85000);
+        $this->panel('PATCH', "/chips/{$n215['id']}", ['unit_cost' => 9999])->assertOk();
+        $this->panel('GET', "/batches/$id")->assertJsonPath('data.unit_cost', 4500); // snapshot, harga baru tidak mengubah batch lama
+
+        $this->panel('POST', '/batches', ['chip_type' => 'ntag21x', 'quantity' => 1, 'uniform' => true])->assertCreated();
+        $this->panel('POST', '/batches', ['chip_type' => 'ntag424', 'quantity' => 1, 'uniform' => true])->assertStatus(422); // nonaktif
+        $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => 0, 'uniform' => true])->assertStatus(422);
+        $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => -3, 'uniform' => true])->assertStatus(422);
     }
 
     public function test_no_blank_stock_gives_a_clear_message(): void
