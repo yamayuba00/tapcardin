@@ -99,32 +99,29 @@ class FieldSellTest extends TestCase
         $this->panel('GET', "/batches/{$direct->public_id}")->assertJsonPath('data.channel_label', 'Jual langsung');
     }
 
-    public function test_direct_stock_batch_carries_a_front_and_back_design_that_can_be_changed(): void
+    public function test_direct_stock_batch_offers_three_ready_made_designs_with_a_back_qr(): void
     {
-        $andi = $this->staff('andi@tapcard.test');
-        // desain dibuat di Design Studio (app.) dengan akun pengguna ber-email sama dengan email staf
-        $this->actingAs($this->makeUser('andi@tapcard.test', 'Andi'));
-        $mine = $this->postJson($this->host('app', '/api/designs'), ['template' => 'onyx', 'name' => 'Door to door v1'])->assertCreated()->json('data.id');
-        $mine2 = $this->postJson($this->host('app', '/api/designs'), ['template' => 'onyx', 'name' => 'Door to door v2'])->assertCreated()->json('data.id');
-        $this->staff('budi@tapcard.test');
-        $this->actingAs($this->makeUser('budi@tapcard.test', 'Budi'));
-        $other = $this->postJson($this->host('app', '/api/designs'), ['template' => 'onyx', 'name' => 'Milik Budi'])->assertCreated()->json('data.id');
-
-        $this->actingAs($andi);
+        $this->actingAs($this->staff('andi@tapcard.test'));
         $list = $this->panel('GET', '/batches/designs')->assertOk()->json('data');
-        $this->assertEqualsCanonicalizing(['Door to door v1', 'Door to door v2'], array_column($list['designs'], 'name'), 'hanya desain milik sendiri');
-        $this->assertNotEmpty($list['designs'][0]['front']);
-        // template Onyx memuat nama, QR, & kode kartu — diperingatkan karena stok jual langsung dicetak sama semua
-        $this->assertSame(['nama / jabatan otomatis', 'QR unik', 'kode kartu'], $list['designs'][0]['per_card']);
-        $this->assertStringEndsWith("/designs/{$list['designs'][0]['id']}", $list['designs'][0]['studio_url']);
+        $this->assertCount(3, $list['designs'], 'maksimal 3 desain bawaan');
+        foreach ($list['designs'] as $d) {
+            $front = json_encode($d['front']['layers']);
+            $this->assertStringNotContainsString('{{', $front, 'tidak ada teks variabel: stok dicetak sama semua');
+            $this->assertStringContainsString('TapCard', $front, 'depan tidak kosong');
+            $this->assertContains('qr', array_column($d['back']['layers'], 'type'), 'belakang memuat QR');
+            $this->assertNotContains('shortcode', array_column($d['back']['layers'], 'type'), 'kode per kartu tidak ikut');
+            $this->assertSame([], $d['per_card']);
+        }
+        $this->assertNotEmpty($list['qr']);
 
-        $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => 2, 'uniform' => true, 'design' => $other])
-            ->assertStatus(422)->assertJsonStructure(['error' => ['fields' => ['design']]]);
-        $id = $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => 2, 'uniform' => true, 'design' => $mine])->assertCreated()->json('data.id');
-        $this->panel('GET', "/batches/$id")->assertJsonPath('data.design.id', $mine)->assertJsonPath('data.design.name', 'Door to door v1');
-
-        $this->panel('PATCH', "/batches/$id/design", ['design' => $mine2])->assertOk()->assertJsonPath('data.design.name', 'Door to door v2');
+        $first = $list['designs'][0]['id'];
+        $second = $list['designs'][1]['id'];
+        $id = $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => 2, 'uniform' => true, 'design' => $first])->assertCreated()->json('data.id');
+        $this->panel('GET', "/batches/$id")->assertJsonPath('data.design.id', $first);
+        $this->panel('PATCH', "/batches/$id/design", ['design' => $second])->assertOk()->assertJsonPath('data.design.id', $second);
         $this->panel('PATCH', "/batches/$id/design", ['design' => null])->assertOk()->assertJsonPath('data.design', null);
+        $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => 2, 'uniform' => true, 'design' => 'bukan-desain'])
+            ->assertStatus(422)->assertJsonStructure(['error' => ['fields' => ['design']]]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'batch.design_changed']);
     }
 

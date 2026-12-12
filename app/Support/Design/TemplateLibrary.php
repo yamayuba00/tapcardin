@@ -62,6 +62,39 @@ final class TemplateLibrary
         'arsir' => ['Arsir', 'Arsiran diagonal di satu sisi kartu sage.'],
     ];
 
+    /** Tiga desain bawaan untuk stok jual langsung (dicetak sama semua): gelap, terang, grafit. */
+    public const STOCK = ['onyx', 'ivory', 'metal'];
+
+    /**
+     * Sisi depan & belakang stok jual langsung: teks tetap (merek, bukan nama orang), QR bersama + ikon NFC.
+     * Tidak ada elemen yang beda tiap kartu (nama/jabatan otomatis, kode pendek) karena semua kartu dicetak identik.
+     *
+     * @return array{front: array, back: array}
+     */
+    public static function stock(string $key, CardGeometry $g): array
+    {
+        if (! in_array($key, self::STOCK, true)) {
+            throw new InvalidArgumentException("Desain stok $key tidak dikenal.");
+        }
+        $vars = ['name' => 'TapCard', 'title' => 'Kartu nama NFC', 'company' => (string) config('tapcard.base_domain'), 'phone' => '', 'email' => '', 'website' => (string) config('tapcard.base_domain')];
+        $sides = self::make($key, $g);
+        foreach ($sides as $which => $side) {
+            $layers = [];
+            foreach ($side['layers'] as $l) {
+                if (($l['type'] ?? null) === 'shortcode') {
+                    continue;
+                }
+                if (($l['type'] ?? null) === 'text' && str_contains((string) ($l['text'] ?? ''), '{{')) {
+                    $l['text'] = Variables::fill($l['text'], $vars);
+                }
+                $layers[] = $l;
+            }
+            $sides[$which]['layers'] = $layers;
+        }
+
+        return $sides;
+    }
+
     /** Desain dengan slot logo organisasi (`kit:logo`) — galeri memberi tanda "Logo". */
     public const LOGO_TEMPLATES = ['bintang', 'lencana', 'kop', 'resmi', 'logoblok', 'panji', 'anggota', 'segel'];
 

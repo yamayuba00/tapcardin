@@ -105,7 +105,7 @@ async function act(fn, message) {
           Desain ini memuat {{ b.design.per_card.join(', ') }} yang berbeda di tiap kartu. Stok jual langsung dicetak sama semua — hapus elemen itu di Design Studio (cukup logo, tagline, & ikon NFC).
         </p>
           <div class="flex flex-wrap gap-2">
-            <AppButton v-if="b.design" variant="secondary" :href="b.design.studio_url" target="_blank" rel="noopener"><ExternalLink class="size-5" /> Ubah di Design Studio</AppButton>
+            <AppButton v-if="b.design?.studio_url" variant="secondary" :href="b.design.studio_url" target="_blank" rel="noopener"><ExternalLink class="size-5" /> Ubah di Design Studio</AppButton>
             <AppButton variant="ghost" @click="openDesigns">{{ b.design ? 'Ganti desain' : 'Pilih desain' }}</AppButton>
           </div>
           <form v-if="changing" class="flex flex-wrap gap-2" @submit.prevent="act(() => adminApi.setBatchDesign(id, newDesign || null), 'Desain batch diperbarui').then(() => (changing = false))">

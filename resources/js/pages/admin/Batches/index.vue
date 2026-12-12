@@ -6,7 +6,7 @@ import FilterBar from '@/components/common/FilterBar/index.vue'
 //   Perusahaan    — kartu workspace perusahaan, dibuat dari Pesanan perusahaan.
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ExternalLink, Plus } from 'lucide-vue-next'
+import { Plus } from 'lucide-vue-next'
 import AppBadge from '@/components/ui/AppBadge/index.vue'
 import AppButton from '@/components/ui/AppButton/index.vue'
 import AppField from '@/components/ui/AppField/index.vue'
@@ -48,7 +48,7 @@ const tone = (s) => (s === 'completed' ? 'ok' : s === 'cancelled' ? 'muted' : 'i
 
 const { busy, run } = useAction()
 const form = reactive({ quantity: (list.filters.channel || 'direct') === 'direct' ? 100 : 1, holder_email: '', chip_type: 'ntag215', design: '' })
-// desain depan & belakang stok jual langsung — dibuat/diubah di Design Studio, dipilih di sini
+// stok jual langsung: pilih salah satu dari 3 desain bawaan (depan & belakang)
 const { data: studio } = useAsync(async () => {
   const res = await adminApi.batchDesigns()
   if (!form.design && res.data.designs[0]) form.design = res.data.designs[0].id
@@ -82,16 +82,10 @@ async function create() {
   <AppPanel v-if="channel === 'direct'" title="Tambah stok jual langsung">
     <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
       <form class="grid gap-4" @submit.prevent="create">
-        <AppField label="Desain kartu (depan & belakang)" :error="errors.design?.[0]">
+        <AppField label="Desain kartu (3 pilihan bawaan)" :error="errors.design?.[0]">
           <AppSelect v-model="form.design" :options="designOptions" placeholder="Pilih desain" />
         </AppField>
-<p v-if="picked?.per_card?.length" class="rounded-md border border-warn p-3 text-sm text-warn" role="alert">
-          Desain ini memuat {{ picked.per_card.join(', ') }} yang berbeda di tiap kartu. Stok jual langsung dicetak sama semua — hapus elemen itu di Design Studio (cukup logo, tagline, & ikon NFC).
-        </p>
-        <p v-if="studio && !studio.designs.length" class="text-sm text-muted">Belum ada desain di akun Anda. Buat dulu di Design Studio, lalu tarik ke bawah / muat ulang halaman ini.</p>
-        <a v-if="studio" :href="picked ? picked.studio_url : studio.studio_url" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center gap-1.5 justify-self-start text-sm font-semibold underline">
-          <ExternalLink class="size-4" /> {{ picked ? 'Ubah desain ini di Design Studio' : 'Buat desain di Design Studio' }}
-        </a>
+<p class="text-sm text-muted">Pilih salah satu dari 3 desain bawaan. Semua kartu dicetak sama: merek TapCard di depan, QR dan zona tap di belakang.</p>
         <div class="grid items-end gap-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)_auto]">
           <AppField label="Jumlah kartu" :error="errors.quantity?.[0]"><AppInput v-model.number="form.quantity" type="number" min="1" max="1000" inputmode="numeric" /></AppField>
           <AppField label="Chip"><AppSelect v-model="form.chip_type" :options="CHIPS" /></AppField>
@@ -101,7 +95,7 @@ async function create() {
       </form>
       <div v-if="picked" class="grid grid-cols-2 gap-3 lg:grid-cols-1">
         <figure v-for="side in ['front', 'back']" :key="side" class="grid gap-1">
-          <FlipCard :front="picked.front" :back="picked.back" :flipped="side === 'back'" :vars="studio.vars" :kit="picked.kit" :qr="studio.qr" />
+          <FlipCard :front="picked.front" :back="picked.back" :flipped="side === 'back'" :vars="{}" :kit="picked.kit" :qr="studio.qr" />
           <figcaption class="text-center text-xs text-muted">{{ side === 'front' ? 'Depan' : 'Belakang' }}</figcaption>
         </figure>
       </div>

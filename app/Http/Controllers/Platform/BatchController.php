@@ -10,13 +10,14 @@ use App\Enums\CardStatus;
 use App\Enums\ChipType;
 use App\Enums\TenantType;
 use App\Exceptions\ApiError;
-use App\Http\Controllers\Marketing\ShowcaseController;
 use App\Models\Batch;
 use App\Models\Card;
 use App\Models\Design;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\Design\CardGeometry;
+use App\Support\Design\TemplateLibrary;
 use App\Support\Http\Table;
 use App\Support\Qr\SvgRenderer;
 use Illuminate\Http\JsonResponse;
@@ -75,15 +76,16 @@ class BatchController extends PlatformController
             'holder_email' => ['nullable', 'email'],
             'vendor' => ['nullable', 'string', 'max:80'],
             'uniform' => ['boolean'],
-            'design' => ['nullable', 'string', 'size:26'],
+            'design' => ['nullable', 'string', 'max:26'],
         ]);
         $holder = null;
         if (! empty($data['holder_email'])) {
             $holder = User::whereRaw('lower(email) = ?', [strtolower($data['holder_email'])])->first()
                 ?? throw ValidationException::withMessages(['holder_email' => 'Pengguna dengan email ini belum terdaftar. Minta mereka masuk sekali ke TapCard.']);
         }
-        $design = ! empty($data['design']) ? self::myDesign($data['design']) : null;
-        $batch = $create->handle(ChipType::from($data['chip_type']), (int) $data['quantity'], $holder, $data['vendor'] ?? null, uniform: (bool) ($data['uniform'] ?? false), design: $design);
+        $stock = in_array($data['design'] ?? null, TemplateLibrary::STOCK, true) ? $data['design'] : null;
+        $design = ! $stock && ! empty($data['design']) ? self::myDesign($data['design']) : null;
+        $batch = $create->handle(ChipType::from($data['chip_type']), (int) $data['quantity'], $holder, $data['vendor'] ?? null, uniform: (bool) ($data['uniform'] ?? false), design: $design, stockTemplate: $stock);
 
         return $this->ok(self::summary($batch->load('holder')), 201);
     }
@@ -95,25 +97,42 @@ class BatchController extends PlatformController
     public function designs(): JsonResponse
     {
         $this->can('production.manage');
-        $qr = SvgRenderer::payload(config('tapcard.resolver_url').'/c/XXXXXXXXXX?src=qr');
+        // QR pada stok bersama untuk semua kartu (dicetak identik) → mengarah ke situs, bukan ke satu kartu
+        $qr = SvgRenderer::payload(self::stockUrl());
 
         return $this->ok([
-            'designs' => Design::withoutGlobalScopes()->with('brandKit')->where('user_id', self::designerId())->where('kind', 'card')
-                ->where('is_template', false)->latest('updated_at')->limit(50)->get()->map(fn (Design $d) => self::presentDesign($d))->values(),
-            'vars' => ShowcaseController::PERSONA,
+            'designs' => array_map(fn ($k) => self::presentStock($k), TemplateLibrary::STOCK),
+            'vars' => [],
             'qr' => $qr,
-            'studio_url' => rtrim((string) config('app.url'), '/').'/designs',
+            'studio_url' => null,
         ]);
+    }
+
+    private static function stockUrl(): string
+    {
+        $port = request()->getPort();
+
+        return request()->getScheme().'://'.config('tapcard.base_domain').($port && ! in_array($port, [80, 443], true) ? ':'.$port : '');
+    }
+
+    /** Desain bawaan stok jual langsung, bentuknya sama dengan presentDesign agar UI tidak perlu cabang. */
+    public static function presentStock(string $key): array
+    {
+        $sides = TemplateLibrary::stock($key, new CardGeometry('landscape'));
+
+        return ['id' => $key, 'name' => TemplateLibrary::TEMPLATES[$key][0], 'orientation' => 'landscape', 'front' => $sides['front'], 'back' => $sides['back'],
+            'kit' => null, 'studio_url' => null, 'per_card' => []];
     }
 
     /** PATCH /api/batches/{id}/design {design|null} — ganti / lepas desain batch kapan saja. */
     public function setDesign(Request $request, Batch $batch): JsonResponse
     {
         $this->can('production.manage');
-        $data = $request->validate(['design' => ['nullable', 'string', 'size:26']]);
-        $design = $data['design'] ? self::myDesign($data['design']) : null;
-        $batch->update(['design_id' => $design?->id]);
-        Audit::platform('batch.design_changed', $batch, null, ['design' => $design?->public_id]);
+        $data = $request->validate(['design' => ['nullable', 'string', 'max:26']]);
+        $stock = in_array($data['design'] ?? null, TemplateLibrary::STOCK, true) ? $data['design'] : null;
+        $design = ! $stock && $data['design'] ? self::myDesign($data['design']) : null;
+        $batch->update(['design_id' => $design?->id, 'stock_template' => $stock]);
+        Audit::platform('batch.design_changed', $batch, null, ['design' => $stock ?? $design?->public_id]);
 
         return $this->show($batch->fresh());
     }
@@ -167,7 +186,7 @@ class BatchController extends PlatformController
             'has_bundle' => (bool) $batch->print_bundle_path,
             'next_statuses' => array_map(fn ($s) => ['value' => $s->value, 'label' => $s->label()], $batch->status->allowedNext()),
             'counts' => array_map('intval', $counts->only(['tokens', 'encoded', 'qc', 'shipped'])),
-            'design' => $batch->design ? self::presentDesign($batch->design) : null,
+            'design' => $batch->stock_template ? self::presentStock($batch->stock_template) : ($batch->design ? self::presentDesign($batch->design) : null),
             // pembuatan token di latar (per GenerateBatchTokens::CHUNK kartu)
             'generation' => $batch->status === BatchStatus::Draft && ($batch->tokens_started_at || $batch->tokens_error) ? [
                 'running' => GenerateBatchTokens::running($batch),
