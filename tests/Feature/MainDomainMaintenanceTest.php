@@ -35,6 +35,9 @@ class MainDomainMaintenanceTest extends TestCase
         $this->assertSame(200, $this->get($this->host('panel', '/login'))->status());
         $this->json('POST', 'http://localhost/webhooks/payment', ['x' => 1])->assertStatus(400); // sampai ke controller, bukan 503
         $this->get('http://localhost/up')->assertOk();
+        // robots.txt & sitemap tetap 200: 5xx di robots.txt dibaca crawler sebagai "semua dilarang"
+        $this->get('http://localhost/robots.txt')->assertOk()->assertSee('User-agent');
+        $this->get('http://localhost/sitemap.xml')->assertOk();
     }
 
     public function test_maintenance_ends_by_itself_and_can_be_switched_off(): void

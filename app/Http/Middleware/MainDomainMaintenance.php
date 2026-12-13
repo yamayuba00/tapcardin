@@ -16,7 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class MainDomainMaintenance
 {
-    private const PASS = ['up', 'webhooks/*', 'unsubscribe'];
+    // robots.txt harus tetap 200: balasan 5xx dibaca Google sebagai "semua dilarang" dan menghentikan crawl
+    private const PASS = ['up', 'webhooks/*', 'unsubscribe', 'robots.txt', 'sitemap.xml'];
 
     public function handle(Request $request, Closure $next): Response
     {
