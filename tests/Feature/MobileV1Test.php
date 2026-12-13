@@ -247,4 +247,15 @@ class MobileV1Test extends TestCase
         $this->as($rina, 'POST', '/sync', ['items' => [['client_id' => 'x', 'type' => 'nuke', 'payload' => []]]])->assertStatus(422);
         $this->as($rina, 'POST', '/sync', ['items' => array_map($item, range(1, 50))])->assertOk()->assertJsonCount(50, 'data.results');
     }
+
+    public function test_prune_removes_only_sync_receipts_older_than_30_days(): void
+    {
+        $rina = $this->makeUser();
+        $row = fn (string $client, $at) => ['user_id' => $rina->id, 'client_id' => $client, 'type' => 'read', 'result' => '{}', 'created_at' => $at];
+        DB::table('mobile_sync_receipts')->insert([$row('old-1', now()->subDays(31)), $row('old-2', now()->subDays(90)), $row('fresh', now()->subDays(29))]);
+
+        $this->artisan('tapcard:prune')->assertSuccessful();
+
+        $this->assertSame(['fresh'], DB::table('mobile_sync_receipts')->pluck('client_id')->all());
+    }
 }

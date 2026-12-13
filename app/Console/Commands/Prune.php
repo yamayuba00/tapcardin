@@ -26,6 +26,8 @@ class Prune extends Command
             'notifications (belum dibaca > 180 hari)' => $this->deleteNotifications(fn () => DB::table('notifications')->whereNull('read_at')->where('created_at', '<', now()->subDays(180))),
             'monitor_checks (> 90 hari)' => DB::table('monitor_checks')->where('checked_at', '<', now()->subDays(StatusPage::DAYS))->delete(),
             'webhook_deliveries (> 30 hari)' => DB::table('webhook_deliveries')->where('created_at', '<', now()->subDays(30))->delete(),
+            // struk antrean offline aplikasi mobile: klien tidak mengulang butir selama itu; sesudahnya baris tak berguna lagi
+            'mobile_sync_receipts (> 30 hari)' => $this->deleteChunked('mobile_sync_receipts', 'created_at', now()->subDays(30)),
             'client_errors (> 90 hari)' => DB::table('client_errors')->where('last_seen_at', '<', now()->subDays(90))->delete(),
             'failed_jobs (> 30 hari)' => DB::table('failed_jobs')->where('failed_at', '<', now()->subDays(30))->delete(),
             // jejak audit disimpan 24 bulan (sama dengan retensi tap); invoice & payment_events TIDAK dihapus (arsip keuangan)

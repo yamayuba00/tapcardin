@@ -18,9 +18,11 @@ final class Crockford
     /** Normalisasi input pengguna: huruf besar, buang spasi/tanda hubung/prefix, petakan huruf mirip. */
     public static function normalize(string $input): string
     {
-        $s = strtoupper(trim($input));
-        $s = preg_replace('/^TC[·.\s-]*/u', '', $s);
-        $s = preg_replace('/[\s\-·.]/u', '', $s);
+        $s = preg_replace('/[\s\-·.]/u', '', strtoupper(trim($input)));
+        // prefix "TC" dibuang hanya bila sisanya masih utuh 8 karakter: kode pendek yang kebetulan berawalan TC (mis. TC4K-9QXP) tetap utuh
+        if (strlen($s) > 8 && str_starts_with($s, 'TC')) {
+            $s = substr($s, 2);
+        }
 
         return strtr($s, ['O' => '0', 'I' => '1', 'L' => '1']);
     }

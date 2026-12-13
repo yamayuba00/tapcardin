@@ -22,4 +22,4 @@ npx playwright show-report e2e-report                   # laporan HTML (jejak & 
 
 Syarat lokal: `APP_ENV=local` + `DEV_LOGIN_CODE` (tombol akun dummy di halaman login), `php artisan db:seed`, worker antrean tidak wajib.
 Tes **menulis data** (scan menyimpan koneksi dari `E2E_OTHER_CARD`; tap tercatat) — jangan arahkan ke produksi.
-CI belum menjalankannya (butuh server hidup + database seed); tambahkan job terpisah bila ingin gerbang e2e.
+CI menjalankannya di job `e2e` (`.github/workflows/ci.yml`): server `php artisan serve` + database seed + `scripts/e2e-tokens.php`. Job ini belum masuk `ci-ok`; tambahkan ke `needs` setelah terbukti stabil.

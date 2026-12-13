@@ -30,6 +30,11 @@ class SupportTest extends TestCase
         }
         $this->assertSame('7K2M9QXP', Crockford::normalize(' tc·7k2m-9qxp '));
         $this->assertSame('0110ABCD', Crockford::normalize('oiLo-abcd'));
+        // kode pendek yang kebetulan berawalan TC tidak boleh kehilangan "TC" (dulu ikut dibuang sebagai prefix)
+        $this->assertSame('TC4K9QXP', Crockford::normalize('TC4K-9QXP'));
+        $this->assertSame('TC4K9QXP', Crockford::normalize('tc4k9qxp'));
+        $this->assertSame('TC4K9QXP', Crockford::normalize('TC-TC4K-9QXP'));
+        $this->assertSame('TC4K9QXP', Crockford::normalize('TCTC4K9QXP'));
         $this->assertTrue(Crockford::isValid('7K2M9QXP'));
         $this->assertFalse(Crockford::isValid('7K2M9QX'));
         $this->assertFalse(Crockford::isValid('7K2M9QXU'));
