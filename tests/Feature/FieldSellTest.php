@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\CardStatus;
 use App\Models\Batch;
 use App\Models\Card;
+use App\Models\ChipModel;
 use App\Models\StaffAccount;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,6 +115,7 @@ class FieldSellTest extends TestCase
             $this->assertSame([], $d['per_card']);
         }
         $this->assertNotEmpty($list['qr']);
+        $this->assertStringContainsString('utm_source=kartu', $list['qr_url']);
 
         $first = $list['designs'][0]['id'];
         $second = $list['designs'][1]['id'];
@@ -150,6 +152,23 @@ class FieldSellTest extends TestCase
         $this->panel('POST', '/batches', ['chip_type' => 'ntag424', 'quantity' => 1, 'uniform' => true])->assertStatus(422); // nonaktif
         $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => 0, 'uniform' => true])->assertStatus(422);
         $this->panel('POST', '/batches', ['chip_type' => 'ntag215', 'quantity' => -3, 'uniform' => true])->assertStatus(422);
+    }
+
+    public function test_direct_price_from_chip_master_is_suggested_and_used_when_amount_is_missing(): void
+    {
+        $this->actingAs($this->staff('andi@tapcard.test'));
+        $none = $this->batch(true, 1); // harga jual langsung belum ditentukan
+        $cardNone = Card::acrossTenants()->where('batch_id', $none->id)->firstOrFail();
+        $this->panel('GET', "/field/card?q={$cardNone->card_token}")->assertJsonPath('data.suggested_price', null);
+
+        ChipModel::where('key', 'ntag215')->update(['direct_price' => 85000]);
+        $priced = $this->batch(true, 1);
+        $card = Card::acrossTenants()->where('batch_id', $priced->id)->firstOrFail();
+        $card->update(['encoded_at' => now(), 'qc_passed_at' => now()]);
+        $this->panel('GET', "/field/card?q={$card->card_token}")->assertJsonPath('data.suggested_price', 85000);
+
+        $this->panel('POST', '/field/activate', ['token' => $card->card_token, 'name' => 'Sari', 'email' => 'sari2@example.com', 'paid' => false])
+            ->assertCreated()->assertJsonPath('data.sale.amount', 85000);
     }
 
     public function test_no_blank_stock_gives_a_clear_message(): void

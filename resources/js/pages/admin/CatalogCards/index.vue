@@ -21,17 +21,17 @@ const products = ref([])
 const chips = ref([])
 const { data: chipData } = useAsync(() => adminApi.chips())
 watch(c, (v) => { if (v) products.value = v.card_products.map((p) => ({ ...p })) }, { immediate: true })
-watch(chipData, (v) => { if (v) chips.value = v.data.map((x) => ({ ...x, direct_price: x.direct_price ?? '' })) }, { immediate: true })
+watch(chipData, (v) => { if (v) chips.value = v.map((x) => ({ ...x, direct_price: x.direct_price ?? '' })) }, { immediate: true })
 const chipOptions = computed(() => chips.value.map((x) => ({ value: x.key, label: x.name })))
 const freshChip = reactive({ key: '', name: '', unit_cost: 0, direct_price: '' })
 const chipBody = (x) => ({ name: x.name, unit_cost: Number(x.unit_cost) || 0, direct_price: x.direct_price === '' || x.direct_price == null ? null : Number(x.direct_price), sort: Number(x.sort) || 0, is_active: x.is_active })
 async function saveChip(x) {
   const res = await run(() => adminApi.saveChip(x.id, chipBody(x)), `${x.name} disimpan.`).catch(() => null)
-  if (res) chipData.value = res
+  if (res) chipData.value = res.data
 }
 async function addChip() {
   const res = await run(() => adminApi.saveChip(null, { key: freshChip.key, ...chipBody({ ...freshChip, is_active: true, sort: chips.value.length }) }), `${freshChip.name} ditambahkan.`).catch(() => null)
-  if (res) { chipData.value = res; Object.assign(freshChip, { key: '', name: '', unit_cost: 0, direct_price: '' }) }
+  if (res) { chipData.value = res.data; Object.assign(freshChip, { key: '', name: '', unit_cost: 0, direct_price: '' }) }
 }
 async function saveProduct(p) {
   const res = await run(() => adminApi.saveCardProduct(p.public_id, { name: p.name, description: p.description || null, chip_type: p.chip_type, is_active: p.is_active, ...ints(p, ['price', 'min_qty', 'print_min_days', 'print_max_days', 'sort']) }), `${p.name} disimpan.`).catch(() => null)
@@ -54,7 +54,7 @@ async function saveRenewal(price) {
     <AppPanel title="Master chip · seri & harga" flush>
       <p class="px-4 pb-3 text-sm text-muted sm:px-5">Modal = harga beli chip. Harga jual langsung dipakai stok jual langsung (door to door); kosong = belum ditentukan. Seri yang dinonaktifkan tidak muncul saat membuat batch.</p>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full min-w-[760px] text-sm table-stack">
           <thead>
             <tr class="text-left text-muted">
               <th class="px-4 py-2 font-medium">Kode</th><th class="px-4 py-2 font-medium">Nama seri</th><th class="px-4 py-2 font-medium">Modal / chip (Rp)</th>
@@ -66,7 +66,7 @@ async function saveRenewal(price) {
               <td data-label="Kode" class="px-4 py-2 font-mono uppercase">{{ x.key }}</td>
               <td data-label="Nama seri" class="px-4 py-2"><AppInput v-model="x.name" maxlength="60" :aria-label="`Nama ${x.key}`" /></td>
               <td data-label="Modal / chip (Rp)" class="px-4 py-2"><AppInput v-model="x.unit_cost" type="number" min="0" max="100000000" class="max-w-32" :aria-label="`Modal ${x.name}`" /></td>
-              <td data-label="Harga jual langsung (Rp)" class="px-4 py-2"><AppInput v-model="x.direct_price" type="number" min="0" max="100000000" placeholder="Belum ditentukan" class="max-w-40" :aria-label="`Harga jual langsung ${x.name}`" /></td>
+              <td data-label="Harga jual langsung (Rp)" class="px-4 py-2"><AppInput v-model="x.direct_price" type="number" min="0" max="100000000" placeholder="Belum ada" class="max-w-40" :aria-label="`Harga jual langsung ${x.name}`" /></td>
               <td data-label="Aktif" class="px-4 py-2"><AppToggle v-model="x.is_active" :label="x.is_active ? 'Ya' : 'Tidak'" /></td>
               <td class="px-4 py-2 text-right"><AppButton variant="secondary" :loading="busy" @click="saveChip(x)"><Save class="size-4" /> Simpan</AppButton></td>
             </tr>

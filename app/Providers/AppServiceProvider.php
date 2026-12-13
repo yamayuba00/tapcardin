@@ -65,6 +65,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinutes(15, 10)->by('pw:'.$ip($r).'|'.strtolower((string) $r->input('email'))),
             Limit::perMinute(60)->by('pwip:'.$ip($r)),
         ]);
+        // API aplikasi native /api/mobile/v1: ember sendiri per pengguna (+ longgar per IP untuk permintaan tanpa login), terpisah dari web
+        RateLimiter::for('mobile-v1', fn (Request $r) => $r->user()
+            ? Limit::perMinute(180)->by('mv1:u:'.$r->user()->id)
+            : Limit::perMinute(30)->by('mv1:ip:'.$ip($r)));
         // aktivasi undangan: per token dan per IP
         RateLimiter::for('invite-accept', fn (Request $r) => [
             Limit::perHour(10)->by('invite:'.$r->route('token')),

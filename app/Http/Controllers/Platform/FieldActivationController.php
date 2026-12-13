@@ -9,6 +9,7 @@ use App\Exceptions\ApiError;
 use App\Models\Batch;
 use App\Models\Card;
 use App\Models\CardSale;
+use App\Models\ChipModel;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Crockford;
@@ -48,6 +49,8 @@ class FieldActivationController extends PlatformController
                 default => 'Kartu sudah tidak berlaku.',
             },
             'batch' => $card->batch_id ? ['code' => Batch::whereKey($card->batch_id)->value('code'), 'sequence' => $card->sequence] : null,
+            // harga jual langsung dari master chip (disalin ke batch saat dibuat); null = belum ditentukan, isi manual
+            'suggested_price' => self::suggestedPrice($card),
             'reserved_for' => $card->assigned_user_id ? User::whereKey($card->assigned_user_id)->value('email') : null,
         ]);
     }
@@ -72,7 +75,7 @@ class FieldActivationController extends PlatformController
         ]);
 
         $r = $activate->handle($data['token'], $data, [
-            'amount' => $data['amount'] ?? 0, 'status' => ($data['paid'] ?? false) ? 'paid' : 'unpaid',
+            'amount' => $data['amount'] ?? self::suggestedPrice(Card::acrossTenants()->where('card_token', $data['token'])->first()) ?? 0, 'status' => ($data['paid'] ?? false) ? 'paid' : 'unpaid',
             'payment_method' => $data['payment_method'] ?? null, 'note' => $data['note'] ?? null,
         ], $request->user());
 
@@ -154,6 +157,16 @@ class FieldActivationController extends PlatformController
             ['status' => $sale->status, 'method' => $sale->payment_method, 'amount' => $sale->amount]);
 
         return $this->ok($sale->load(['buyer', 'seller'])->present());
+    }
+
+    /** Harga jual langsung kartu ini: salinan di batch, atau harga master chip saat ini bila batch lama belum punya. */
+    private static function suggestedPrice(?Card $card): ?int
+    {
+        if (! $card || ! $card->batch?->uniform) {
+            return null;
+        }
+
+        return $card->batch->unit_price ?? ChipModel::where('key', $card->chip_type)->value('direct_price');
     }
 
     private function find(string $q): ?Card

@@ -103,15 +103,21 @@ class BatchController extends PlatformController
             'designs' => array_map(fn ($k) => self::presentStock($k), TemplateLibrary::STOCK),
             'vars' => [],
             'qr' => $qr,
+            'qr_url' => self::stockUrl(),
             'studio_url' => null,
         ]);
     }
 
-    private static function stockUrl(): string
+    /** Tujuan QR stok jual langsung: bisa diatur lewat STOCK_QR_URL, bawaannya situs utama dengan penanda sumber. */
+    public static function stockUrl(): string
     {
+        $custom = trim((string) config('tapcard.stock_qr_url'));
+        if ($custom !== '') {
+            return $custom;
+        }
         $port = request()->getPort();
 
-        return request()->getScheme().'://'.config('tapcard.base_domain').($port && ! in_array($port, [80, 443], true) ? ':'.$port : '');
+        return request()->getScheme().'://'.config('tapcard.base_domain').($port && ! in_array($port, [80, 443], true) ? ':'.$port : '').'/?utm_source=kartu&utm_medium=qr';
     }
 
     /** Desain bawaan stok jual langsung, bentuknya sama dengan presentDesign agar UI tidak perlu cabang. */

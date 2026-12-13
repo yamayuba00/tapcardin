@@ -18,7 +18,7 @@ class NotificationController extends WorkspaceController
             ->orderByDesc('id')->limit($limit + 1)->get(['id', 'type', 'data', 'read_at', 'created_at']);
 
         return response()->json([
-            'data' => $rows->take($limit)->map(fn ($n) => ['id' => $n->id, 'type' => $n->type, 'data' => $n->data, 'read' => $n->read_at !== null, 'at' => $n->type === 'tap' && isset($n->data['at']) ? $n->data['at'] : $n->created_at->toIso8601String()])->values(), // tap gabungan: waktu tap terakhir
+            'data' => $rows->take($limit)->map(fn ($n) => $n->present())->values(),
             'meta' => ['unread' => $this->scoped()->whereNull('read_at')->count(), 'has_more' => $rows->count() > $limit],
         ]);
     }
@@ -33,10 +33,6 @@ class NotificationController extends WorkspaceController
 
     private function scoped()
     {
-        $tid = $this->tenant()->id;
-
-        return Notification::where('user_id', $this->user()->id)
-            ->where(fn ($q) => $q->whereNull('tenant_id')->orWhere('tenant_id', $tid))
-            ->liveLead(); // lead yang sudah dihapus tidak punya tautan yang bisa dibuka
+        return Notification::inbox($this->user()->id, $this->tenant()->id);
     }
 }

@@ -67,6 +67,8 @@ async function find(q = lookup.value) {
   busy.value = true
   try {
     card.value = (await adminApi.fieldLookup(q.trim())).data
+    // stok jual langsung: harga dari master chip mengisi otomatis (tetap bisa diubah)
+    if (card.value.suggested_price != null) form.amount = card.value.suggested_price
   } catch (e) {
     error.value = e.message
   } finally {
@@ -257,7 +259,7 @@ const waUrl = computed(() => {
           <AppField label="Catatan" class="sm:col-span-2"><AppInput v-model="form.note" maxlength="200" placeholder="mis. alamat / acara" /></AppField>
         </div>
         <div class="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
-          <AppField label="Harga (Rp)" hint="Diingat untuk penjualan berikutnya." :error="errors.amount?.[0]"><AppInput v-model.number="form.amount" type="number" min="0" inputmode="numeric" placeholder="0" /></AppField>
+          <AppField label="Harga (Rp)" :hint="card?.suggested_price != null ? `Harga jual langsung ${rupiah(card.suggested_price)} dari master chip. Bisa diubah.` : 'Belum ada harga jual langsung untuk chip ini — isi manual. Diingat untuk penjualan berikutnya.'" :error="errors.amount?.[0]"><AppInput v-model.number="form.amount" type="number" min="0" inputmode="numeric" placeholder="0" /></AppField>
           <AppField label="Pembayaran" :error="errors.payment_method?.[0]"><AppSegmented v-model="form.payment" :options="PAYMENT" label="Pembayaran" /></AppField>
         </div>
         <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>

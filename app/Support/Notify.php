@@ -4,11 +4,14 @@ namespace App\Support;
 
 use App\Enums\TenantType;
 use App\Jobs\BroadcastNotification;
+use App\Jobs\SendPush;
 use App\Mail\NotificationMail;
+use App\Models\MobileToken;
 use App\Models\Notification;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Mail\EmailContent;
+use App\Support\Push\Fcm;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -38,11 +41,29 @@ final class Notify
             // siaran lewat antrean `broadcast` setelah commit; gagal antre tidak boleh menggagalkan aksi
             rescue(fn () => BroadcastNotification::dispatch($n->id, $user->public_id, $tenant?->public_id)->afterCommit(), report: true);
         }
+        if ($n && $user->wantsNotification($type, 'push')) {
+            self::push($user, $type, $data, $n->id);
+        }
         if ($user->wantsNotification($type, 'email', EmailContent::defaultOn($type)) && EmailContent::for($type, $data) !== null) {
             self::email($user->email, $user->name, $type, $data, $tenant);
         }
 
         return $n;
+    }
+
+    /** Push ke perangkat mobile (bila FCM dikonfigurasi & pengguna punya perangkat bertoken). Teks diambil dari isi email jenis yang sama. */
+    private static function push(User $user, string $type, array $data, int $notificationId): void
+    {
+        if (! Fcm::enabled() || ! MobileToken::where('user_id', $user->id)->whereNull('revoked_at')->whereNotNull('push_token')->exists()) {
+            return;
+        }
+        $c = EmailContent::for($type, $data);
+        $title = $c['title'] ?? 'TapCard';
+        $first = $c['lines'][0] ?? '';
+        $body = trim(str_replace('**', '', (string) $first)) ?: $title;
+        rescue(fn () => SendPush::dispatch($user->id, $title, mb_strimwidth($body, 0, 180, '…'), array_filter([
+            'type' => $type, 'notification' => (string) $notificationId, 'path' => $c['action']['path'] ?? null,
+        ]))->afterCommit(), report: true);
     }
 
     /** Jendela penggabungan notifikasi tap per kartu (menit, dihitung dari tap pertama). */

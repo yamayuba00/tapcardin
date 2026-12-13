@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\TenantInviteController;
 use App\Http\Controllers\Mobile\MobileAuthController;
+use App\Http\Controllers\Mobile\V1 as MobileV1;
 use App\Http\Controllers\Public\WellKnownController;
 use App\Http\Controllers\Workspace\ActivationController;
 use App\Http\Controllers\Workspace\AddonController;
@@ -66,6 +67,24 @@ Route::controller(MobileAuthController::class)->prefix('api/mobile')->name('mobi
         Route::post('/push-token', 'push')->middleware('throttle:30,1')->name('push');
     });
 });
+// ── API aplikasi native v1 ─────────────────────────────────
+// /api/mobile/v1/* — kontrak stabil & berversi untuk aplikasi Flutter/RN: bearer `tcm_…`, ember batas laju sendiri `mobile-v1`,
+// amplop {data, meta?}. Logika bisnis memakai Action/Model yang sama dengan web. Dokumen: mobile-app-kit/06-mobile-v1-endpoints.md.
+// Mudah dipindah ke host/pool sendiri nanti (group ini tidak bergantung pada rute web lain).
+Route::middleware(['auth', 'throttle:mobile-v1'])->prefix('api/mobile/v1')->name('mobile.v1.')->group(function () {
+    Route::get('/bootstrap', [MobileV1\BootstrapController::class, 'show'])->name('bootstrap');
+    Route::get('/cards', [MobileV1\CardController::class, 'index'])->name('cards');
+    Route::get('/cards/{id}', [MobileV1\CardController::class, 'show'])->where('id', '[0-9A-Za-z]{10}')->name('cards.show');
+    Route::get('/cards/{id}/qr', [MobileV1\CardController::class, 'qr'])->where('id', '[0-9A-Za-z]{10}')->name('cards.qr');
+    Route::post('/cards/{id}/share', [MobileV1\CardController::class, 'share'])->where('id', '[0-9A-Za-z]{10}')->name('cards.share');
+    Route::post('/scan', [MobileV1\ScanController::class, 'preview'])->name('scan');
+    Route::post('/scan/save', [MobileV1\ScanController::class, 'save'])->name('scan.save');
+    Route::get('/inbox', [MobileV1\InboxController::class, 'index'])->name('inbox');
+    Route::post('/inbox/read', [MobileV1\InboxController::class, 'read'])->name('inbox.read');
+    Route::get('/connections', [MobileV1\InboxController::class, 'connections'])->name('connections');
+    Route::post('/sync', [MobileV1\SyncController::class, 'store'])->name('sync');
+});
+// ── akhir API aplikasi native v1 ───────────────────────────
 Route::get('/.well-known/apple-app-site-association', [WellKnownController::class, 'apple'])->name('wk.apple');
 Route::get('/.well-known/assetlinks.json', [WellKnownController::class, 'android'])->name('wk.android');
 // Undangan karyawan (host perusahaan): cek tautan & aktivasi — tamu belum punya sesi

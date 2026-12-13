@@ -64,8 +64,8 @@ const { data: chipList } = useAsync(async () => {
   if (!active.some((c) => c.key === form.chip_type) && active[0]) form.chip_type = active[0].key
   return res
 })
-const CHIPS = computed(() => (chipList.value?.data ?? []).filter((c) => c.is_active).map((c) => ({ value: c.key, label: c.name })))
-const chip = computed(() => (chipList.value?.data ?? []).find((c) => c.key === form.chip_type) ?? null)
+const CHIPS = computed(() => (chipList.value ?? []).filter((c) => c.is_active).map((c) => ({ value: c.key, label: c.name })))
+const chip = computed(() => (chipList.value ?? []).find((c) => c.key === form.chip_type) ?? null)
 const rp = (n) => `Rp ${Number(n).toLocaleString('id-ID')}`
 
 async function create() {
@@ -94,7 +94,7 @@ async function create() {
         <AppField label="Desain kartu (3 pilihan bawaan)" :error="errors.design?.[0]">
           <AppSelect v-model="form.design" :options="designOptions" placeholder="Pilih desain" />
         </AppField>
-<p class="text-sm text-muted">Pilih salah satu dari 3 desain bawaan. Semua kartu dicetak sama: merek TapCard di depan, QR dan zona tap di belakang.</p>
+        <p class="text-sm text-muted">Pilih salah satu dari 3 desain bawaan. Semua kartu dicetak sama: merek TapCard di depan, QR dan zona tap di belakang. QR mengarah ke <span class="break-all font-mono">{{ studio?.qr_url }}</span>.</p>
         <div class="grid items-end gap-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)_auto]">
           <AppField label="Jumlah kartu" :error="errors.quantity?.[0]"><AppInput v-model.number="form.quantity" type="number" min="1" max="1000" step="1" required inputmode="numeric" /></AppField>
           <AppField label="Chip"><AppSelect v-model="form.chip_type" :options="CHIPS" /></AppField>

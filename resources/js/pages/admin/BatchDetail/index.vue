@@ -103,6 +103,7 @@ async function act(fn, message) {
         <p v-else-if="!b.design" class="text-sm text-muted">Batch ini belum punya desain.</p>
         <div class="grid content-start gap-3">
           <p v-if="b.design" class="font-semibold">{{ b.design.name }}</p>
+          <p v-if="b.design && studio?.qr_url" class="text-sm text-muted">QR di belakang kartu mengarah ke <span class="break-all font-mono text-fg">{{ studio.qr_url }}</span> — sama untuk semua kartu stok. Beri alamat ini ke percetakan.</p>
           <p v-if="b.design?.per_card?.length" class="rounded-md border border-warn p-3 text-sm text-warn" role="alert">
           Desain ini memuat {{ b.design.per_card.join(', ') }} yang berbeda di tiap kartu. Stok jual langsung dicetak sama semua — hapus elemen itu di Design Studio (cukup logo, tagline, & ikon NFC).
         </p>

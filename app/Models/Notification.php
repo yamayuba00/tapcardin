@@ -35,6 +35,21 @@ class Notification extends Model
                 ->whereNull('connections.deleted_at')));
     }
 
+    /** Kotak masuk satu pengguna di satu workspace: miliknya, tanpa workspace atau workspace ini, tanpa tautan lead mati. */
+    public function scopeInbox(Builder $q, int $userId, int $tenantId): Builder
+    {
+        return $q->where('user_id', $userId)
+            ->where(fn ($w) => $w->whereNull('tenant_id')->orWhere('tenant_id', $tenantId))
+            ->liveLead();
+    }
+
+    /** Bentuk JSON daftar notifikasi (web & aplikasi). Tap gabungan: waktu tap terakhir. */
+    public function present(): array
+    {
+        return ['id' => $this->id, 'type' => $this->type, 'data' => $this->data, 'read' => $this->read_at !== null,
+            'at' => $this->type === 'tap' && isset($this->data['at']) ? $this->data['at'] : $this->created_at->toIso8601String()];
+    }
+
     /** Hapus notifikasi lead dalam satu workspace (dipanggil saat lead dihapus). */
     public static function forgetLead(int $tenantId, string $leadPublicId): int
     {

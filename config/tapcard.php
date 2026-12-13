@@ -63,6 +63,8 @@ return [
     'mobile' => [
         'min_version' => env('MOBILE_MIN_VERSION', ''),       // mis. 1.2.0 — versi lebih lama mendapat 426 upgrade_required
         'latest_version' => env('MOBILE_LATEST_VERSION', ''),
+        // /api/mobile/v1: izinkan aplikasi menulis chip NFC kartu fisik milik pemegang (URL berkunci chip ikut di balasan kartu). Mati = hanya baca.
+        'nfc_write' => (bool) env('MOBILE_NFC_WRITE', false),
         'google_client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('MOBILE_GOOGLE_CLIENT_IDS', ''))))),
         'ios_app_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('MOBILE_IOS_APP_IDS', ''))))),   // TEAMID.id.tapco.app
         'android_package' => env('MOBILE_ANDROID_PACKAGE', ''),                                                              // id.tapco.app
@@ -79,6 +81,10 @@ return [
 
     // Google Tag Manager hanya di beranda marketing (bukan app, panel, atau halaman kartu pengguna). Kosong = mati.
     // Di luar production kosong kecuali GTM_ID diisi, agar data uji tidak masuk ke kontainer produksi.
+    // QR pada stok jual langsung (dicetak sama untuk semua kartu): tujuan bersama. Kosong = situs utama dengan penanda sumber.
+    'stock_qr_url' => env('STOCK_QR_URL', ''),
+    // Push aplikasi mobile (FCM HTTP v1): path berkas JSON akun layanan Firebase, atau isi JSON-nya (boleh base64). Kosong = push mati.
+    'push' => ['fcm_credentials' => env('FCM_CREDENTIALS', '')],
     'gtm_id' => env('GTM_ID', env('APP_ENV') === 'production' ? 'GTM-KB9SXR9H' : ''),
 
     // Pantauan proses latar (scheduler, worker, Reverb). Aktif di produksi; HEARTBEAT_URL = ping dead-man's-switch
