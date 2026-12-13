@@ -26,7 +26,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 .env
-docs
+docs/*
+!docs/mobile/
 
 # panduan deploy manual pribadi (tidak di-commit)
 /deploy/setup-vps.md

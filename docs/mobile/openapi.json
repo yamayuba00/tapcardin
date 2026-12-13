@@ -1,0 +1,4194 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "TapCard — API aplikasi mobile",
+        "version": "1.1.0",
+        "description": "Kontrak API untuk aplikasi native TapCard (Flutter/React Native). Bearer `tcm_…` (dari `/api/mobile/login/*`), amplop `{data, meta?}` / `{error:{code,message,fields?}}`, batas laju `mobile-v1` per pengguna+perangkat. v1 hanya boleh MENAMBAH field; klien mengabaikan field yang tidak dikenal. Panduan: `mobile-app-kit/06-mobile-v1-endpoints.md`.\n\nGambar (QR, kartu) dirender SERVER: ambil dengan header Authorization lalu cache; aplikasi tidak perlu pustaka QR/renderer kartu."
+    },
+    "servers": [
+        {
+            "url": "https://app.{domain}",
+            "description": "Workspace Personal (workspace perusahaan: https://{slug}.{domain})",
+            "variables": {
+                "domain": {
+                    "default": "domain.com"
+                }
+            }
+        }
+    ],
+    "tags": [
+        {
+            "name": "Mulai"
+        },
+        {
+            "name": "Auth"
+        },
+        {
+            "name": "Kartu"
+        },
+        {
+            "name": "Aksi kartu"
+        },
+        {
+            "name": "Offline"
+        },
+        {
+            "name": "Render server"
+        },
+        {
+            "name": "NFC"
+        },
+        {
+            "name": "Scan"
+        },
+        {
+            "name": "Kotak masuk"
+        },
+        {
+            "name": "Sinkron"
+        }
+    ],
+    "security": [
+        {
+            "bearerAuth": []
+        }
+    ],
+    "paths": {
+        "/api/mobile/config": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "mobileConfig",
+                "summary": "Konfigurasi aplikasi (tanpa login)",
+                "description": "Versi minimum/terbaru, metode masuk yang tersedia, dan masa berlaku token. Panggil saat aplikasi dibuka sebelum login. Cache publik 5 menit.",
+                "security": [],
+                "responses": {
+                    "200": {
+                        "description": "Konfigurasi",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/MobileConfig"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/mobile/login/card": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "loginCard",
+                "summary": "Masuk dengan kartu NFC + kode akun",
+                "description": "Login tanpa kata sandi: tap kartu NFC fisik + kode akun 6 angka. Batas 10/menit/IP.",
+                "security": [],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "token": {
+                                        "type": "string",
+                                        "description": "Token kartu (10 karakter) dari URL `/c/{token}` yang dibaca.",
+                                        "pattern": "^[0-9A-Za-z]{10}$"
+                                    },
+                                    "key": {
+                                        "type": "string",
+                                        "description": "Kunci chip 12 hex dari `?k=` pada URL chip (pilih `key` ATAU `uid`).",
+                                        "pattern": "^[0-9a-f]{12}$"
+                                    },
+                                    "uid": {
+                                        "type": "string",
+                                        "description": "UID chip bila terbaca (pilih `key` ATAU `uid`)."
+                                    },
+                                    "code": {
+                                        "type": "string",
+                                        "description": "Kode akun 6 angka.",
+                                        "pattern": "^\\d{6}$"
+                                    },
+                                    "device_name": {
+                                        "type": "string",
+                                        "description": "Nama perangkat untuk daftar perangkat.",
+                                        "maxLength": 80
+                                    },
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "ios",
+                                            "android"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "token",
+                                    "code"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Token terbit. Simpan di penyimpanan aman (Keychain/Keystore); token polos tidak bisa dibaca lagi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoginResult"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "423": {
+                        "description": "Kartu terkunci karena terlalu banyak percobaan",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/login/google": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "loginGoogle",
+                "summary": "Masuk dengan Google",
+                "description": "404 bila login Google tidak dikonfigurasi di server. Batas 20/menit/IP.",
+                "security": [],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "id_token": {
+                                        "type": "string",
+                                        "description": "ID token dari Google Sign-In SDK.",
+                                        "maxLength": 4096
+                                    },
+                                    "device_name": {
+                                        "type": "string",
+                                        "maxLength": 80
+                                    },
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "ios",
+                                            "android"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "id_token"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Token terbit. Simpan di penyimpanan aman (Keychain/Keystore); token polos tidak bisa dibaca lagi.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoginResult"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "423": {
+                        "description": "Kartu terkunci karena terlalu banyak percobaan",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/logout": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "logout",
+                "summary": "Keluar (cabut token perangkat ini)",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Token dicabut"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/devices": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "listDevices",
+                "summary": "Perangkat aktif milik pengguna",
+                "description": "Satu baris per token/perangkat; `device_id` berasal dari header `X-Device-Id`.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Daftar perangkat",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Device"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/devices/{id}": {
+            "delete": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "revokeDevice",
+                "summary": "Cabut perangkat (atau `all` = semua kecuali ini)",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "description": "ID perangkat numerik atau `all`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^(all|[0-9]+)$"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Jumlah token dicabut",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "revoked": {
+                                                    "type": "integer"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/push-token": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "registerPushToken",
+                "summary": "Daftarkan token push perangkat ini",
+                "description": "Satu token push hanya milik satu perangkat. Batas 30/menit.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "token": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "fcm",
+                                            "apns"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "token",
+                                    "platform"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Tersimpan"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/bootstrap": {
+            "get": {
+                "tags": [
+                    "Mulai"
+                ],
+                "operationId": "bootstrap",
+                "summary": "Satu panggilan saat aplikasi dibuka",
+                "description": "Pengguna, workspace, status versi aplikasi, fitur, jumlah belum dibaca, dan ringkasan kartu yang dipegang.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Bootstrap",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Bootstrap"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "server_time": {
+                                                    "type": "string",
+                                                    "description": "ISO 8601; tidak ikut ETag",
+                                                    "format": "date-time"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/openapi.json": {
+            "get": {
+                "tags": [
+                    "Mulai"
+                ],
+                "operationId": "openapi",
+                "summary": "Spesifikasi OpenAPI ini (tanpa login)",
+                "security": [],
+                "description": "Dokumen ini sendiri sebagai JSON. ETag + cache publik 5 menit. Batas 60/menit.",
+                "responses": {
+                    "200": {
+                        "description": "OpenAPI 3.1",
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards": {
+            "get": {
+                "tags": [
+                    "Kartu"
+                ],
+                "operationId": "listCards",
+                "summary": "Kartu yang dipegang pengguna",
+                "description": "Digital dulu, lalu aktif dulu. Status `active|paused|lost`. Hanya kartu di workspace host yang dipanggil.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Daftar kartu",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CardSummary"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}": {
+            "get": {
+                "tags": [
+                    "Kartu"
+                ],
+                "operationId": "getCard",
+                "summary": "Detail kartu",
+                "description": "Ringkasan + profil, layer visual, QR, NFC, masa berlaku, statistik, tautan, dan URL gambar render server (`render`). Kartu milik orang lain = 404.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kartu",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Card"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Kartu"
+                ],
+                "operationId": "updateCard",
+                "summary": "Ubah nama panggilan kartu",
+                "description": "Hanya `label` (maks 40 karakter; `null` menghapus). Bidang lain diabaikan.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "label": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 40
+                                    }
+                                },
+                                "required": [
+                                    "label"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kartu segar",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Card"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/lost": {
+            "post": {
+                "tags": [
+                    "Aksi kartu"
+                ],
+                "operationId": "reportCardLost",
+                "summary": "Laporkan kartu hilang",
+                "description": "Kartu fisik → `lost`. Kartu digital tidak bisa hilang (422 `card_digital`). Idempoten: mengulang aksi yang sudah berlaku mengembalikan kartu yang sama (200). Dicatat di riwayat status & audit seperti di web.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kartu segar (bentuk sama dengan GET /cards/{id})",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Card"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/found": {
+            "post": {
+                "tags": [
+                    "Aksi kartu"
+                ],
+                "operationId": "markCardFound",
+                "summary": "Kartu hilang ditemukan",
+                "description": "Hilang → aktif. Kartu yang tidak sedang hilang dan tidak aktif → 409 `card_not_lost`. Idempoten: mengulang aksi yang sudah berlaku mengembalikan kartu yang sama (200). Dicatat di riwayat status & audit seperti di web.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kartu segar (bentuk sama dengan GET /cards/{id})",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Card"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "409": {
+                        "description": "Kartu tidak sedang hilang",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/pause": {
+            "post": {
+                "tags": [
+                    "Aksi kartu"
+                ],
+                "operationId": "pauseCard",
+                "summary": "Jeda kartu",
+                "description": "Aktif → dijeda (profil tidak tampil). Kartu hilang → 422 `invalid_transition`. Idempoten: mengulang aksi yang sudah berlaku mengembalikan kartu yang sama (200). Dicatat di riwayat status & audit seperti di web.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kartu segar (bentuk sama dengan GET /cards/{id})",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Card"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/resume": {
+            "post": {
+                "tags": [
+                    "Aksi kartu"
+                ],
+                "operationId": "resumeCard",
+                "summary": "Aktifkan kartu yang dijeda",
+                "description": "Dijeda → aktif. Kartu hilang → 409 `card_lost` (pakai `found`). Idempoten: mengulang aksi yang sudah berlaku mengembalikan kartu yang sama (200). Dicatat di riwayat status & audit seperti di web.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kartu segar (bentuk sama dengan GET /cards/{id})",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Card"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "409": {
+                        "description": "Kartu sedang hilang",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/activate": {
+            "post": {
+                "tags": [
+                    "Aksi kartu"
+                ],
+                "operationId": "activateCard",
+                "summary": "Aktifkan kartu fisik",
+                "description": "`{id}` = token kartu dari URL `/c/{token}`. Pembeli (assigned) tidak butuh kode; selain itu kode aktivasi 8 karakter dari kemasan. 5 kode salah = terkunci 1 jam (423). Aktivasi ulang kartu milik sendiri = 200 + `meta.already_active=true`. Batas tambahan 10/jam per kartu & 20/jam per pengguna.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "string",
+                                        "description": "Kode aktivasi 8 karakter (tanpa tanda hubung juga boleh).",
+                                        "maxLength": 20
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kartu aktif",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Card"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "already_active": {
+                                                    "type": "boolean"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Kartu tidak ada / bukan kartu belum-diaktifkan",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "423": {
+                        "description": "Terkunci 1 jam",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "402": {
+                        "description": "Batas kartu aktif paket tercapai",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/qr": {
+            "get": {
+                "tags": [
+                    "Kartu"
+                ],
+                "operationId": "getCardQr",
+                "summary": "QR yang berlaku sekarang (data)",
+                "description": "URL + data modul untuk digambar di klien. Kartu digital Free: QR berganti tiap `rotation_days`; ambil ulang saat `expires_at` lewat. Untuk gambar siap pakai gunakan `qr.svg` / `qr.png`.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "QR",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Qr"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "description": "Kartu dijeda/hilang",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/share": {
+            "post": {
+                "tags": [
+                    "Kartu"
+                ],
+                "operationId": "shareCard",
+                "summary": "Target berbagi + catat `card_shared`",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "channel": {
+                                        "type": "string",
+                                        "description": "Bawaan `native`.",
+                                        "enum": [
+                                            "copy",
+                                            "whatsapp",
+                                            "telegram",
+                                            "email",
+                                            "sms",
+                                            "linkedin",
+                                            "x",
+                                            "facebook",
+                                            "native",
+                                            "native_file",
+                                            "download",
+                                            "qr"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Target berbagi",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ShareResult"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "description": "Kartu tidak aktif",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/offline": {
+            "get": {
+                "tags": [
+                    "Offline"
+                ],
+                "operationId": "getCardOffline",
+                "summary": "Paket offline satu kartu",
+                "description": "Semua untuk MENAMPILKAN kartu tanpa sinyal: SVG depan/belakang, QR siap tampil, vCard, tautan & teks berbagi. Simpan seluruh `data`; revalidasi dengan `If-None-Match` (304). `cache_until` null = simpan sampai `version` berubah; berisi waktu = QR berganti, ambil ulang sebelum itu.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "name": "embed_fonts",
+                        "in": "query",
+                        "description": "1 = font disisipkan di dalam SVG depan/belakang.",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paket offline",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OfflinePack"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/offline": {
+            "get": {
+                "tags": [
+                    "Offline"
+                ],
+                "operationId": "getOfflineBundle",
+                "summary": "Paket offline semua kartu",
+                "description": "`since` = hanya kartu yang berubah setelah waktu itu; `have[ID]=version` = lewati kartu yang versinya sudah dimiliki. `meta.ids` selalu memuat SEMUA kartu aktif pengguna — kartu yang tidak ada di daftar itu harus dihapus dari cache.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "since",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "have",
+                        "in": "query",
+                        "style": "deepObject",
+                        "explode": true,
+                        "description": "`have[<cardId>]=<version>`",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "name": "embed_fonts",
+                        "in": "query",
+                        "description": "1 = font disisipkan di dalam SVG tiap kartu.",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paket",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/OfflinePack"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "ids": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "returned": {
+                                                    "type": "integer"
+                                                },
+                                                "since": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/qr.svg": {
+            "get": {
+                "tags": [
+                    "Render server"
+                ],
+                "operationId": "getCardQrSvg",
+                "summary": "QR kartu sebagai SVG",
+                "description": "Dirender server. Butuh header Authorization (ambil lalu cache/tampilkan; jangan beri URL ini ke widget gambar tanpa header).",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SVG hitam di atas putih",
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "`private, max-age=…` (QR berganti periode: tidak melewati `expires_at`)"
+                            }
+                        },
+                        "content": {
+                            "image/svg+xml": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "description": "Kartu tidak aktif",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/qr.png": {
+            "get": {
+                "tags": [
+                    "Render server"
+                ],
+                "operationId": "getCardQrPng",
+                "summary": "QR kartu sebagai PNG",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "description": "Piksel sisi, 128–1024 (bawaan 512). Di luar rentang → 422.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 128,
+                            "maximum": 1024,
+                            "default": 512
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PNG hitam-putih persegi",
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "`private, max-age=…` (QR berganti periode: tidak melewati `expires_at`)"
+                            }
+                        },
+                        "content": {
+                            "image/png": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "description": "Kartu tidak aktif",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "501": {
+                        "description": "GD tidak aktif di server",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/image": {
+            "get": {
+                "tags": [
+                    "Render server"
+                ],
+                "operationId": "getCardImage",
+                "summary": "Gambar sisi kartu",
+                "description": "Sisi kartu dirender server dari desain + bio kartu (SVG berdiri sendiri, gambar tertanam). `embed_fonts=1` menyisipkan font ke dalam SVG sehingga tampil persis tanpa jaringan (ukuran lebih besar); tanpa itu font non-dasar dimuat dari /fonts bila jaringan ada. `format=png` hanya bila server punya Imagick (dukungan SVG) atau `rsvg-convert`; selain itu 501 `png_unavailable` — pakai SVG. PNG memakai font SISTEM server, bukan font woff2 SVG.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "name": "side",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "front",
+                                "back"
+                            ],
+                            "default": "front"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "svg",
+                                "png"
+                            ],
+                            "default": "svg"
+                        }
+                    },
+                    {
+                        "name": "embed_fonts",
+                        "in": "query",
+                        "description": "1 = font disisipkan di dalam SVG (abaikan untuk PNG).",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
+                        "name": "scale",
+                        "in": "query",
+                        "description": "Piksel per mm, 2–20 (bawaan 10 → 856×540).",
+                        "schema": {
+                            "type": "number",
+                            "minimum": 2,
+                            "maximum": 20,
+                            "default": 10
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SVG kartu",
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "`private, max-age=…` (QR berganti periode: tidak melewati `expires_at`)"
+                            }
+                        },
+                        "content": {
+                            "image/svg+xml": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "image/png": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "501": {
+                        "description": "PNG kartu belum tersedia",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/qr.svg": {
+            "get": {
+                "tags": [
+                    "Render server"
+                ],
+                "operationId": "genericQrSvg",
+                "summary": "QR generik (hanya URL TapCard) — SVG",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "data",
+                        "in": "query",
+                        "required": true,
+                        "description": "URL http(s) di host TapCard sendiri (resolver/app/domain dasar); selain itu 422 `qr_host_not_allowed`. Maks 300 karakter.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 300
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SVG",
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "`private, max-age=…` (QR berganti periode: tidak melewati `expires_at`)"
+                            }
+                        },
+                        "content": {
+                            "image/svg+xml": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/qr.png": {
+            "get": {
+                "tags": [
+                    "Render server"
+                ],
+                "operationId": "genericQrPng",
+                "summary": "QR generik (hanya URL TapCard) — PNG",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "data",
+                        "in": "query",
+                        "required": true,
+                        "description": "URL http(s) di host TapCard sendiri (resolver/app/domain dasar); selain itu 422 `qr_host_not_allowed`. Maks 300 karakter.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 300
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "description": "Piksel sisi, 128–1024 (bawaan 512). Di luar rentang → 422.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 128,
+                            "maximum": 1024,
+                            "default": 512
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PNG",
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "`private, max-age=…` (QR berganti periode: tidak melewati `expires_at`)"
+                            }
+                        },
+                        "content": {
+                            "image/png": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "501": {
+                        "description": "GD tidak aktif",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/nfc/write-session": {
+            "post": {
+                "tags": [
+                    "NFC"
+                ],
+                "operationId": "nfcWriteSession",
+                "summary": "Minta sesi tulis chip",
+                "description": "Hanya bila server menyalakan `MOBILE_NFC_WRITE` (fitur `features.nfc_write`); mati → 403 `nfc_write_disabled`. Kartu fisik AKTIF milik pemegang. Maks `nfc_write_per_day` (bawaan 3) sesi per kartu per 24 jam (429 `nfc_write_limit`); tiap sesi diaudit (`card.nfc_write_session`). URL berkunci chip (`?k=`) hanya dikeluarkan di sini — jangan di-log/disimpan.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Sesi",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/NfcWriteSession"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "remaining_today": {
+                                                    "type": "integer"
+                                                },
+                                                "limit_per_day": {
+                                                    "type": "integer"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Fitur mati / tidak diizinkan",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "description": "Kartu hilang/dijeda",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Kartu digital tak punya chip",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Batas harian tercapai",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/cards/{id}/nfc/write-confirm": {
+            "post": {
+                "tags": [
+                    "NFC"
+                ],
+                "operationId": "nfcWriteConfirm",
+                "summary": "Konfirmasi chip berhasil ditulis",
+                "description": "Idempoten (diaudit sekali: `card.nfc_write_confirmed`). Sesi berlaku 10 menit. `uid` (hex dari chip, opsional): bila kartu belum punya UID tercatat, UID diikat ke kartu (sama dengan stasiun encode); bila sudah tercatat dan berbeda → 409 `uid_mismatch`; UID milik kartu lain → 409 `uid_duplicate`; terlalu pendek → 422 `uid_invalid`.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "session": {
+                                        "type": "string",
+                                        "description": "Nilai `session` dari write-session.",
+                                        "maxLength": 200
+                                    },
+                                    "uid": {
+                                        "type": "string",
+                                        "maxLength": 40,
+                                        "description": "UID chip (hex, ≥ 8 digit) hasil baca tag setelah menulis.",
+                                        "example": "04A1B2C3D4E5F6"
+                                    }
+                                },
+                                "required": [
+                                    "session"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CardId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Terkonfirmasi",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "confirmed": {
+                                                    "type": "boolean"
+                                                },
+                                                "already_confirmed": {
+                                                    "type": "boolean"
+                                                },
+                                                "uid": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "bound",
+                                                        "same",
+                                                        null
+                                                    ],
+                                                    "description": "`bound` = UID baru diikat, `same` = sudah tercatat dan cocok, null = `uid` tidak dikirim."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Fitur mati",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "description": "Sesi tidak valid / kedaluwarsa",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    },
+                    "409": {
+                        "description": "`uid_mismatch` / `uid_duplicate`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/scan": {
+            "post": {
+                "tags": [
+                    "Scan"
+                ],
+                "operationId": "scanPreview",
+                "summary": "Pratinjau hasil pindai (tanpa tap, tanpa simpan)",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "value": {
+                                        "type": "string",
+                                        "description": "URL kartu, token, atau kode `TC-XXXX-XXXX`.",
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "value"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pratinjau",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ScanPreview"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Kartu tidak dikenal",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/scan/save": {
+            "post": {
+                "tags": [
+                    "Scan"
+                ],
+                "operationId": "scanSave",
+                "summary": "Simpan hasil pindai sebagai koneksi",
+                "description": "Idempoten dengan `client_id`. Butuh izin `leads.edit`. 201 baru, 200 duplikat.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "value": {
+                                        "type": "string",
+                                        "maxLength": 500
+                                    },
+                                    "name": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Wajib untuk kartu non-TapCard.",
+                                        "maxLength": 120
+                                    },
+                                    "note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "tags": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "maxLength": 30
+                                        }
+                                    },
+                                    "client_id": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 64
+                                    }
+                                },
+                                "required": [
+                                    "value"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Duplikat",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ScanSaveResult"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "Dibuat",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ScanSaveResult"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "description": "Kartu tidak dikenal",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "own_card | card_inactive | name_required | validation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "402": {
+                        "description": "Batas koneksi paket",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/inbox": {
+            "get": {
+                "tags": [
+                    "Kotak masuk"
+                ],
+                "operationId": "listInbox",
+                "summary": "Notifikasi (berkursor)",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "before",
+                        "in": "query",
+                        "description": "Kursor: `next_cursor` halaman sebelumnya.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 30
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Notifikasi",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Notification"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "unread": {
+                                                    "type": "integer"
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/inbox/read": {
+            "post": {
+                "tags": [
+                    "Kotak masuk"
+                ],
+                "operationId": "markInboxRead",
+                "summary": "Tandai dibaca (tanpa `ids` = semua)",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Jumlah diperbarui",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "updated": {
+                                                    "type": "integer"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/connections": {
+            "get": {
+                "tags": [
+                    "Kotak masuk"
+                ],
+                "operationId": "listConnections",
+                "summary": "Koneksi/lead terbaru (ringan)",
+                "description": "Butuh izin `leads.view`.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "before",
+                        "in": "query",
+                        "description": "Kursor: `next_cursor` halaman sebelumnya.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 30
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Koneksi",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Connection"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi. Kirim kembali sebagai `If-None-Match`; cocok → 304 tanpa badan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/sync": {
+            "post": {
+                "tags": [
+                    "Sinkron"
+                ],
+                "operationId": "sync",
+                "summary": "Antrean offline (≤ 50 butir, idempoten per `client_id`)",
+                "description": "Selalu 200 untuk amplop valid; hasil per butir di `results`. Butir `error` tidak disimpan (boleh dikirim ulang); butir `ok`/`duplicate` diputar ulang (`replayed: true`).",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "items": {
+                                        "type": "array",
+                                        "items": {
+                                            "$ref": "#/components/schemas/SyncItem"
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 50
+                                    }
+                                },
+                                "required": [
+                                    "items"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Hasil per butir",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "results": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/SyncResult"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "426": {
+                        "$ref": "#/components/responses/UpgradeRequired"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/api/mobile/v1/fonts": {
+            "get": {
+                "tags": [
+                    "Offline"
+                ],
+                "operationId": "getFonts",
+                "summary": "Manifest font",
+                "description": "Semua berkas font desain (woff2) beserta ukuran dan sha256. Bundel atau cache di aplikasi; URL berkas bersifat publik (/fonts/*.woff2).",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppVersion"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfNoneMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Daftar font",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/FontFile"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "headers": {
+                            "ETag": {
+                                "description": "Validator isi; cocok dengan If-None-Match → 304.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "$ref": "#/components/responses/NotModified"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "bearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "Token `tcm_…` dari `/api/mobile/login/card|google` (berlaku 90 hari, diperpanjang saat dipakai)."
+            }
+        },
+        "parameters": {
+            "CardId": {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "description": "card_token (10 karakter Base62).",
+                "schema": {
+                    "type": "string",
+                    "pattern": "^[0-9A-Za-z]{10}$"
+                }
+            },
+            "AppVersion": {
+                "name": "X-App-Version",
+                "in": "header",
+                "description": "Versi aplikasi, mis. `1.4.2`. Di bawah minimum server → 426 `upgrade_required`.",
+                "schema": {
+                    "type": "string"
+                }
+            },
+            "DeviceId": {
+                "name": "X-Device-Id",
+                "in": "header",
+                "description": "ID perangkat stabil buatan aplikasi, 8–64 karakter `[A-Za-z0-9._-]` (tidak sah = diabaikan). Disimpan pada token, tampil di daftar perangkat, dan menjadi kunci ember batas laju per perangkat.",
+                "schema": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._-]{8,64}$"
+                }
+            },
+            "IfNoneMatch": {
+                "name": "If-None-Match",
+                "in": "header",
+                "description": "ETag balasan GET sebelumnya; cocok → 304 tanpa badan.",
+                "schema": {
+                    "type": "string"
+                }
+            }
+        },
+        "responses": {
+            "NotModified": {
+                "description": "Tidak berubah (ETag cocok) — pakai cache."
+            },
+            "Unauthorized": {
+                "description": "`invalid_token` (token dicabut/kedaluwarsa → layar masuk) atau `blocked`",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "Forbidden": {
+                "description": "Tanpa izin (`forbidden`/Anda tidak punya izin untuk aksi ini)",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "NotFound": {
+                "description": "Tidak ada / bukan milik pengguna (sengaja sama)",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "ValidationError": {
+                "description": "Validasi gagal; `error.fields` berisi pesan per kolom, atau kode aturan bisnis",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "UpgradeRequired": {
+                "description": "`upgrade_required` — versi aplikasi terlalu lama",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "TooManyRequests": {
+                "description": "Batas laju; hormati `Retry-After`, backoff eksponensial",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "schemas": {
+            "Error": {
+                "type": "object",
+                "properties": {
+                    "error": {
+                        "type": "object",
+                        "properties": {
+                            "code": {
+                                "type": "string",
+                                "description": "Kode stabil snake_case; pakai ini untuk logika, bukan `message`."
+                            },
+                            "message": {
+                                "type": "string",
+                                "description": "Teks Indonesia untuk pengguna."
+                            },
+                            "fields": {
+                                "type": "object",
+                                "description": "Hanya untuk 422 validasi: kolom → daftar pesan.",
+                                "additionalProperties": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        },
+                        "required": [
+                            "code",
+                            "message"
+                        ]
+                    }
+                },
+                "required": [
+                    "error"
+                ]
+            },
+            "MobileConfig": {
+                "type": "object",
+                "properties": {
+                    "min_version": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "latest_version": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "login": {
+                        "type": "object",
+                        "properties": {
+                            "card": {
+                                "type": "boolean"
+                            },
+                            "google": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "token_ttl_days": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "LoginResult": {
+                "type": "object",
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "description": "Bentuk `tcm_` + 48 karakter. Kirim sebagai `Authorization: Bearer`."
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "user": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "email": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "Device": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "device_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Dari header `X-Device-Id`."
+                    },
+                    "device_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "platform": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "app_version": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "last_used_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "current": {
+                        "type": "boolean"
+                    },
+                    "push": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "Bootstrap": {
+                "type": "object",
+                "properties": {
+                    "user": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "email": {
+                                "type": "string"
+                            },
+                            "handle": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        }
+                    },
+                    "workspace": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string"
+                            },
+                            "slug": {
+                                "type": "string"
+                            },
+                            "plan": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        }
+                    },
+                    "app": {
+                        "type": "object",
+                        "properties": {
+                            "min_version": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "latest_version": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "outdated": {
+                                "type": "boolean"
+                            },
+                            "update_available": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "features": {
+                        "type": "object",
+                        "properties": {
+                            "push": {
+                                "type": "boolean"
+                            },
+                            "nfc_write": {
+                                "type": "boolean"
+                            },
+                            "dynamic_qr": {
+                                "type": "boolean"
+                            },
+                            "scan_save": {
+                                "type": "boolean"
+                            },
+                            "connections": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "device": {
+                        "type": "object",
+                        "properties": {
+                            "push_registered": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "counts": {
+                        "type": "object",
+                        "properties": {
+                            "unread_notifications": {
+                                "type": "integer"
+                            },
+                            "new_leads_7d": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "cards": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CardSummary"
+                        }
+                    }
+                }
+            },
+            "CardSummary": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "card_token, 10 karakter Base62."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "digital",
+                            "physical"
+                        ]
+                    },
+                    "label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "serial": {
+                        "type": "string",
+                        "description": "TC-XXXX-XXXX",
+                        "pattern": "^TC-[0-9A-Z]{4}-[0-9A-Z]{4}$"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "active",
+                            "paused",
+                            "lost"
+                        ]
+                    },
+                    "tap_url": {
+                        "type": "string"
+                    },
+                    "share_url": {
+                        "type": "string"
+                    },
+                    "thumbnail": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "title": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "company": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "avatar_url": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "design": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "template": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "orientation": {
+                                "type": "string",
+                                "enum": [
+                                    "landscape",
+                                    "portrait"
+                                ]
+                            }
+                        }
+                    },
+                    "valid_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind",
+                    "serial",
+                    "status"
+                ]
+            },
+            "Card": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/CardSummary"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "profile": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "display_name": {
+                                        "type": "string"
+                                    },
+                                    "title": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "company": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "bio": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "avatar_url": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "fields": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string"
+                                                },
+                                                "type": {
+                                                    "type": "string"
+                                                },
+                                                "label": {
+                                                    "type": "string"
+                                                },
+                                                "value": {
+                                                    "type": "string"
+                                                },
+                                                "is_primary": {
+                                                    "type": "boolean"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "visual": {
+                                "type": "object",
+                                "properties": {
+                                    "orientation": {
+                                        "type": "string"
+                                    },
+                                    "design": {
+                                        "type": [
+                                            "object",
+                                            "null"
+                                        ]
+                                    },
+                                    "front": {
+                                        "type": "object",
+                                        "description": "Layer JSON CardVisual."
+                                    },
+                                    "back": {
+                                        "type": "object"
+                                    }
+                                }
+                            },
+                            "qr": {
+                                "$ref": "#/components/schemas/Qr"
+                            },
+                            "nfc": {
+                                "$ref": "#/components/schemas/Nfc"
+                            },
+                            "render": {
+                                "$ref": "#/components/schemas/Render"
+                            },
+                            "validity": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Kartu ber-masa-pakai: `state` = active|grace|expired.",
+                                "properties": {
+                                    "valid_until": {
+                                        "type": "string"
+                                    },
+                                    "grace_until": {
+                                        "type": "string"
+                                    },
+                                    "state": {
+                                        "type": "string",
+                                        "enum": [
+                                            "active",
+                                            "grace",
+                                            "expired"
+                                        ]
+                                    }
+                                }
+                            },
+                            "stats": {
+                                "type": "object",
+                                "properties": {
+                                    "taps_7": {
+                                        "type": "integer"
+                                    },
+                                    "taps_30": {
+                                        "type": "integer"
+                                    },
+                                    "visitors_30": {
+                                        "type": "integer"
+                                    }
+                                }
+                            },
+                            "links": {
+                                "type": "object",
+                                "properties": {
+                                    "share": {
+                                        "type": "string"
+                                    },
+                                    "vcard": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ]
+            },
+            "Qr": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "payload": {
+                        "type": "object",
+                        "properties": {
+                            "modules": {
+                                "type": "integer"
+                            },
+                            "path": {
+                                "type": "string"
+                            },
+                            "logo": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ]
+                            }
+                        }
+                    },
+                    "rotates": {
+                        "type": "boolean"
+                    },
+                    "rotation_days": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    }
+                }
+            },
+            "Nfc": {
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "description": "`emulate` (digital) · `write` (fisik, fitur menyala) · `read_only`",
+                        "enum": [
+                            "emulate",
+                            "write",
+                            "read_only"
+                        ]
+                    },
+                    "url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Tautan kartu untuk `emulate`; SELALU null untuk fisik (URL berkunci chip hanya lewat write-session)."
+                    },
+                    "write_session_url": {
+                        "type": "string",
+                        "description": "Hanya bila `mode=write`."
+                    }
+                },
+                "required": [
+                    "mode"
+                ]
+            },
+            "Render": {
+                "type": "object",
+                "description": "URL absolut; ambil dengan header Authorization.",
+                "properties": {
+                    "qr_svg": {
+                        "type": "string"
+                    },
+                    "qr_png": {
+                        "type": "string"
+                    },
+                    "image_front": {
+                        "type": "string"
+                    },
+                    "image_back": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ShareResult": {
+                "type": "object",
+                "properties": {
+                    "link": {
+                        "type": "string"
+                    },
+                    "qr": {
+                        "type": "object",
+                        "properties": {
+                            "url": {
+                                "type": "string"
+                            },
+                            "payload": {
+                                "type": "object"
+                            },
+                            "expires_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        }
+                    },
+                    "vcard_url": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "whatsapp_url": {
+                        "type": "string"
+                    },
+                    "sms_url": {
+                        "type": "string"
+                    },
+                    "email_url": {
+                        "type": "string"
+                    }
+                }
+            },
+            "OfflinePack": {
+                "type": "object",
+                "properties": {
+                    "version": {
+                        "type": "string",
+                        "description": "Hash isi: berubah bila profil/desain/QR/status berubah."
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "serial": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "usable": {
+                        "type": "boolean",
+                        "description": "false = kartu dijeda/hilang/kedaluwarsa: jangan tampilkan QR/berbagi."
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "visual": {
+                        "type": "object",
+                        "properties": {
+                            "orientation": {
+                                "type": "string"
+                            },
+                            "front": {
+                                "type": "object"
+                            },
+                            "back": {
+                                "type": "object"
+                            }
+                        }
+                    },
+                    "svg": {
+                        "type": "object",
+                        "properties": {
+                            "front": {
+                                "type": "string",
+                                "description": "SVG lengkap siap tampil."
+                            },
+                            "back": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "qr": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "url": {
+                                "type": "string"
+                            },
+                            "svg": {
+                                "type": "string"
+                            },
+                            "rotates": {
+                                "type": "boolean"
+                            },
+                            "expires_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        }
+                    },
+                    "vcard": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "vCard 3.0 (tanpa foto)."
+                    },
+                    "share": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "link": {
+                                "type": "string"
+                            },
+                            "text": {
+                                "type": "string"
+                            },
+                            "vcard_url": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "valid_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "cache_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Batas simpan (QR berganti); null = sampai `version` berubah.",
+                        "format": "date-time"
+                    },
+                    "fonts": {
+                        "type": "array",
+                        "description": "Font yang dipakai SVG kartu ini. Unduh/daftarkan sebagai font aplikasi dengan nama `family` yang sama agar SVG tampil persis offline (atau minta SVG dengan `embed_fonts=1`).",
+                        "items": {
+                            "$ref": "#/components/schemas/FontFile"
+                        }
+                    }
+                },
+                "required": [
+                    "version",
+                    "id",
+                    "serial",
+                    "usable"
+                ]
+            },
+            "ScanPreview": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "tapcard",
+                            "external"
+                        ]
+                    },
+                    "state": {
+                        "type": "string",
+                        "description": "`profile` | `inactive`"
+                    },
+                    "token": {
+                        "type": "string"
+                    },
+                    "tap_url": {
+                        "type": "string"
+                    },
+                    "own_card": {
+                        "type": "boolean"
+                    },
+                    "saveable": {
+                        "type": "boolean"
+                    },
+                    "needs_name": {
+                        "type": "boolean"
+                    },
+                    "value": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "preview": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "title": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "company": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "bio": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "avatar_url": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "contacts": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        },
+                                        "value": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "Connection": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "public_id (ULID)"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "company": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "job_title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "email": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "source": {
+                        "type": "string"
+                    },
+                    "stage": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "ScanSaveResult": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "tapcard",
+                            "external",
+                            "replay"
+                        ]
+                    },
+                    "duplicate": {
+                        "type": "boolean"
+                    },
+                    "connection": {
+                        "$ref": "#/components/schemas/Connection"
+                    }
+                }
+            },
+            "Notification": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Juga kursor halaman."
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "type": "object"
+                    },
+                    "read": {
+                        "type": "boolean"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "SyncItem": {
+                "type": "object",
+                "properties": {
+                    "client_id": {
+                        "type": "string",
+                        "description": "UUID dari perangkat; jangan diubah saat kirim ulang.",
+                        "maxLength": 64
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "scan_save",
+                            "read"
+                        ]
+                    },
+                    "payload": {
+                        "type": "object"
+                    }
+                },
+                "required": [
+                    "client_id",
+                    "type",
+                    "payload"
+                ]
+            },
+            "SyncResult": {
+                "type": "object",
+                "properties": {
+                    "client_id": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "replayed": {
+                        "type": "boolean"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "duplicate",
+                            "error"
+                        ]
+                    },
+                    "result": {
+                        "type": "object"
+                    },
+                    "error": {
+                        "type": "object",
+                        "properties": {
+                            "code": {
+                                "type": "string"
+                            },
+                            "message": {
+                                "type": "string"
+                            },
+                            "fields": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                }
+            },
+            "NfcWriteSession": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "description": "URL chip berisi `?k=`. Tulis ke tag NDEF URI."
+                    },
+                    "key_included": {
+                        "type": "boolean"
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "session": {
+                        "type": "string",
+                        "description": "Kirim ke write-confirm."
+                    }
+                }
+            },
+            "FontFile": {
+                "type": "object",
+                "required": [
+                    "family",
+                    "weight",
+                    "format",
+                    "url",
+                    "bytes",
+                    "sha256"
+                ],
+                "properties": {
+                    "family": {
+                        "type": "string",
+                        "example": "Syne"
+                    },
+                    "weight": {
+                        "type": "integer",
+                        "example": 700
+                    },
+                    "format": {
+                        "type": "string",
+                        "enum": [
+                            "woff2"
+                        ]
+                    },
+                    "url": {
+                        "type": "string",
+                        "format": "uri"
+                    },
+                    "bytes": {
+                        "type": "integer"
+                    },
+                    "sha256": {
+                        "type": "string",
+                        "description": "Hash isi berkas: unduh sekali, simpan, ulangi hanya bila hash berubah."
+                    }
+                }
+            }
+        }
+    }
+}

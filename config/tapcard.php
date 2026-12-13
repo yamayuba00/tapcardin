@@ -65,6 +65,7 @@ return [
         'latest_version' => env('MOBILE_LATEST_VERSION', ''),
         // /api/mobile/v1: izinkan aplikasi menulis chip NFC kartu fisik milik pemegang (URL berkunci chip ikut di balasan kartu). Mati = hanya baca.
         'nfc_write' => (bool) env('MOBILE_NFC_WRITE', false),
+        'nfc_write_per_day' => (int) env('MOBILE_NFC_WRITE_PER_DAY', 3), // sesi tulis chip per kartu per 24 jam
         'google_client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('MOBILE_GOOGLE_CLIENT_IDS', ''))))),
         'ios_app_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('MOBILE_IOS_APP_IDS', ''))))),   // TEAMID.id.tapco.app
         'android_package' => env('MOBILE_ANDROID_PACKAGE', ''),                                                              // id.tapco.app

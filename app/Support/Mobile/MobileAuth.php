@@ -4,6 +4,7 @@ namespace App\Support\Mobile;
 
 use App\Models\MobileToken;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
@@ -22,7 +23,7 @@ final class MobileAuth
     public const MAX_DEVICES = 10;
 
     /** \return array{token: string, row: MobileToken} token polos hanya ada di sini (tidak bisa dibaca lagi) */
-    public static function issue(User $user, ?string $device = null, ?string $platform = null, ?string $appVersion = null): array
+    public static function issue(User $user, ?string $device = null, ?string $platform = null, ?string $appVersion = null, ?string $deviceId = null): array
     {
         // batasi perangkat aktif: yang terlama dicabut
         $active = MobileToken::where('user_id', $user->id)->whereNull('revoked_at')->where('expires_at', '>', now())->orderBy('last_used_at')->orderBy('id')->get();
@@ -30,7 +31,7 @@ final class MobileAuth
 
         $plain = self::PREFIX.Str::random(48);
         $row = MobileToken::create([
-            'user_id' => $user->id, 'token_hash' => self::hash($plain), 'device_name' => $device ? mb_substr($device, 0, 80) : null,
+            'user_id' => $user->id, 'token_hash' => self::hash($plain), 'device_name' => $device ? mb_substr($device, 0, 80) : null, 'device_id' => $deviceId,
             'platform' => in_array($platform, ['ios', 'android'], true) ? $platform : null, 'app_version' => $appVersion ? mb_substr($appVersion, 0, 20) : null,
             'last_used_at' => now(), 'expires_at' => now()->addDays(self::TTL_DAYS),
         ]);
@@ -49,7 +50,7 @@ final class MobileAuth
     }
 
     /** Catat pemakaian (hemat tulis) dan perpanjang masa berlaku bila sudah mendekati habis. */
-    public static function touch(MobileToken $row, ?string $appVersion = null): void
+    public static function touch(MobileToken $row, ?string $appVersion = null, ?string $deviceId = null): void
     {
         $changes = [];
         if ($row->last_used_at === null || $row->last_used_at->lt(now()->subMinutes(10))) {
@@ -61,9 +62,20 @@ final class MobileAuth
         if ($appVersion && $row->app_version !== $appVersion) {
             $changes['app_version'] = mb_substr($appVersion, 0, 20);
         }
+        if ($deviceId && $row->device_id !== $deviceId) {
+            $changes['device_id'] = $deviceId;
+        }
         if ($changes) {
             $row->forceFill($changes)->saveQuietly();
         }
+    }
+
+    /** Header X-Device-Id yang sah (8–64 karakter A-Za-z0-9._-); tidak sah / kosong = null (diabaikan). */
+    public static function deviceId(?Request $request): ?string
+    {
+        $v = $request?->header('X-Device-Id');
+
+        return is_string($v) && preg_match('/^[A-Za-z0-9._-]{8,64}$/', $v) === 1 ? $v : null;
     }
 
     public static function hash(string $plain): string

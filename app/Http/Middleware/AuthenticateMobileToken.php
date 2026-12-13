@@ -33,11 +33,13 @@ class AuthenticateMobileToken
         if ($row->user->isBlocked()) {
             return response()->json(['error' => ['code' => 'blocked', 'message' => 'Akun ini diblokir. Hubungi support TapCard.']], 401);
         }
-        MobileAuth::touch($row, $version);
+        $deviceId = MobileAuth::deviceId($request);
+        MobileAuth::touch($row, $version, $deviceId);
 
         config(['session.driver' => 'array']); // tanpa tulis sesi database per permintaan
         Auth::guard('web')->setUser($row->user);
         $request->attributes->set('mobile_token', $row);
+        $request->attributes->set('device_id', $deviceId ?? $row->device_id);
 
         return $next($request);
     }

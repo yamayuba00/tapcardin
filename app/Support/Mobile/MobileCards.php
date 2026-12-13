@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Storage;
 /** Bentuk JSON kartu untuk API aplikasi native (/api/mobile/v1): ringkas untuk daftar, lengkap untuk detail. */
 final class MobileCards
 {
+    private const API = '/api/mobile/v1';
+
     /** Kartu yang dipegang pengguna di workspace aktif (scope tenant berlaku): digital & fisik, bukan stok/batal. */
     public static function mine(User $user): Builder
     {
@@ -72,6 +74,7 @@ final class MobileCards
             'visual' => ['orientation' => $visual['orientation'], 'design' => $visual['design'], 'front' => $visual['front'], 'back' => $visual['back']],
             'qr' => self::qr($c),
             'nfc' => self::nfc($c),
+            'render' => self::render($c),
             'validity' => self::validity($c),
             'stats' => self::stats($c),
             'links' => ['share' => self::link($c), 'vcard' => $c->resolverUrl().'/vcard'],
@@ -103,9 +106,28 @@ final class MobileCards
             return ['mode' => 'emulate', 'url' => $c->resolverUrl()];
         }
 
+        // URL berkunci chip TIDAK ikut di sini: hanya dilepas lewat POST /cards/{id}/nfc/write-session (dibatasi, diaudit)
         return config('tapcard.mobile.nfc_write') && $c->status->value === 'active'
-            ? ['mode' => 'write', 'url' => $c->chipUrl()]
+            ? ['mode' => 'write', 'url' => null, 'write_session_url' => url(self::API."/cards/{$c->card_token}/nfc/write-session")]
             : ['mode' => 'read_only', 'url' => null];
+    }
+
+    /** URL gambar yang dirender server (butuh header Authorization bearer): QR (SVG/PNG) dan sisi kartu. */
+    public static function render(Card $c): array
+    {
+        return [
+            'qr_svg' => url(self::API."/cards/{$c->card_token}/qr.svg"),
+            'qr_png' => url(self::API."/cards/{$c->card_token}/qr.png"),
+            'image_front' => url(self::API."/cards/{$c->card_token}/image").'?side=front',
+            'image_back' => url(self::API."/cards/{$c->card_token}/image").'?side=back',
+        ];
+    }
+
+    public static function shareText(Card $c, User $user): string
+    {
+        $name = $c->profile?->display_name ?: $user->name;
+
+        return "Halo, ini kartu nama digital $name: ".self::link($c);
     }
 
     public static function validity(Card $c): ?array

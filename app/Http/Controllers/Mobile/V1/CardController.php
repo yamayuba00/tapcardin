@@ -40,7 +40,7 @@ class CardController extends WorkspaceController
 
         $link = MobileCards::link($card);
         $name = $card->profile?->display_name ?: $this->user()->name;
-        $text = "Halo, ini kartu nama digital $name: $link";
+        $text = MobileCards::shareText($card, $this->user());
         $qr = MobileCards::qr($card);
 
         return MobileResponse::json($request, [

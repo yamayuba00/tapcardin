@@ -7,6 +7,7 @@ use App\Authz\PlatformAccess;
 use App\Database\PostgresConnection;
 use App\Support\Crockford;
 use App\Support\Hasher;
+use App\Support\Mobile\MobileAuth;
 use App\Support\Shipping\DummyShippingProvider;
 use App\Support\Shipping\ShippingProvider;
 use App\Tenancy\CurrentTenant;
@@ -66,9 +67,25 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(60)->by('pwip:'.$ip($r)),
         ]);
         // API aplikasi native /api/mobile/v1: ember sendiri per pengguna (+ longgar per IP untuk permintaan tanpa login), terpisah dari web
-        RateLimiter::for('mobile-v1', fn (Request $r) => $r->user()
-            ? Limit::perMinute(180)->by('mv1:u:'.$r->user()->id)
-            : Limit::perMinute(30)->by('mv1:ip:'.$ip($r)));
+        // Dengan pengguna: ember per pengguna+perangkat (X-Device-Id sah atau device_id token; satu perangkat nakal tidak
+        // menghabiskan jatah perangkat lain) + batas atas per pengguna yang tidak bisa dihindari dengan ganti-ganti ID.
+        RateLimiter::for('mobile-v1', function (Request $r) use ($ip) {
+            if (! $r->user()) {
+                return Limit::perMinute(30)->by('mv1:ip:'.$ip($r));
+            }
+            $uid = $r->user()->id;
+            $device = MobileAuth::deviceId($r) ?? $r->attributes->get('device_id');
+
+            return array_values(array_filter([
+                $device ? Limit::perMinute(180)->by("mv1:ud:$uid:$device") : null,
+                Limit::perMinute($device ? 400 : 180)->by('mv1:u:'.$uid),
+            ]));
+        });
+        // aktivasi kartu dari aplikasi: per kartu (id rute) dan per pengguna — pengaman tambahan di atas penguncian ActivateCard
+        RateLimiter::for('mobile-activate', fn (Request $r) => [
+            Limit::perHour(10)->by('mact:c:'.$r->route('id')),
+            Limit::perHour(20)->by('mact:u:'.($r->user()?->id ?? $ip($r))),
+        ]);
         // aktivasi undangan: per token dan per IP
         RateLimiter::for('invite-accept', fn (Request $r) => [
             Limit::perHour(10)->by('invite:'.$r->route('token')),

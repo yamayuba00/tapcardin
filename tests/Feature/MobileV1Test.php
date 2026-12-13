@@ -110,7 +110,9 @@ class MobileV1Test extends TestCase
         $this->assertStringContainsString("/c/{$physical->card_token}", $p['qr']['url']);
 
         config(['tapcard.mobile.nfc_write' => true]);
-        $this->as($rina, 'GET', "/cards/{$physical->card_token}")->assertOk()->assertJsonPath('data.nfc.mode', 'write')->assertJsonPath('data.nfc.url', $physical->chipUrl());
+        $this->as($rina, 'GET', "/cards/{$physical->card_token}")->assertOk()->assertJsonPath('data.nfc.mode', 'write')
+            ->assertJsonPath('data.nfc.url', null) // URL berkunci chip hanya lewat write-session (dibatasi & diaudit)
+            ->assertJsonStructure(['data' => ['nfc' => ['write_session_url'], 'render' => ['qr_svg', 'qr_png', 'image_front', 'image_back']]]);
 
         // kartu milik orang lain: 404 di detail, QR, dan berbagi; tidak muncul di daftar
         $this->as($rina, 'GET', "/cards/{$budiCard->card_token}")->assertNotFound();

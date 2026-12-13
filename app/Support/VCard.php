@@ -2,6 +2,10 @@
 
 namespace App\Support;
 
+use App\Actions\Cards\CardView;
+use App\Support\Contacts\ContactTypes;
+use App\Support\Contacts\ContactValue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -19,6 +23,35 @@ final class VCard
         $given = implode(' ', $parts);
         $this->add('N', self::escape($family).';'.self::escape($given).';;;');
         $this->add('FN', self::escape($fullName));
+    }
+
+    /** vCard dari tampilan kartu (dipakai /c/{token}/vcard dan paket offline aplikasi): hanya field `in_vcard`; foto bila diminta. */
+    public static function fromView(CardView $view, bool $withPhoto = true): self
+    {
+        $p = $view->profile;
+        $vcard = (new self($p['display_name']))->org($p['company'])->title($p['title']);
+        foreach ($view->fields as $f) {
+            if (! $f['in_vcard']) {
+                continue;
+            }
+            $type = ContactTypes::get($f['type']);
+            if (! $type) {
+                continue;
+            }
+            match ($type['vcard']) {
+                'tel' => $vcard->phone($f['value'], str_starts_with($f['type'], 'whatsapp') ? 'CELL,WHATSAPP' : 'CELL'),
+                'email' => $vcard->email($f['value']),
+                'url', 'social' => $vcard->url(ContactValue::href($type, $f['value'], $f['meta'] ?? []) ?? $f['value']),
+                'adr' => $vcard->address($f['value']),
+                default => null,
+            };
+        }
+        $vcard->note('Profil: '.config('tapcard.resolver_url').'/c/'.$view->token);
+        if ($withPhoto && $p['vcard_photo_path'] && Storage::disk('public')->exists($p['vcard_photo_path'])) {
+            $vcard->photoJpeg(Storage::disk('public')->get($p['vcard_photo_path']));
+        }
+
+        return $vcard;
     }
 
     public function org(?string $org): self

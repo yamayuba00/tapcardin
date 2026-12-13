@@ -84,7 +84,7 @@ class MobileAuthController extends Controller
 
         return response()->json(['data' => MobileToken::where('user_id', $request->user()->id)->whereNull('revoked_at')->where('expires_at', '>', now())
             ->orderByDesc('last_used_at')->get()->map(fn (MobileToken $t) => [
-                'id' => $t->id, 'device_name' => $t->device_name, 'platform' => $t->platform, 'app_version' => $t->app_version,
+                'id' => $t->id, 'device_id' => $t->device_id, 'device_name' => $t->device_name, 'platform' => $t->platform, 'app_version' => $t->app_version,
                 'last_used_at' => $t->last_used_at?->toIso8601String(), 'current' => $t->id === $current, 'push' => $t->push_token !== null,
             ])->all()]);
     }
@@ -119,7 +119,7 @@ class MobileAuthController extends Controller
             throw ValidationException::withMessages(['email' => 'Akun ini diblokir. Hubungi support TapCard.']);
         }
         $user->forceFill(['last_login_at' => now()])->save();
-        ['token' => $token, 'row' => $row] = MobileAuth::issue($user, $request->input('device_name'), $request->input('platform'), $request->header('X-App-Version'));
+        ['token' => $token, 'row' => $row] = MobileAuth::issue($user, $request->input('device_name'), $request->input('platform'), $request->header('X-App-Version'), MobileAuth::deviceId($request));
 
         return response()->json(['data' => [
             'token' => $token, 'expires_at' => $row->expires_at->toIso8601String(),

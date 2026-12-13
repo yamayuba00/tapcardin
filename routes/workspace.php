@@ -77,6 +77,23 @@ Route::middleware(['auth', 'throttle:mobile-v1'])->prefix('api/mobile/v1')->name
     Route::get('/cards/{id}', [MobileV1\CardController::class, 'show'])->where('id', '[0-9A-Za-z]{10}')->name('cards.show');
     Route::get('/cards/{id}/qr', [MobileV1\CardController::class, 'qr'])->where('id', '[0-9A-Za-z]{10}')->name('cards.qr');
     Route::post('/cards/{id}/share', [MobileV1\CardController::class, 'share'])->where('id', '[0-9A-Za-z]{10}')->name('cards.share');
+    // aksi kartu (membungkus Action web), paket offline, gambar yang dirender server, tulis NFC
+    Route::patch('/cards/{id}', [MobileV1\CardActionController::class, 'update'])->where('id', '[0-9A-Za-z]{10}')->name('cards.update');
+    Route::post('/cards/{id}/lost', [MobileV1\CardActionController::class, 'lost'])->where('id', '[0-9A-Za-z]{10}')->name('cards.lost');
+    Route::post('/cards/{id}/found', [MobileV1\CardActionController::class, 'found'])->where('id', '[0-9A-Za-z]{10}')->name('cards.found');
+    Route::post('/cards/{id}/pause', [MobileV1\CardActionController::class, 'pause'])->where('id', '[0-9A-Za-z]{10}')->name('cards.pause');
+    Route::post('/cards/{id}/resume', [MobileV1\CardActionController::class, 'resume'])->where('id', '[0-9A-Za-z]{10}')->name('cards.resume');
+    Route::post('/cards/{id}/activate', [MobileV1\CardActionController::class, 'activate'])->where('id', '[0-9A-Za-z]{10}')->middleware('throttle:mobile-activate')->name('cards.activate');
+    Route::get('/cards/{id}/offline', [MobileV1\OfflineController::class, 'show'])->where('id', '[0-9A-Za-z]{10}')->name('cards.offline');
+    Route::get('/offline', [MobileV1\OfflineController::class, 'index'])->name('offline');
+    Route::get('/fonts', [MobileV1\OfflineController::class, 'fonts'])->name('fonts');
+    Route::get('/cards/{id}/qr.svg', [MobileV1\RenderController::class, 'qrSvg'])->where('id', '[0-9A-Za-z]{10}')->name('cards.qr.svg');
+    Route::get('/cards/{id}/qr.png', [MobileV1\RenderController::class, 'qrPng'])->where('id', '[0-9A-Za-z]{10}')->name('cards.qr.png');
+    Route::get('/cards/{id}/image', [MobileV1\RenderController::class, 'image'])->where('id', '[0-9A-Za-z]{10}')->name('cards.image');
+    Route::get('/qr.svg', [MobileV1\RenderController::class, 'genericSvg'])->name('qr.svg');
+    Route::get('/qr.png', [MobileV1\RenderController::class, 'genericPng'])->name('qr.png');
+    Route::post('/cards/{id}/nfc/write-session', [MobileV1\NfcController::class, 'writeSession'])->where('id', '[0-9A-Za-z]{10}')->name('nfc.write-session');
+    Route::post('/cards/{id}/nfc/write-confirm', [MobileV1\NfcController::class, 'writeConfirm'])->where('id', '[0-9A-Za-z]{10}')->name('nfc.write-confirm');
     Route::post('/scan', [MobileV1\ScanController::class, 'preview'])->name('scan');
     Route::post('/scan/save', [MobileV1\ScanController::class, 'save'])->name('scan.save');
     Route::get('/inbox', [MobileV1\InboxController::class, 'index'])->name('inbox');
@@ -84,6 +101,8 @@ Route::middleware(['auth', 'throttle:mobile-v1'])->prefix('api/mobile/v1')->name
     Route::get('/connections', [MobileV1\InboxController::class, 'connections'])->name('connections');
     Route::post('/sync', [MobileV1\SyncController::class, 'store'])->name('sync');
 });
+// spesifikasi OpenAPI (tanpa login): sumber kanonik docs/mobile/openapi.json
+Route::get('/api/mobile/v1/openapi.json', [MobileV1\OpenApiController::class, 'show'])->middleware('throttle:60,1')->name('mobile.v1.openapi');
 // ── akhir API aplikasi native v1 ───────────────────────────
 Route::get('/.well-known/apple-app-site-association', [WellKnownController::class, 'apple'])->name('wk.apple');
 Route::get('/.well-known/assetlinks.json', [WellKnownController::class, 'android'])->name('wk.android');

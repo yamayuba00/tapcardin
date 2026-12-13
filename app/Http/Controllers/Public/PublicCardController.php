@@ -37,7 +37,6 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class PublicCardController extends Controller
@@ -50,29 +49,7 @@ class PublicCardController extends Controller
     public function vcard(Request $request, string $token): Response
     {
         $view = self::activeView($token);
-        $p = $view->profile;
-
-        $vcard = (new VCard($p['display_name']))->org($p['company'])->title($p['title']);
-        foreach ($view->fields as $f) {
-            if (! $f['in_vcard']) {
-                continue;
-            }
-            $type = ContactTypes::get($f['type']);
-            if (! $type) {
-                continue;
-            }
-            match ($type['vcard']) {
-                'tel' => $vcard->phone($f['value'], str_starts_with($f['type'], 'whatsapp') ? 'CELL,WHATSAPP' : 'CELL'),
-                'email' => $vcard->email($f['value']),
-                'url', 'social' => $vcard->url(ContactValue::href($type, $f['value'], $f['meta'] ?? []) ?? $f['value']),
-                'adr' => $vcard->address($f['value']),
-                default => null,
-            };
-        }
-        $vcard->note('Profil: '.config('tapcard.resolver_url').'/c/'.$view->token);
-        if ($p['vcard_photo_path'] && Storage::disk('public')->exists($p['vcard_photo_path'])) {
-            $vcard->photoJpeg(Storage::disk('public')->get($p['vcard_photo_path']));
-        }
+        $vcard = VCard::fromView($view);
 
         $this->markSavedContact($request, $view);
 
